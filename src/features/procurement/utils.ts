@@ -98,6 +98,21 @@ export function routeMapUrl(route: Pick<SupplierRoute, 'mapUrl' | 'latitude' | '
   return `https://www.google.com/maps?q=${route.latitude},${route.longitude}`
 }
 
+/**
+ * Opening hours are free text, usually "04:00–09:00 น. (จันทร์, พฤหัสบดี)". A leading time range is split off so it can
+ * be shown large; any other text comes back as `note` alone.
+ */
+export function splitOperatingHours(text: string): { range?: string; note: string } {
+  const match = text.trim().match(/^(\d{1,2}[:.]\d{2}\s*[–-]\s*\d{1,2}[:.]\d{2})\s*(.*)$/)
+  if (!match) return { note: text.trim() }
+  const [, range, rest] = match
+  // A second time range: one large range would hide it, so show the whole text
+  if (/\d[:.]\d{2}/.test(rest)) return { note: text.trim() }
+  const unit = rest.startsWith('น.') ? 'น.' : ''
+  const days = rest.slice(unit.length).trim().replace(/^\((.*)\)$/, '$1')
+  return { range, note: [unit, days].filter(Boolean).join(' · ') }
+}
+
 /** Base units covered by an order: whole supplier units x base units per supplier unit (rounded to dodge float noise). */
 export const toBaseQty = (supplierUnits: number, unitsPerSupplierUnit: number) => Math.round(supplierUnits * unitsPerSupplierUnit * 10_000) / 10_000
 
