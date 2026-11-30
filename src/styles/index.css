@@ -397,6 +397,63 @@
     box-shadow: 0 0 0 22px rgb(255 255 255 / 0.06);
   }
 
+  /*
+   * Lines of a data-entry document (DESIGN.md §4.8). The layout follows the width of the list, not the screen:
+   * every column from 62rem, the line total under the difference from 43rem, stacked below that.
+   */
+  .entry-lines {
+    container: entry-lines / inline-size;
+  }
+  .entry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: 'order order diff' 'material material material' 'qty price price' 'total total remove';
+    align-items: start;
+    gap: 0.5rem 0.625rem;
+  }
+  .entry-head {
+    display: none;
+  }
+  .entry-order { grid-area: order; }
+  .entry-material { grid-area: material; }
+  .entry-qty { grid-area: qty; }
+  .entry-price { grid-area: price; }
+  .entry-total { grid-area: total; align-self: center; }
+  .entry-diff { grid-area: diff; }
+  .entry-remove { grid-area: remove; }
+  .entry-caption { display: block; }
+
+  @container entry-lines (min-width: 43rem) {
+    .entry-head,
+    .entry-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 5rem 5.25rem 6.5rem 2.25rem;
+      column-gap: 0.5rem;
+    }
+    .entry-row {
+      grid-template-areas: 'order material qty price diff remove' 'order material qty price total remove';
+      row-gap: 0.25rem;
+    }
+    .entry-head-total,
+    .entry-caption,
+    .entry-total-caption { display: none; }
+    .entry-total { align-self: start; font-size: var(--text-control); }
+    .entry-diff { padding-top: 0.25rem; }
+    .entry-remove { padding-top: 0.375rem; }
+  }
+
+  @container entry-lines (min-width: 62rem) {
+    .entry-head,
+    .entry-row {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.35fr) 6rem 6.25rem 5.5rem 6.5rem 2.25rem;
+      column-gap: 0.75rem;
+    }
+    .entry-row { grid-template-areas: 'order material qty price total diff remove'; }
+    .entry-head-total { display: block; }
+    .entry-total { padding-top: 0.75rem; font-size: var(--text-body); text-align: right; }
+    .entry-diff { padding-top: 0.625rem; }
+  }
+
   /* Hide scrollbar but keep scrolling (sidebar rail) */
   .no-scrollbar {
     scrollbar-width: none;

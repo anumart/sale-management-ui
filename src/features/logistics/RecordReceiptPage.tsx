@@ -1,37 +1,22 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconPlus, IconTrash, IconTruck } from '@/components/icons'
-import { Button, Card, CardHeader, Select, StatusPill, TextArea, TextField } from '@/components/ui'
+import { IconTruck } from '@/components/icons'
+import { Button, Card, SectionHeading, SummaryBar } from '@/components/ui'
 import { useCatalogStore } from '@/features/catalog/store'
 import { supplierRawMaterials } from '@/features/procurement/mockData'
 import { useProcurementStore } from '@/features/procurement/store'
 import { formatDateTime } from '@/lib/format'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { ReceiptStopCard } from './components/ReceiptStopCard'
 import { pickupPointById } from './mockData'
+import { baht, hasLineErrors, orderedAmount, receivedAmount, type DraftLine } from './receiptDraft'
 import { useLogisticsStore, vehicleById, vehicleRouteById, type ReceiptLineInput } from './store'
-import { activeStops, stopLines, supplierUnitFor } from './stopLines'
-import { varianceLabel, varianceTone } from './utils'
+import { activeStops, stopLines } from './stopLines'
 
 export interface RecordReceiptPageProps {
   runSheetId: string
-}
-
-/** One row of the receipt form: an ordered PO line (lineIndex set) or a line staff added while checking (lineIndex null). */
-interface DraftLine {
-  key: string
-  poId: string
-  lineIndex: number | null
-  supplierId: string
-  /** Material that was ordered ('' on an added line) */
-  orderedRawMaterialId: string
-  orderedQuantity: number
-  orderedPrice: number
-  /** Material actually received — starts as the ordered one */
-  rawMaterialId: string
-  qty: string
-  price: string
 }
 
 interface StopDraft {
@@ -40,6 +25,8 @@ interface StopDraft {
 }
 
 let addedSeq = 0
+
+const without = (set: Set<string>, value: string) => new Set([...set].filter((v) => v !== value))
 
 const toInputs = (lines: DraftLine[], strict: boolean): ReceiptLineInput[] =>
   lines.map((l) => {
@@ -60,6 +47,8 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
   /** Stops edited since they were last saved — they count as not checked until saved again */
   const [dirty, setDirty] = useState<Set<string>>(new Set())
   const [stopSubmitted, setStopSubmitted] = useState<Set<string>>(new Set())
+  /** Checked stops the user opened again; the other checked stops show only their summary */
+  const [reopened, setReopened] = useState<Set<string>>(new Set())
 
   // Received values start from what was ordered (or from a saved draft), so staff only touch what differs
   const [drafts, setDrafts] = useState<Record<string, StopDraft>>(() => {
@@ -197,35 +186,30 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
     setDrafts((d) => ({ ...d, [stopId]: { ...d[stopId], receivedNotes: value } }))
   }
 
-  const lineErrors = (l: DraftLine) => ({
-    material: !l.rawMaterialId ? 'เลือกวัตถุดิบ' : undefined,
-    qty: l.qty === '' || Number.isNaN(Number(l.qty)) || Number(l.qty) < 0 ? 'กรอกจำนวน' : undefined,
-    price: l.price === '' || Number.isNaN(Number(l.price)) || Number(l.price) < 0 ? 'กรอกราคา' : undefined,
-  })
   const allLines = stops.flatMap((s) => drafts[s.id]?.lines ?? [])
-  const hasErrors = allLines.some((l) => Object.values(lineErrors(l)).some(Boolean))
+  const hasErrors = allLines.some(hasLineErrors)
 
-  const totalOrdered = allLines.reduce((sum, l) => sum + l.orderedQuantity * l.orderedPrice, 0)
-  const totalReceived = allLines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (Number(l.price) || 0), 0)
+  const totalOrdered = allLines.reduce((sum, l) => sum + orderedAmount(l), 0)
+  const totalReceived = allLines.reduce((sum, l) => sum + receivedAmount(l), 0)
+  const difference = Math.round(totalReceived - totalOrdered)
   const variancePct = totalOrdered > 0 ? Math.round(((totalReceived - totalOrdered) / totalOrdered) * 100) : 0
 
   const stopInput = (stopId: string) => ({ stopId, receivedNotes: drafts[stopId]?.receivedNotes ?? '', lines: toInputs(drafts[stopId]?.lines ?? [], true) })
-  const stopHasErrors = (stopId: string) => (drafts[stopId]?.lines ?? []).some((l) => Object.values(lineErrors(l)).some(Boolean))
+  const stopHasErrors = (stopId: string) => (drafts[stopId]?.lines ?? []).some(hasLineErrors)
   const isChecked = (stop: { id: string; checkedAt: string | null }) => stop.checkedAt !== null && !dirty.has(stop.id)
   const uncheckedCount = stops.filter((s) => !isChecked(s)).length
 
   const handleSaveStop = (stopId: string, label: string) => {
     setStopSubmitted((s) => new Set(s).add(stopId))
     if (stopHasErrors(stopId)) {
-      toast.error('กรอกวัตถุดิบ จำนวน และราคาที่รับจริงให้ครบทุกรายการของจุดนี้ก่อนบันทึก')
+      // The card says what is wrong; take the user to the first field that needs it
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`#stop-${stopId} [aria-invalid="true"]`)?.focus())
       return
     }
     saveStopReceipt(runSheet.id, stopInput(stopId))
-    setDirty((s) => {
-      const next = new Set(s)
-      next.delete(stopId)
-      return next
-    })
+    setDirty((s) => without(s, stopId))
+    setReopened((s) => without(s, stopId))
+    setStopSubmitted((s) => without(s, stopId))
     toast.success(`บันทึก ${label} แล้ว`)
   }
 
@@ -253,16 +237,30 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
     navigate({ to: '/logistics/run-sheets/$runSheetId', params: { runSheetId: runSheet.id } })
   }
 
+  const subtitle = [runSheet.runSheetNumber, [vehicle?.code, vehicle?.driverName].filter(Boolean).join(' '), route?.routeName, formatDateTime(runSheet.runDate)]
+    .filter(Boolean)
+    .join(' · ')
+  const differenceText =
+    difference === 0 ? (
+      baht(0)
+    ) : (
+      <>
+        {difference > 0 ? '+' : '−'}
+        {baht(Math.abs(difference))}
+        <span className="max-sm:hidden">
+          {' '}
+          ({variancePct > 0 ? '+' : ''}
+          {variancePct}%)
+        </span>
+      </>
+    )
+
   return (
     <>
-      <PageHeading
-        section="ขนส่ง"
-        parent={{ label: 'ใบวิ่งรถ', to: '/logistics/run-sheets' }}
-        title="บันทึกรับของ"
-        subtitle={`${runSheet.runSheetNumber} · ${vehicle?.code} · ${route?.routeName} · ${formatDateTime(runSheet.runDate)}`}
-      />
+      <PageHeading hideTitle section="ขนส่ง" parent={{ label: 'ใบวิ่งรถ', to: '/logistics/run-sheets' }} title="บันทึกรับของ" />
+      <SectionHeading as="h1" title="บันทึกรับของ" subtitle={subtitle} />
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         {stops.length === 0 && (
           <Card>
             <p className="text-muted">ไม่เหลือใบสั่งซื้อในใบวิ่งรถนี้ (ถูกยกเลิกทั้งหมด)</p>
@@ -271,161 +269,47 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
         {stops.map((stop) => {
           const point = pickupPointById(stop.pickupPointId)
           const draft = drafts[stop.id]
+          const checked = isChecked(stop)
+          const showErrors = submitted || stopSubmitted.has(stop.id)
           return (
-            <Card key={stop.id}>
-              <div className="mb-4 flex items-center gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary-fg">
-                  {stop.sequence}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-medium">
-                    {point?.supplierName} — {point?.routeName}
-                  </p>
-                  <p className="text-sm text-muted">
-                    {point?.location} · {point?.contactPerson} · {point?.phone}
-                  </p>
-                </div>
-                <div className="ml-auto">
-                  <StatusPill tone={isChecked(stop) ? 'success' : 'warning'}>{isChecked(stop) ? 'ตรวจแล้ว' : dirty.has(stop.id) ? 'แก้ไขแล้ว ยังไม่บันทึก' : 'ยังไม่ตรวจ'}</StatusPill>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[56rem] border-separate text-base [border-spacing:0_0.5rem]">
-                  <thead>
-                    <tr className="text-left text-muted">
-                      <th className="py-2 pr-3 pl-3.5 font-light">เลขที่ใบสั่งซื้อ</th>
-                      <th className="py-2 pr-3 font-light">สั่ง</th>
-                      <th className="py-2 pr-3 font-light">วัตถุดิบที่รับ</th>
-                      <th className="py-2 pr-3 font-light">รับจริง</th>
-                      <th className="py-2 pr-3 font-light">ราคา / หน่วย</th>
-                      <th className="py-2 pr-3 font-light">ส่วนต่าง</th>
-                      <th className="w-10 py-2 pr-3.5" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draft?.lines.map((l) => {
-                      const added = l.lineIndex === null
-                      const errors: Partial<ReturnType<typeof lineErrors>> = submitted || stopSubmitted.has(stop.id) ? lineErrors(l) : {}
-                      const actual = l.qty === '' ? null : Number(l.qty)
-                      const substituted = !added && l.rawMaterialId !== l.orderedRawMaterialId
-                      const unit = l.rawMaterialId ? supplierUnitFor(l.supplierId, l.rawMaterialId) : ''
-                      const po = purchaseOrders.find((p) => p.id === l.poId)
-                      const cell = 'border-y border-line py-3 pr-3 align-top'
-                      return (
-                        <tr key={l.key}>
-                          <td className="rounded-l-[0.875rem] border-y border-l border-line py-3 pr-3 pl-3.5 align-top">{po?.poNumber}</td>
-                          <td className={`${cell} tabular-nums whitespace-nowrap`}>
-                            {added ? (
-                              <span className="text-muted">—</span>
-                            ) : (
-                              <>
-                                <p>{materialName(l.orderedRawMaterialId)}</p>
-                                <p className="text-sm text-muted">
-                                  {l.orderedQuantity.toLocaleString()} {supplierUnitFor(l.supplierId, l.orderedRawMaterialId)}
-                                </p>
-                              </>
-                            )}
-                          </td>
-                          <td className={cell}>
-                            <Select
-                              aria-label="วัตถุดิบที่รับ"
-                              placeholder="เลือกวัตถุดิบ"
-                              value={l.rawMaterialId}
-                              options={materialOptionsFor(l)}
-                              onChange={(id) => changeMaterial(stop.id, l, id)}
-                              error={errors.material}
-                              containerClassName="mb-0 w-56"
-                            />
-                            {substituted && <p className="mt-1 text-sm text-warning-fg">แทน {materialName(l.orderedRawMaterialId)}</p>}
-                          </td>
-                          <td className={cell}>
-                            <TextField
-                              type="number"
-                              min={0}
-                              aria-label={`จำนวน ${materialName(l.rawMaterialId)} ที่รับจริง`}
-                              value={l.qty}
-                              onChange={(e) => patchLine(stop.id, l.key, { qty: e.target.value })}
-                              error={errors.qty}
-                              containerClassName="mb-0 w-28"
-                            />
-                            {unit && <p className="mt-1 text-sm text-muted">{unit}</p>}
-                          </td>
-                          <td className={cell}>
-                            <TextField
-                              type="number"
-                              min={0}
-                              aria-label={`ราคาต่อหน่วย ${materialName(l.rawMaterialId)}`}
-                              value={l.price}
-                              onChange={(e) => patchLine(stop.id, l.key, { price: e.target.value })}
-                              error={errors.price}
-                              containerClassName="mb-0 w-28"
-                            />
-                          </td>
-                          <td className={cell}>
-                            {added ? <StatusPill tone="info">เพิ่มตอนรับ</StatusPill> : <StatusPill tone={varianceTone(l.orderedQuantity, actual)}>{varianceLabel(l.orderedQuantity, actual)}</StatusPill>}
-                          </td>
-                          <td className="rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5 align-top">
-                            {added && (
-                              <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบรายการ" tooltip="ลบรายการ" onClick={() => removeLine(stop.id, l.key)}>
-                                <IconTrash />
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <Button variant="outline" size="sm" className="mt-1" onClick={() => addLine(stop.id)}>
-                <IconPlus />
-                เพิ่มรายการที่ไม่ได้อยู่ในใบสั่งซื้อ
-              </Button>
-
-              <TextArea
-                label="หมายเหตุ (ไม่บังคับ)"
-                placeholder="เช่น ดอกไม้เสียหายระหว่างขนขึ้นรถ ซัพพลายเออร์มีของน้อยกว่าที่แจ้ง..."
-                value={draft?.receivedNotes ?? ''}
-                onChange={(e) => setNotes(stop.id, e.target.value)}
-                containerClassName="mt-4"
-              />
-
-              <div className="mt-4 flex justify-end">
-                <Button variant={isChecked(stop) ? 'outline' : 'primary'} onClick={() => handleSaveStop(stop.id, point?.supplierName ?? 'จุดจอด')}>
-                  {isChecked(stop) ? 'บันทึกจุดนี้อีกครั้ง' : 'บันทึกจุดนี้'}
-                </Button>
-              </div>
-            </Card>
+            <ReceiptStopCard
+              key={stop.id}
+              id={`stop-${stop.id}`}
+              sequence={stop.sequence}
+              point={point}
+              lines={draft?.lines ?? []}
+              notes={draft?.receivedNotes ?? ''}
+              checked={checked}
+              edited={dirty.has(stop.id)}
+              collapsed={checked && !reopened.has(stop.id) && !(showErrors && stopHasErrors(stop.id))}
+              showErrors={showErrors}
+              poNumberOf={(poId) => purchaseOrders.find((p) => p.id === poId)?.poNumber ?? ''}
+              materialName={materialName}
+              materialOptions={materialOptionsFor}
+              onMaterial={(line, rawMaterialId) => changeMaterial(stop.id, line, rawMaterialId)}
+              onPatch={(key, patch) => patchLine(stop.id, key, patch)}
+              onRemove={(key) => removeLine(stop.id, key)}
+              onAdd={() => addLine(stop.id)}
+              onNotes={(value) => setNotes(stop.id, value)}
+              onSave={() => handleSaveStop(stop.id, point?.supplierName ?? 'จุดจอด')}
+              onReopen={() => setReopened((s) => new Set(s).add(stop.id))}
+            />
           )
         })}
 
-        <Card>
-          <CardHeader title="สรุป" subtitle={uncheckedCount > 0 ? `ยังตรวจไม่ครบ เหลืออีก ${uncheckedCount} จุดจอด บันทึกแต่ละจุดก่อนจึงจะยืนยันได้` : "ตรวจครบทุกจุดแล้ว การยืนยันจะปิดใบวิ่งรถและบันทึกรายการทั้งหมดเป็นรับแล้ว"} />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <div>
-              <p className="text-sm text-muted">ยอดสั่งรวม</p>
-              <p className="text-title font-semibold tabular-nums">฿{totalOrdered.toLocaleString()}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted">ยอดรับรวม</p>
-              <p className="text-title font-semibold tabular-nums">฿{Math.round(totalReceived).toLocaleString()}</p>
-            </div>
-            <div>
-              <p className="text-sm text-muted">ส่วนต่าง</p>
-              <p className="text-title font-semibold tabular-nums">
-                {variancePct > 0 ? '+' : ''}
-                {variancePct}%
-              </p>
-            </div>
-            <div className="flex items-end justify-start gap-2 sm:justify-end">
-              <Button onClick={handleConfirm} disabled={stops.length === 0 || uncheckedCount > 0}>
-                ยืนยันและปิดใบวิ่งรถ
-              </Button>
-            </div>
-          </div>
-        </Card>
+        <SummaryBar
+          progress={{ label: 'ตรวจแล้ว', done: stops.length - uncheckedCount, total: stops.length, unit: 'จุด' }}
+          totals={[
+            { label: 'ยอดสั่ง', value: baht(totalOrdered), hideOnPhone: true },
+            { label: 'ยอดรับ', value: baht(totalReceived) },
+            { label: 'ส่วนต่าง', value: differenceText, tone: difference < 0 ? 'danger' : difference > 0 ? 'warning' : undefined },
+          ]}
+          actionLabel="ยืนยันและปิดใบวิ่งรถ"
+          shortActionLabel="ยืนยัน"
+          onAction={handleConfirm}
+          blocked={uncheckedCount > 0}
+          disabled={stops.length === 0}
+        />
       </div>
     </>
   )
