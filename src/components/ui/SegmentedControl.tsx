@@ -4,15 +4,17 @@ import { spring, useTabIndicator } from './useTabIndicator'
 
 export interface SegmentedControlProps<V extends string> {
   value: V
-  options: { value: V; label: ReactNode }[]
+  /** `count` shows a badge after the label (plain variants only) */
+  options: { value: V; label: ReactNode; count?: number }[]
   onChange: (value: V) => void
   /**
-   * dark  – pill outline, active item black (notification tabs)
+   * dark  – pill outline, active item white (notification tabs)
+   * ink   – pill outline, active item ink with a coral count (list filters)
    * light – gray track, active item white (button group)
    * mask  – green pill slides to the active item; labels turn dark exactly at its edge (filters in cards)
    * aurora – glass track; the active item slides in wearing the spinning light ring of SectionTabs `aurora`
    */
-  variant?: 'dark' | 'light' | 'mask' | 'aurora'
+  variant?: 'dark' | 'light' | 'ink' | 'mask' | 'aurora'
   size?: 'sm' | 'md'
   'aria-label'?: string
   className?: string
@@ -32,14 +34,14 @@ function PlainSegmentedControl<V extends string>({
   size = 'md',
   className,
   ...aria
-}: SegmentedControlProps<V> & { variant: 'dark' | 'light' }) {
+}: SegmentedControlProps<V> & { variant: 'dark' | 'light' | 'ink' }) {
   return (
     <div
       role="radiogroup"
       {...aria}
       className={cn(
         'inline-flex gap-0.5 p-1',
-        variant === 'dark' ? 'rounded-full glass shadow-card' : 'rounded-full border border-field-edge bg-field',
+        variant === 'light' ? 'rounded-full border border-field-edge bg-field' : 'rounded-full glass shadow-card',
         className,
       )}
     >
@@ -53,14 +55,21 @@ function PlainSegmentedControl<V extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              'px-4 font-normal whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-200 ease-smooth active:scale-95',
+              'inline-flex items-center justify-center gap-1.5 rounded-full px-4 font-normal whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-200 ease-smooth active:scale-95',
               size === 'sm' ? 'h-8 text-sm' : 'h-9 text-control',
-              variant === 'dark'
-                ? cn('rounded-full', active ? 'bg-seg-on font-semibold text-seg-on-ink shadow-seg' : 'text-ink-2 hover:text-ink')
-                : cn('rounded-full', active ? 'bg-seg-on font-semibold text-seg-on-ink shadow-seg' : 'text-muted hover:text-ink'),
+              active
+                ? cn('font-semibold shadow-seg', variant === 'ink' ? 'bg-primary text-on-primary' : 'bg-seg-on text-seg-on-ink')
+                : variant === 'light'
+                  ? 'text-muted hover:text-ink'
+                  : 'text-ink-2 hover:text-ink',
             )}
           >
             {o.label}
+            {o.count !== undefined && (
+              <span className={cn('min-w-5 rounded-full px-1.5 text-xs leading-5 font-semibold tabular-nums', active ? 'bg-theme text-on-theme' : 'bg-fill text-ink-2')}>
+                {o.count}
+              </span>
+            )}
           </button>
         )
       })}

@@ -5,6 +5,7 @@ import { Checkbox } from './Checkbox'
 import { EmptyState } from './EmptyState'
 import { Pagination } from './Pagination'
 import { Select } from './Select'
+import { sortRows } from './sortRows'
 import { Spinner } from './Spinner'
 
 export interface DataTableColumn<T> {
@@ -149,18 +150,7 @@ export function DataTable<T, K extends string | number = string | number>({
       </footer>
     )
   } else {
-    if (sortableTable && !sortControlled && sort) {
-      const col = columns.find((c) => c.key === sort.key)
-      if (col?.sortValue) {
-        const sortValue = col.sortValue
-        pageRows = [...rows].sort((a, b) => {
-          const av = sortValue(a)
-          const bv = sortValue(b)
-          const cmp = av < bv ? -1 : av > bv ? 1 : 0
-          return sort.dir === 'asc' ? cmp : -cmp
-        })
-      }
-    }
+    if (sortableTable && !sortControlled) pageRows = sortRows(rows, columns, sort)
     if (pageSize) {
       const pageCount = Math.max(1, Math.ceil(pageRows.length / pageSize))
       const page = Math.min(currentPage, pageCount)

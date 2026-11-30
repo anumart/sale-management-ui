@@ -9,7 +9,7 @@ export interface SectionHeadingProps {
   className?: string
 }
 
-/** Heading of a section that sits directly on the page (DESIGN.md §4.3): coral accent bar, title, subtitle, action. */
+/** Heading of every card and data section, placed above its panel (DESIGN.md §4.3): coral accent bar, title, subtitle, action. */
 export function SectionHeading({ title, subtitle, action, className }: SectionHeadingProps) {
   return (
     <header className={cn('mb-3.5 flex flex-wrap items-center justify-between gap-3', className)}>
