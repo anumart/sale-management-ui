@@ -1,17 +1,13 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
 import { IconPower } from '@/components/icons'
-import { Button, DataTable, EmptyState, Pagination, SortBar, sortRows, StatusPill, type DataTableColumn, type DataTableSort } from '@/components/ui'
+import { Button, RecordTable, StatusPill, type DataTableColumn } from '@/components/ui'
 import { supplierRawMaterials } from './mockData'
 import { useProcurementStore } from './store'
 import type { Supplier } from './types'
 import { supplierTypeLabel } from './utils'
 
-const pageSize = 10
 /** Columns dropped first when the table gets narrow */
 const wideOnly = 'max-[68.75rem]:hidden'
-/** Sort buttons offered on phones */
-const phoneSortKeys = ['name', 'contactPerson', 'status']
 
 const identity = (s: Supplier) => `${supplierTypeLabel[s.supplierType]}${s.taxId ? ` · ${s.taxId}` : ''}`
 
@@ -39,7 +35,6 @@ export interface SuppliersTableProps {
 /** Supplier list: a table from tablet width up, a list on phones. Both follow one sort and page state. */
 export function SuppliersTable({ suppliers, page, onPageChange, onToggle, emptyDescription }: SuppliersTableProps) {
   const routes = useProcurementStore((s) => s.supplierRoutes)
-  const [sort, setSort] = useState<DataTableSort | null>(null)
 
   const routesOf = (id: string) => routes.filter((r) => r.supplierId === id)
   /** A supplier has no province of its own: it comes from its pickup points */
@@ -113,74 +108,33 @@ export function SuppliersTable({ suppliers, page, onPageChange, onToggle, emptyD
     { key: 'status', label: 'สถานะ', sortValue: (s) => (s.isActive ? 1 : 0), render: (s) => <Status supplier={s} /> },
   ]
 
-  const rows = sortRows(suppliers, columns, sort)
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
-  const currentPage = Math.min(page, pageCount)
-  const start = (currentPage - 1) * pageSize
-  const emptyTitle = 'ไม่พบซัพพลายเออร์'
-
   return (
-    <>
-      <div className="max-sm:hidden">
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey={(s) => s.id}
-          sort={sort}
-          onSortChange={setSort}
-          // No footer while everything fits on one page
-          pageSize={rows.length > pageSize ? pageSize : undefined}
-          page={page}
-          onPageChange={onPageChange}
-          paginationVariant="jump"
-          emptyTitle={emptyTitle}
-          emptyDescription={emptyDescription}
-          renderActions={toggleButton}
-        />
-      </div>
-
-      <div className="sm:hidden">
-        <div className="overflow-hidden rounded-panel border border-glass-edge bg-surface">
-          {rows.length === 0 ? (
-            <EmptyState title={emptyTitle} description={emptyDescription} className="px-4 py-8 text-center" />
-          ) : (
-            <>
-              <SortBar
-                columns={columns.filter((c) => phoneSortKeys.includes(c.key))}
-                sort={sort}
-                onSortChange={setSort}
-                className="grid-cols-[1.4fr_1fr_1fr]"
-              />
-              <ul>
-                {rows.slice(start, start + pageSize).map((s) => (
-                  <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 border-b border-line px-4 py-3.5 last:border-b-0">
-                    <div className="min-w-0">
-                      <p>{nameLink(s)}</p>
-                      <p className="text-sm text-muted tabular-nums">{identity(s)}</p>
-                    </div>
-                    <div className="self-start justify-self-end">
-                      <Status supplier={s} />
-                    </div>
-                    <div className="min-w-0">
-                      <p>{s.contactPerson}</p>
-                      <p className="text-sm text-muted tabular-nums">{s.phone}</p>
-                    </div>
-                    <div className="self-end justify-self-end">{toggleButton(s)}</div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-        {rows.length > pageSize && (
-          <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 text-control text-muted">
-            <span>
-              แสดง {start + 1}–{Math.min(start + pageSize, rows.length)} จาก {rows.length}
-            </span>
-            <Pagination page={currentPage} pageCount={pageCount} onChange={onPageChange} variant="jump" />
-          </footer>
-        )}
-      </div>
-    </>
+    <RecordTable
+      columns={columns}
+      rows={suppliers}
+      rowKey={(s) => s.id}
+      page={page}
+      onPageChange={onPageChange}
+      emptyTitle="ไม่พบซัพพลายเออร์"
+      emptyDescription={emptyDescription}
+      renderActions={toggleButton}
+      phoneSortKeys={['name', 'contactPerson', 'status']}
+      renderPhoneRow={(s) => (
+        <>
+          <div className="min-w-0">
+            <p>{nameLink(s)}</p>
+            <p className="text-sm text-muted tabular-nums">{identity(s)}</p>
+          </div>
+          <div className="self-start justify-self-end">
+            <Status supplier={s} />
+          </div>
+          <div className="min-w-0">
+            <p>{s.contactPerson}</p>
+            <p className="text-sm text-muted tabular-nums">{s.phone}</p>
+          </div>
+          <div className="self-end justify-self-end">{toggleButton(s)}</div>
+        </>
+      )}
+    />
   )
 }

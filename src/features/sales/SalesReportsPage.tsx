@@ -1,8 +1,8 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye, IconPlus } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, TextField, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { IconPlus } from '@/components/icons'
+import { FilterSelect, Button, DateRangePicker, FilterSheet, ListToolbar, MultiSelectList, StatusPill, TextField, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText, sumCounts } from '@/lib/criteria'
 import { NewSalesReportModal } from './NewSalesReportModal'
@@ -13,6 +13,9 @@ import { formatDate, reconcileReport, reportStatusLabel, reportStatusTone } from
 
 const statusOrder: SalesReportStatus[] = ['pending', 'confirmed', 'invoiced']
 const checkLabel: Record<string, string> = { ok: 'ตรงกัน', flagged: 'ไม่ตรง' }
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -26,7 +29,6 @@ interface Criteria {
 const emptyCriteria: Criteria = { query: '', status: 'all', customerIds: [], checks: [], receivedFrom: '', receivedTo: '' }
 
 export function SalesReportsPage() {
-  const navigate = useNavigate()
   const reports = useSalesStore((s) => s.reports)
   const visits = useSalesStore((s) => s.visits)
   const tolerancePct = useSalesStore((s) => s.tolerancePct)
@@ -72,10 +74,19 @@ export function SalesReportsPage() {
   const hasAnyCriteria = chips.length > 0 || !!criteria.query || criteria.status !== 'all'
 
   const columns: DataTableColumn<SalesReport>[] = [
-    { key: 'number', label: 'เลขที่', sortValue: (r) => r.reportNumber, render: (r) => <span className="font-medium">{r.reportNumber}</span> },
-    { key: 'shop', label: 'ร้าน', sortValue: (r) => customerById(r.customerId)?.name ?? '', render: (r) => customerById(r.customerId)?.name },
+    {
+      key: 'number',
+      label: 'รายงาน',
+      sortValue: (r) => r.reportNumber,
+      render: (r) => (
+        <>
+          <p><Link to="/sales/reports/$reportId" params={{ reportId: r.id }} className="font-semibold hover:underline">{r.reportNumber}</Link></p>
+          <p className="text-sm text-muted">{customerById(r.customerId)?.name}</p>
+        </>
+      ),
+    },
     { key: 'period', label: 'ช่วงเวลา', sortValue: (r) => r.periodFrom, render: (r) => `${formatDate(r.periodFrom)} – ${formatDate(r.periodTo)}` },
-    { key: 'received', label: 'รับเมื่อ', sortValue: (r) => r.receivedAt, render: (r) => formatDateTime(r.receivedAt) },
+    { key: 'received', headerClassName: wideOnly, cellClassName: wideOnly, label: 'รับเมื่อ', sortValue: (r) => r.receivedAt, render: (r) => formatDateTime(r.receivedAt) },
     {
       key: 'check',
       label: 'ผลตรวจ',
@@ -88,8 +99,8 @@ export function SalesReportsPage() {
   return (
     <>
       <PageHeading section="ขาย" title="ยอดขายจากร้าน" subtitle="ยอดที่ร้านฝากขายแจ้งว่าขายได้ ตรวจเทียบกับการเข้าร้านก่อนคิดเงิน" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="รายงานทั้งหมด"
           subtitle="ยอดที่ควรขายได้ = จำนวนที่หายไปจากชั้นระหว่างการเข้าร้านที่ลงชื่อแล้วในช่วงของรายงาน"
           action={
@@ -127,24 +138,17 @@ export function SalesReportsPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.id}
           defaultSort={{ key: 'received', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบรายงาน"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
-          renderActions={(r) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="เปิด" tooltip="เปิด" onClick={() => navigate({ to: '/sales/reports/$reportId', params: { reportId: r.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

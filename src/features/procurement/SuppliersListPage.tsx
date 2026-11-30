@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPlus } from '@/components/icons'
-import { Button, ListToolbar, SectionHeading, SegmentedControl } from '@/components/ui'
+import { Button, ListToolbar, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText } from '@/lib/criteria'
 import { confirm } from '@/stores/confirmStore'
@@ -12,8 +12,6 @@ import { SuppliersTable } from './SuppliersTable'
 import type { Supplier, SupplierType } from './types'
 import { supplierTypeLabel } from './utils'
 
-/** On phones a filter spans the width with equal, touch-sized segments */
-const filterClass = 'max-sm:flex max-sm:w-full max-sm:*:h-11 max-sm:*:flex-1 max-sm:*:px-2'
 
 interface Criteria {
   query: string
@@ -88,7 +86,7 @@ export function SuppliersListPage() {
                 { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
                 { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
               ]}
-              className={filterClass}
+              className={listFilterClass}
             />
             <SegmentedControl
               variant="ink"
@@ -101,7 +99,7 @@ export function SuppliersListPage() {
                 // Short form: the full label doesn't fit three segments on a phone
                 { value: 'individual', label: 'บุคคล', count: typeCounts.get('individual') ?? 0 },
               ]}
-              className={filterClass}
+              className={listFilterClass}
             />
           </>
         }

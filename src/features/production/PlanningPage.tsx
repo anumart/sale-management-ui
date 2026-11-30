@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconFactory, IconTrash } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, DataTable, SegmentedControl, StatusPill, TextField, Timeline, TimelineStep, type DataTableColumn } from '@/components/ui'
+import { Alert, Button, SegmentedControl, StatusPill, TextField, Timeline, TimelineStep, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { finishedGoodById, rawMaterialById } from '@/features/procurement/mockData'
 import { useSalesStore } from '@/features/sales/store'
 import { formatDate, orderStage } from '@/features/sales/utils'
@@ -163,8 +163,8 @@ export function PlanningPage() {
         </Alert>
       )}
 
-      <Card className="mb-6">
-        <CardHeader
+      <section className="mb-6">
+        <SectionHeading
           title="สต็อกวัตถุดิบ"
           subtitle="คำนวณใหม่ทันทีเมื่อเพิ่มหรือแก้รายการที่จะสั่งผลิตด้านล่าง รายการบนได้วัตถุดิบก่อน"
           action={
@@ -178,13 +178,13 @@ export function PlanningPage() {
             ลดจำนวนหรือลบรายการ หรือสั่งเฉพาะรายการที่พอก่อน แล้วจัดซื้อเพิ่ม
           </Alert>
         )}
-        <DataTable columns={stockColumns} rows={stockRows} rowKey={(r) => r.rawMaterialId} emptyTitle="ยังไม่มีข้อมูลสต็อกวัตถุดิบ" rowClassName={(r) => (r.remaining < 0 ? 'bg-danger/5' : '')} />
-      </Card>
+        <RecordTable columns={stockColumns} rows={stockRows} rowKey={(r) => r.rawMaterialId} emptyTitle="ยังไม่มีข้อมูลสต็อกวัตถุดิบ" rowClassName={(r) => (r.remaining < 0 ? 'bg-danger/5' : '')} />
+      </section>
 
       <Timeline className="mb-6">
-        <TimelineStep number={1} done={lines.length > 0} markerClassName="top-6 xl:top-7">
-          <Card>
-            <CardHeader
+        <TimelineStep number={1} done={lines.length > 0} markerClassName="top-0">
+          <section>
+            <SectionHeading
               title="ที่มาของสิ่งที่จะผลิต"
               subtitle={sourceHint[sourceTab]}
               action={
@@ -200,31 +200,29 @@ export function PlanningPage() {
             {sourceTab === 'estimate' && <EstimatePicker />}
             {sourceTab === 'orders' && <OrderPicker />}
             {sourceTab === 'manual' && <ManualPicker />}
-          </Card>
+          </section>
         </TimelineStep>
 
-        <TimelineStep number={2} done={lines.length > 0 && blockedLines.length === 0} markerClassName="top-6 xl:top-7">
-          <Card>
-            <CardHeader title="รายการที่จะสั่งผลิต" subtitle="1 บรรทัดต่อ 1 ใบสั่งผลิต จำนวนตั้งต้นมาจากที่มาด้านบน แก้ได้ เช่น ลดลงเมื่อใช้สต็อกเดิม" />
+        <TimelineStep number={2} done={lines.length > 0 && blockedLines.length === 0} markerClassName="top-0">
+          <section>
+            <SectionHeading title="รายการที่จะสั่งผลิต" subtitle="1 บรรทัดต่อ 1 ใบสั่งผลิต จำนวนตั้งต้นมาจากที่มาด้านบน แก้ได้ เช่น ลดลงเมื่อใช้สต็อกเดิม" />
             {lines.length === 0 ? (
               <p className="py-4 text-muted">ยังไม่มีรายการ เลือกจากที่มาด้านบนแล้วกด "เพิ่มเข้ารายการ"</p>
             ) : (
-              <DataTable
+              <RecordTable
                 columns={lineColumns}
                 rows={lines}
                 rowKey={(l) => l.key}
                 sortable={false}
-                pageSize={10}
-                paginationVariant="jump"
                 emptyTitle="ไม่มีรายการ"
                 renderActions={(l) => (
-                  <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบออกจากรายการ" tooltip="ลบออกจากรายการ" onClick={() => removeLine(l.key)}>
+                  <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบออกจากรายการ" tooltip="ลบออกจากรายการ" onClick={() => removeLine(l.key)}>
                     <IconTrash />
                   </Button>
                 )}
               />
             )}
-          </Card>
+          </section>
         </TimelineStep>
 
       </Timeline>

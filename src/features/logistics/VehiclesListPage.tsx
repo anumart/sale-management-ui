@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, StatusPill, type DataTableColumn, type PillTone } from '@/components/ui'
+import { IconPlus, IconPower } from '@/components/icons'
+import { Button, StatusPill, type DataTableColumn, type PillTone, RecordTable, SectionHeading } from '@/components/ui'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { AddVehicleModal } from './AddVehicleModal'
@@ -10,8 +10,6 @@ import type { Vehicle, VehicleStatus } from './types'
 
 const statusTone: Record<VehicleStatus, PillTone> = { active: 'success', inactive: 'neutral' }
 const statusLabel: Record<VehicleStatus, string> = { active: 'ใช้งาน', inactive: 'ปิดใช้งาน' }
-
-const pageSize = 5
 
 export function VehiclesListPage() {
   const vehicles = useLogisticsStore((s) => s.vehicles)
@@ -34,8 +32,17 @@ export function VehiclesListPage() {
   }
 
   const columns: DataTableColumn<Vehicle>[] = [
-    { key: 'code', label: 'รหัส', sortValue: (v) => v.code, render: (v) => <span className="font-medium">{v.code}</span> },
-    { key: 'licensePlate', label: 'ทะเบียนรถ', sortValue: (v) => v.licensePlate, render: (v) => <span className="whitespace-nowrap">{v.licensePlate}</span> },
+    {
+      key: 'code',
+      label: 'รถ',
+      sortValue: (v) => v.code,
+      render: (v) => (
+        <>
+          <p><span className="font-semibold">{v.code}</span></p>
+          <p className="text-sm text-muted">{v.licensePlate}</p>
+        </>
+      ),
+    },
     { key: 'driverName', label: 'คนขับ', sortValue: (v) => v.driverName.toLowerCase(), render: (v) => v.driverName },
     { key: 'driverPhone', label: 'โทรศัพท์', sortValue: (v) => v.driverPhone, render: (v) => <span className="whitespace-nowrap">{v.driverPhone}</span> },
     {
@@ -55,8 +62,8 @@ export function VehiclesListPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="รถ" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="รถทั้งหมด"
           subtitle="เลือกรถตอนสร้างใบวิ่งรถ รถไม่ผูกกับเส้นทางตายตัว"
           action={
@@ -67,11 +74,10 @@ export function VehiclesListPage() {
           }
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={vehicles}
           rowKey={(v) => v.id}
-          pageSize={pageSize}
           emptyTitle="ไม่พบรถ"
           emptyDescription="เพิ่มรถเพื่อเริ่มต้น"
           renderActions={(v) => (
@@ -80,17 +86,18 @@ export function VehiclesListPage() {
                 size="sm"
                 variant={v.status === 'active' ? 'danger' : 'accent'}
                 iconOnly
+                round
                 outlined
                 aria-label={v.status === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
                 tooltip={v.status === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
                 onClick={() => handleToggle(v.id, v.code, v.status)}
               >
-                {v.status === 'active' ? <IconTrash /> : <IconPower />}
+                <IconPower />
               </Button>
             </>
           )}
         />
-      </Card>
+      </section>
 
       <AddVehicleModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </>

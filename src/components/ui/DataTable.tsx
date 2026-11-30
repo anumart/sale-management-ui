@@ -129,7 +129,7 @@ export function DataTable<T, K extends string | number = string | number>({
 
   if (pagination) {
     footer = (
-      <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 text-control text-muted">
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-3 text-control text-muted">
         <div className="flex items-center gap-2.5">
           {pagination.pageSizeOptions && pagination.pageSize !== undefined && pagination.onPageSizeChange && (
             <>
@@ -158,7 +158,7 @@ export function DataTable<T, K extends string | number = string | number>({
       const total = pageRows.length
       const slice = pageRows.slice(start, start + pageSize)
       footer = (
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-4 text-control text-muted">
+        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-3 text-control text-muted">
           <span>{total ? `แสดง ${start + 1}–${Math.min(start + pageSize, total)} จาก ${total}` : 'แสดง 0 จาก 0'}</span>
           <Pagination page={page} pageCount={pageCount} onChange={setPage} variant={paginationVariant} />
         </footer>
@@ -194,117 +194,118 @@ export function DataTable<T, K extends string | number = string | number>({
         </div>
       )}
 
-      <div className="relative overflow-x-auto rounded-panel border border-glass-edge bg-surface">
-        <table className="w-full text-body">
-          <thead>
-            <tr className="border-b border-line">
-              {selectable && (
-                <th className="w-11 py-3 pr-1.5 pl-5 text-left">
-                  <Checkbox
-                    aria-label="เลือกทุกแถวในหน้านี้"
-                    checked={pageRows.length > 0 && selectedOnPage === pageRows.length}
-                    indeterminate={selectedOnPage > 0 && selectedOnPage < pageRows.length}
-                    onChange={(e) => togglePage(e.target.checked)}
-                  />
-                </th>
-              )}
-              {columns.map((c) => {
-                const sortable = sortableTable && c.sortable !== false
-                const dir = sortable && sort?.key === c.key ? sort.dir : undefined
-                return (
-                  <th
-                    key={c.key}
-                    aria-sort={sortable ? (dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none') : undefined}
-                    className={cn('px-5 py-3 text-left text-sm font-semibold whitespace-nowrap text-muted', c.headerClassName)}
-                  >
-                    {sortable ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleSort(c.key)}
-                        className={cn(
-                          'inline-flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ease-smooth hover:text-ink',
-                          dir ? 'text-ink' : 'text-muted',
-                        )}
-                      >
-                        {c.label}
-                        <IconSort dir={dir} className="size-4" />
-                      </button>
-                    ) : (
-                      c.label
-                    )}
+      <div className="overflow-hidden rounded-panel border border-glass-edge bg-surface">
+        <div className="relative overflow-x-auto">
+          <table className="w-full text-body">
+            <thead>
+              <tr className="border-b border-line">
+                {selectable && (
+                  <th className="w-11 py-3 pr-1.5 pl-5 text-left">
+                    <Checkbox
+                      aria-label="เลือกทุกแถวในหน้านี้"
+                      checked={pageRows.length > 0 && selectedOnPage === pageRows.length}
+                      indeterminate={selectedOnPage > 0 && selectedOnPage < pageRows.length}
+                      onChange={(e) => togglePage(e.target.checked)}
+                    />
                   </th>
-                )
-              })}
-              {renderActions && <th className="px-5 py-3" />}
-            </tr>
-          </thead>
-          <tbody className={cn('transition-opacity duration-300 ease-smooth', fetching && !loading && 'opacity-60')}>
-            {loading && (
-              <tr>
-                <td colSpan={colCount} className="py-16 text-center text-muted">
-                  <Spinner />
-                </td>
+                )}
+                {columns.map((c) => {
+                  const sortable = sortableTable && c.sortable !== false
+                  const dir = sortable && sort?.key === c.key ? sort.dir : undefined
+                  return (
+                    <th
+                      key={c.key}
+                      aria-sort={sortable ? (dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none') : undefined}
+                      className={cn('px-5 py-3 text-left text-sm font-semibold whitespace-nowrap text-muted', c.headerClassName)}
+                    >
+                      {sortable ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSort(c.key)}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ease-smooth hover:text-ink',
+                            dir ? 'text-ink' : 'text-muted',
+                          )}
+                        >
+                          {c.label}
+                          <IconSort dir={dir} className="size-4" />
+                        </button>
+                      ) : (
+                        c.label
+                      )}
+                    </th>
+                  )
+                })}
+                {renderActions && <th className="px-5 py-3" />}
               </tr>
-            )}
-            {!loading && pageRows.length === 0 && (
-              <tr>
-                <td colSpan={colCount} className="py-8">
-                  <EmptyState title={emptyTitle} description={emptyDescription} />
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              pageRows.map((row, rowIndex) => {
-                const id = rowKey(row)
-                const isSelected = selectable && selected!.has(id)
-                return (
-                  <tr
-                    key={id}
-                    style={{ animationDelay: `${Math.min(rowIndex, 8) * 35}ms` }}
-                    tabIndex={onRowClick ? 0 : undefined}
-                    onClick={onRowClick ? (e) => !(e.target as HTMLElement).closest('button, a, input, label') && onRowClick(row) : undefined}
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                              e.preventDefault()
-                              onRowClick(row)
+            </thead>
+            <tbody className={cn('transition-opacity duration-300 ease-smooth', fetching && !loading && 'opacity-60')}>
+              {loading && (
+                <tr>
+                  <td colSpan={colCount} className="py-16 text-center text-muted">
+                    <Spinner />
+                  </td>
+                </tr>
+              )}
+              {!loading && pageRows.length === 0 && (
+                <tr>
+                  <td colSpan={colCount} className="py-8">
+                    <EmptyState title={emptyTitle} description={emptyDescription} />
+                  </td>
+                </tr>
+              )}
+              {!loading &&
+                pageRows.map((row, rowIndex) => {
+                  const id = rowKey(row)
+                  const isSelected = selectable && selected!.has(id)
+                  return (
+                    <tr
+                      key={id}
+                      style={{ animationDelay: `${Math.min(rowIndex, 8) * 35}ms` }}
+                      tabIndex={onRowClick ? 0 : undefined}
+                      onClick={onRowClick ? (e) => !(e.target as HTMLElement).closest('button, a, input, label') && onRowClick(row) : undefined}
+                      onKeyDown={
+                        onRowClick
+                          ? (e) => {
+                              if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault()
+                                onRowClick(row)
+                              }
                             }
-                          }
-                        : undefined
-                    }
-                    className={cn(
-                      'animate-row-in border-b border-line last:border-b-0 transition-colors duration-300 ease-smooth',
-                      onRowClick && 'cursor-pointer',
-                      rowClassName?.(row) ?? (isSelected ? 'bg-primary-soft' : 'hover:bg-hover'),
-                    )}
-                  >
-                    {selectable && (
-                      <td className="py-3.5 pr-1.5 pl-5">
-                        <Checkbox aria-label={rowSelectLabel?.(row) ?? 'เลือกแถว'} checked={isSelected} onChange={() => toggleRow(id)} />
-                      </td>
-                    )}
-                    {columns.map((c) => (
-                      <td
-                        key={c.key}
-                        className={cn('px-5 py-3.5', c.cellClassName)}
-                      >
-                        {c.render(row, rowIndex)}
-                      </td>
-                    ))}
-                    {renderActions && (
-                      <td className="px-5 py-3.5">
-                        <div className="flex justify-end gap-1.5">{renderActions(row)}</div>
-                      </td>
-                    )}
-                  </tr>
-                )
-              })}
-          </tbody>
-        </table>
+                          : undefined
+                      }
+                      className={cn(
+                        'animate-row-in border-b border-line last:border-b-0 transition-colors duration-300 ease-smooth',
+                        onRowClick && 'cursor-pointer',
+                        rowClassName?.(row) ?? (isSelected ? 'bg-primary-soft' : 'hover:bg-hover'),
+                      )}
+                    >
+                      {selectable && (
+                        <td className="py-3.5 pr-1.5 pl-5">
+                          <Checkbox aria-label={rowSelectLabel?.(row) ?? 'เลือกแถว'} checked={isSelected} onChange={() => toggleRow(id)} />
+                        </td>
+                      )}
+                      {columns.map((c) => (
+                        <td
+                          key={c.key}
+                          className={cn('px-5 py-3.5', c.cellClassName)}
+                        >
+                          {c.render(row, rowIndex)}
+                        </td>
+                      ))}
+                      {renderActions && (
+                        <td className="px-5 py-3.5">
+                          <div className="flex justify-end gap-1.5">{renderActions(row)}</div>
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+        </div>
+        {footer}
       </div>
-
-      {footer}
     </>
   )
 }

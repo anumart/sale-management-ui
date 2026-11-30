@@ -2,6 +2,9 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { spring, useTabIndicator } from './useTabIndicator'
 
+/** A filter in a `ListToolbar`: on phones it spans the width with equal, touch-sized segments */
+export const listFilterClass = 'max-sm:flex max-sm:w-full max-sm:*:h-11 max-sm:*:flex-1 max-sm:*:px-2'
+
 export interface SegmentedControlProps<V extends string> {
   value: V
   /** `count` shows a badge after the label (plain variants only) */

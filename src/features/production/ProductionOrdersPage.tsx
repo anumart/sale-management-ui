@@ -1,7 +1,6 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText, sumCounts } from '@/lib/criteria'
@@ -17,6 +16,9 @@ const statusOrder: ProductionOrderStatus[] = ['draft', 'confirmed', 'in_producti
 const qcOrder: QcStatus[] = ['pending', 'passed', 'failed']
 const sourceOrder: ProductionSource[] = ['customer_order', 'consignment_route', 'manual']
 
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
+
 interface Criteria {
   query: string
   status: ProductionOrderStatus | 'all'
@@ -30,7 +32,6 @@ interface Criteria {
 const emptyCriteria: Criteria = { query: '', status: 'all', qc: [], sources: [], productIds: [], startFrom: '', startTo: '' }
 
 export function ProductionOrdersPage() {
-  const navigate = useNavigate()
   const orders = useProductionStore((s) => s.orders)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
   const sheet = useFilterSheet()
@@ -86,8 +87,17 @@ export function ProductionOrdersPage() {
   const inProductionCount = orders.filter((o) => o.status === 'in_production').length
 
   const columns: DataTableColumn<ProductionOrder>[] = [
-    { key: 'orderNumber', label: 'เลขที่', sortValue: (o) => o.orderNumber, render: (o) => <span className="font-medium">{o.orderNumber}</span> },
-    { key: 'fg', label: 'สินค้าสำเร็จรูป', sortValue: (o) => (finishedGoodById(o.finishedGoodId)?.name ?? '').toLowerCase(), render: (o) => finishedGoodById(o.finishedGoodId)?.name },
+    {
+      key: 'orderNumber',
+      label: 'ใบสั่งผลิต',
+      sortValue: (o) => o.orderNumber,
+      render: (o) => (
+        <>
+          <p><Link to="/production/orders/$orderId" params={{ orderId: o.id }} className="font-semibold hover:underline">{o.orderNumber}</Link></p>
+          <p className="text-sm text-muted">{finishedGoodById(o.finishedGoodId)?.name}</p>
+        </>
+      ),
+    },
     {
       key: 'for',
       label: 'ผลิตให้',
@@ -110,15 +120,15 @@ export function ProductionOrdersPage() {
     { key: 'qty', label: 'จำนวนที่วางแผน', sortValue: (o) => o.plannedQuantity, render: (o) => <span className="tabular-nums">{o.plannedQuantity} {finishedGoodById(o.finishedGoodId)?.unit}</span> },
     { key: 'status', label: 'สถานะ', sortValue: (o) => o.status, render: (o) => <StatusPill tone={orderStatusTone[o.status]}>{orderStatusLabel[o.status]}</StatusPill> },
     { key: 'qc', label: 'QC', sortValue: (o) => o.qcStatus, render: (o) => <StatusPill tone={qcStatusTone[o.qcStatus]}>{qcStatusLabel[o.qcStatus]}</StatusPill> },
-    { key: 'yield', label: 'Yield', sortValue: (o) => o.yieldRate ?? -1, render: (o) => (o.yieldRate !== null ? <span className="tabular-nums">{o.yieldRate}%</span> : '—') },
-    { key: 'started', label: 'เริ่มเมื่อ', sortValue: (o) => o.startDate ?? '', render: (o) => (o.startDate ? formatDateTime(o.startDate) : '—') },
+    { key: 'yield', headerClassName: wideOnly, cellClassName: wideOnly, label: 'Yield', sortValue: (o) => o.yieldRate ?? -1, render: (o) => (o.yieldRate !== null ? <span className="tabular-nums">{o.yieldRate}%</span> : '—') },
+    { key: 'started', headerClassName: wideOnly, cellClassName: wideOnly, label: 'เริ่มเมื่อ', sortValue: (o) => o.startDate ?? '', render: (o) => (o.startDate ? formatDateTime(o.startDate) : '—') },
   ]
 
   return (
     <>
       <PageHeading section="ผลิต" title="ใบสั่งผลิต" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="ใบสั่งผลิตทั้งหมด"
           subtitle="เปิดใบสั่งผลิตเพื่อเบิกวัตถุดิบ ติดตาม QC และปิดการผลิต"
         />
@@ -145,24 +155,17 @@ export function ProductionOrdersPage() {
           </div>
         )}
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(o) => o.id}
           defaultSort={{ key: 'orderNumber', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบใบสั่งผลิต"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'สร้างได้ที่หน้าวางแผนผลิต จากคำสั่งซื้อหรือเลือกสินค้าเอง'}
-          renderActions={(o) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดู" tooltip="ดู" onClick={() => navigate({ to: '/production/orders/$orderId', params: { orderId: o.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

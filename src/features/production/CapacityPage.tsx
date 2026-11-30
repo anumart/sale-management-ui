@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { Alert, Button, Card, CardHeader, DataTable, Select, Sheet, StatusPill, type DataTableColumn } from '@/components/ui'
+import { Alert, Button, Card, Select, Sheet, StatusPill, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { IconClose } from '@/components/icons'
 import { controlClass } from '@/components/ui/FormField'
 import { cn } from '@/lib/cn'
@@ -66,8 +66,8 @@ export function CombosCard({ className, onUse, plansOpenInDrawer }: { className?
   )
 
   return (
-    <Card className={className}>
-      <CardHeader
+    <section className={className}>
+      <SectionHeading
         title="ผลิตผสมกันได้กี่แบบ"
         subtitle="วัตถุดิบบางตัวใช้ร่วมกันหลายสินค้า แบบการผลิตที่นับคือแบบที่ผลิตเพิ่มอีกชิ้นเดียวไม่ได้แล้ว"
         action={<StatusPill tone="info">{combos.truncated ? `${combos.count.toLocaleString('th-TH')}+ แบบ` : `${combos.count.toLocaleString('th-TH')} แบบ`}</StatusPill>}
@@ -77,14 +77,12 @@ export function CombosCard({ className, onUse, plansOpenInDrawer }: { className?
           ตัวเลขจำนวนแบบเป็นค่าต่ำสุด ตารางด้านล่างยังเป็นแบบที่ดีที่สุดเท่าที่คำนวณได้
         </Alert>
       )}
-      <DataTable
+      <RecordTable
         columns={comboColumns}
         rows={rows}
         rowKey={(c) => c.key}
         defaultSort={{ key: 'units', dir: 'desc' }}
         emptyTitle="วัตถุดิบไม่พอผลิตสินค้าใดเลย"
-        pageSize={10}
-        paginationVariant="jump"
         onRowClick={plansOpenInDrawer ? setSelected : undefined}
         renderActions={
           onUse
@@ -126,7 +124,7 @@ export function CombosCard({ className, onUse, plansOpenInDrawer }: { className?
           </ul>
         )}
       </Sheet>
-</Card>
+</section>
   )
 }
 
@@ -171,89 +169,91 @@ export function CapacityPanel() {
 
   return (
     <>
-      <Card className="mb-6">
-        <CardHeader title="ผลิตได้สูงสุดต่อสินค้า" subtitle="คิดทีละสินค้า โดยใช้วัตถุดิบทั้งหมดที่พร้อมใช้กับสินค้านั้นอย่างเดียว" />
-        <DataTable columns={productColumns} rows={finishedGoods} rowKey={(fg) => fg.id} defaultSort={{ key: 'max', dir: 'desc' }} emptyTitle="ยังไม่มีสินค้าสำเร็จรูป" />
-      </Card>
+      <section className="mb-8">
+        <SectionHeading title="ผลิตได้สูงสุดต่อสินค้า" subtitle="คิดทีละสินค้า โดยใช้วัตถุดิบทั้งหมดที่พร้อมใช้กับสินค้านั้นอย่างเดียว" />
+        <RecordTable columns={productColumns} rows={finishedGoods} rowKey={(fg) => fg.id} defaultSort={{ key: 'max', dir: 'desc' }} emptyTitle="ยังไม่มีสินค้าสำเร็จรูป" />
+      </section>
 
-      <CombosCard onUse={useCombo} className="mb-6" />
+      <CombosCard onUse={useCombo} className="mb-8" />
 
-      <Card>
-        <CardHeader title="ลองกำหนดจำนวนเอง" subtitle="ใส่จำนวนที่อยากผลิต แล้วดูวัตถุดิบที่ใช้ เหลือ หรือขาด" />
-        {rows.length === 0 ? (
-          <p className="mb-4 rounded-[0.875rem] border border-dashed border-line px-4 py-4 text-sm text-muted">ยังไม่มีสินค้าในแผน เลือก "ใช้แบบนี้" จากตารางผลิตผสมด้านบน หรือเพิ่มสินค้าเองด้านล่าง</p>
-        ) : (
-          <ul className="mb-4 space-y-2">
-            {rows.map((r) => {
-              const fg = finishedGoods.find((f) => f.id === r.fgId)
-              return (
-                <li key={r.fgId} className="flex flex-wrap items-center gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="font-medium">{fg?.name ?? r.fgId}</span>
-                    <span className="text-sm text-muted"> · ผลิตได้สูงสุด {perProduct[r.fgId]?.max ?? 0} {fg?.unit}</span>
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    inputMode="numeric"
-                    aria-label={`จำนวน ${fg?.name}`}
-                    value={r.qty}
-                    onChange={(e) => setRows((prev) => prev.map((x) => (x.fgId === r.fgId ? { ...x, qty: e.target.value } : x)))}
-                    className={cn(controlClass(), 'h-9 w-28 px-3 text-right tabular-nums')}
-                  />
-                  <Button size="sm" variant="soft" iconOnly outlined aria-label={`เอา ${fg?.name} ออก`} tooltip="เอาสินค้าออก" onClick={() => setRows((prev) => prev.filter((x) => x.fgId !== r.fgId))}>
-                    <IconClose />
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {addable.length > 0 && (
-          <Select
-            aria-label="เพิ่มสินค้า"
-            placeholder="+ เพิ่มสินค้า"
-            value=""
-            onChange={(id) => id && setRows((prev) => [...prev, { fgId: id, qty: '' }])}
-            options={addable.map((fg) => ({ value: fg.id, label: fg.name }))}
-            className="mb-5"
-          />
-        )}
+      <section>
+        <SectionHeading title="ลองกำหนดจำนวนเอง" subtitle="ใส่จำนวนที่อยากผลิต แล้วดูวัตถุดิบที่ใช้ เหลือ หรือขาด" />
+        <Card>
+          {rows.length === 0 ? (
+            <p className="mb-4 rounded-[0.875rem] border border-dashed border-line px-4 py-4 text-sm text-muted">ยังไม่มีสินค้าในแผน เลือก "ใช้แบบนี้" จากตารางผลิตผสมด้านบน หรือเพิ่มสินค้าเองด้านล่าง</p>
+          ) : (
+            <ul className="mb-4 space-y-2">
+              {rows.map((r) => {
+                const fg = finishedGoods.find((f) => f.id === r.fgId)
+                return (
+                  <li key={r.fgId} className="flex flex-wrap items-center gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{fg?.name ?? r.fgId}</span>
+                      <span className="text-sm text-muted"> · ผลิตได้สูงสุด {perProduct[r.fgId]?.max ?? 0} {fg?.unit}</span>
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      aria-label={`จำนวน ${fg?.name}`}
+                      value={r.qty}
+                      onChange={(e) => setRows((prev) => prev.map((x) => (x.fgId === r.fgId ? { ...x, qty: e.target.value } : x)))}
+                      className={cn(controlClass(), 'h-9 w-28 px-3 text-right tabular-nums')}
+                    />
+                    <Button size="sm" variant="soft" iconOnly round outlined aria-label={`เอา ${fg?.name} ออก`} tooltip="เอาสินค้าออก" onClick={() => setRows((prev) => prev.filter((x) => x.fgId !== r.fgId))}>
+                      <IconClose />
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {addable.length > 0 && (
+            <Select
+              aria-label="เพิ่มสินค้า"
+              placeholder="+ เพิ่มสินค้า"
+              value=""
+              onChange={(id) => id && setRows((prev) => [...prev, { fgId: id, qty: '' }])}
+              options={addable.map((fg) => ({ value: fg.id, label: fg.name }))}
+              className="mb-5"
+            />
+          )}
 
-        {used && (
-          <ul className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {Object.keys(available).map((rmId) => {
-              const remaining = roundQty(left[rmId] ?? 0)
-              const usedQty = roundQty((available[rmId] ?? 0) - remaining)
-              if (usedQty === 0) return null
-              return (
-                <li key={rmId} className="flex items-center justify-between gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
-                  <span className="font-medium">{rawMaterialById(rmId)?.nameTh}</span>
-                  <span className="text-sm tabular-nums">
-                    ใช้ {usedQty} / {roundQty(available[rmId])} {unitOf(rmId)}{' '}
-                    {remaining < 0 ? <StatusPill tone="danger">ขาด {-remaining}</StatusPill> : <StatusPill tone="success">เหลือ {remaining}</StatusPill>}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+          {used && (
+            <ul className="mb-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {Object.keys(available).map((rmId) => {
+                const remaining = roundQty(left[rmId] ?? 0)
+                const usedQty = roundQty((available[rmId] ?? 0) - remaining)
+                if (usedQty === 0) return null
+                return (
+                  <li key={rmId} className="flex items-center justify-between gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
+                    <span className="font-medium">{rawMaterialById(rmId)?.nameTh}</span>
+                    <span className="text-sm tabular-nums">
+                      ใช้ {usedQty} / {roundQty(available[rmId])} {unitOf(rmId)}{' '}
+                      {remaining < 0 ? <StatusPill tone="danger">ขาด {-remaining}</StatusPill> : <StatusPill tone="success">เหลือ {remaining}</StatusPill>}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
 
-        {short.length > 0 && (
-          <Alert tone="danger" title="วัตถุดิบไม่พอ" className="mb-5" action={<Link to="/procurement/plans/new/step-1" className="text-sm font-medium text-primary-fg hover:underline">วางแผนจัดซื้อ</Link>}>
-            ลดจำนวนลง หรือจัดซื้อวัตถุดิบเพิ่มก่อน
-          </Alert>
-        )}
+          {short.length > 0 && (
+            <Alert tone="danger" title="วัตถุดิบไม่พอ" className="mb-5" action={<Link to="/procurement/plans/new/step-1" className="text-sm font-medium text-primary-fg hover:underline">วางแผนจัดซื้อ</Link>}>
+              ลดจำนวนลง หรือจัดซื้อวัตถุดิบเพิ่มก่อน
+            </Alert>
+          )}
 
-        <div className="flex justify-end gap-2">
-          <Button variant="soft" outlined disabled={rows.length === 0} onClick={() => setRows([])}>
-            ล้างค่า
-          </Button>
-          <Link to="/production/planning">
-            <Button>ไปสร้างใบสั่งผลิต</Button>
-          </Link>
-        </div>
-      </Card>
+          <div className="flex justify-end gap-2">
+            <Button variant="soft" outlined disabled={rows.length === 0} onClick={() => setRows([])}>
+              ล้างค่า
+            </Button>
+            <Link to="/production/planning">
+              <Button>ไปสร้างใบสั่งผลิต</Button>
+            </Link>
+          </div>
+        </Card>
+      </section>
     </>
   )
 }

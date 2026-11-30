@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { Button, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import type { MaterialFamily } from '@/features/procurement/types'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
@@ -85,15 +85,14 @@ export function FamiliesPage() {
   }
 
   const columns: DataTableColumn<MaterialFamily>[] = [
-    { key: 'code', label: 'รหัส', sortValue: (f) => f.code, render: (f) => <span className="whitespace-nowrap tabular-nums">{f.code}</span> },
     {
       key: 'name',
       label: 'ตระกูล',
       sortValue: (f) => f.nameTh.toLowerCase(),
       render: (f) => (
         <>
-          <p className="font-medium">{f.nameTh}</p>
-          {(f.nameEn || f.color) && <p className="text-sm text-muted">{[f.nameEn, f.color].filter(Boolean).join(' · ')}</p>}
+          <p className="font-semibold">{f.nameTh}</p>
+          <p className="text-sm text-muted">{[f.code, f.nameEn, f.color].filter(Boolean).join(' · ')}</p>
         </>
       ),
     },
@@ -129,8 +128,8 @@ export function FamiliesPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="ตระกูลวัตถุดิบ" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="ตระกูลวัตถุดิบทั้งหมด"
           subtitle="พันธุ์เดียวกันที่มีหลายขนาดหรือเกรด สต็อกและราคาอยู่ที่ SKU แต่ละตัว ตระกูลใช้รวมกลุ่มและดูสต็อกรวมเท่านั้น"
           action={
@@ -146,17 +145,17 @@ export function FamiliesPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect
-              label="สถานะ"
+            <SegmentedControl
+              variant="ink"
+              aria-label="สถานะ"
               value={criteria.active}
-              neutralValue="all"
               onChange={(active) => update({ active })}
               options={[
                 { value: 'all', label: 'ทั้งหมด', count: sumCounts(activeCounts) },
-                { value: 'active', label: 'ใช้งาน', tone: 'success', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', tone: 'neutral', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
+                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
               ]}
-              className="w-full sm:w-64"
+              className={listFilterClass}
             />
           }
           sheetCount={criteria.categoryIds.length}
@@ -167,25 +166,24 @@ export function FamiliesPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(f) => f.id}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบตระกูลวัตถุดิบ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มตระกูลเพื่อรวม SKU ขนาดต่างๆ ของพันธุ์เดียวกัน'}
           renderActions={(f) => (
             <>
-              <Button size="sm" variant="soft" iconOnly outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
                 <IconEdit />
               </Button>
               <Button
                 size="sm"
-                variant={f.isActive ? 'warning' : 'accent'}
+                variant={f.isActive ? 'danger' : 'accent'}
                 iconOnly
+                round
                 outlined
                 aria-label={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
                 tooltip={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
@@ -193,13 +191,13 @@ export function FamiliesPage() {
               >
                 <IconPower />
               </Button>
-              <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(f)}>
+              <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(f)}>
                 <IconTrash />
               </Button>
             </>
           )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

@@ -1,7 +1,7 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconChevronLeft, IconChevronRight, IconEye, IconPlus } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, DataTable, DatePicker, StatusPill, type DataTableColumn } from '@/components/ui'
+import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons'
+import { Alert, Button, DatePicker, StatusPill, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { useProductionStore } from '@/features/production/store'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { dayLabel } from '@/features/logistics/types'
@@ -44,7 +44,6 @@ export function EstimatesPage() {
 
   const planned = (e: ConsignmentEstimate) => productionOrders.filter((p) => p.consignmentEstimateId === e.id).reduce((sum, p) => sum + p.plannedQuantity, 0)
 
-  const open = (e: ConsignmentEstimate) => navigate({ to: '/sales/estimates/$estimateId', params: { estimateId: e.id } })
   const create = (route: ConsignmentRoute) => {
     const res = createEstimate(route.id, criteria.date)
     if (!res.ok) {
@@ -61,10 +60,16 @@ export function EstimatesPage() {
       label: 'สาย',
       sortValue: (r) => r.route.code,
       render: (r) => (
-        <div>
-          <p className="font-medium">{r.route.code}</p>
+        <>
+          <p>
+            {r.estimate ? (
+              <Link to="/sales/estimates/$estimateId" params={{ estimateId: r.estimate.id }} className="font-semibold hover:underline">{r.route.code}</Link>
+            ) : (
+              <span className="font-semibold">{r.route.code}</span>
+            )}
+          </p>
           <p className="text-sm text-muted">{r.route.name}</p>
-        </div>
+        </>
       ),
     },
     { key: 'shops', label: 'ร้าน', sortValue: (r) => r.route.stops.length, render: (r) => <span className="tabular-nums">{r.route.stops.length} ร้าน</span> },
@@ -88,8 +93,8 @@ export function EstimatesPage() {
     <>
       <PageHeading section="ขาย" title="ยอดประเมินลงร้าน" subtitle="พนักงานประเมินว่าจะผลิตของลงแต่ละร้านเท่าไรต่อสาย ใช้วางแผนผลิตเท่านั้น ไม่ใช่คำสั่งซื้อและไม่ใช่ยอดขาย" />
 
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="สายที่วิ่งตามวันส่ง"
           subtitle={`${formatDate(criteria.date)} (วัน${dayLabel[dayOfWeekOf(criteria.date)]}) · วิ่ง ${running.length} สาย${missing > 0 ? ` · ยังไม่ประเมิน ${missing} สาย` : ''}`}
           action={
@@ -111,7 +116,7 @@ export function EstimatesPage() {
           </Alert>
         )}
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.route.id}
@@ -119,18 +124,14 @@ export function EstimatesPage() {
           emptyTitle="ไม่มีสายที่วิ่งวันนี้"
           emptyDescription="ตั้งวันที่วิ่งของสายได้ที่ ขาย → สายฝากขาย"
           renderActions={(r) =>
-            r.estimate ? (
-              <Button size="sm" variant="soft" iconOnly outlined aria-label="เปิดยอดประเมิน" tooltip="เปิดยอดประเมิน" onClick={() => open(r.estimate!)}>
-                <IconEye />
-              </Button>
-            ) : (
-              <Button size="sm" variant="primary" iconOnly outlined aria-label="สร้างยอดประเมิน" tooltip="สร้างยอดประเมิน" onClick={() => create(r.route)}>
+            !r.estimate && (
+              <Button size="sm" variant="primary" iconOnly round outlined aria-label="สร้างยอดประเมิน" tooltip="สร้างยอดประเมิน" onClick={() => create(r.route)}>
                 <IconPlus />
               </Button>
             )
           }
         />
-      </Card>
+      </section>
     </>
   )
 }
