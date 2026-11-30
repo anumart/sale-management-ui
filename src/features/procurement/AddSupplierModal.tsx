@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { IconBuilding } from '@/components/icons'
-import { Button, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
+import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
 import { toast } from '@/stores/toastStore'
 import { useProcurementStore } from './store'
 import type { Supplier, SupplierType } from './types'
@@ -34,8 +34,11 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
 
   const isCompany = supplierType === 'company'
 
-  const set = (key: keyof typeof emptyForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (key: keyof typeof emptyForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
+    setErrors((errs) => ({ ...errs, [key]: undefined }))
+  }
+  const dirty = (Object.keys(emptyForm) as (keyof typeof emptyForm)[]).some((key) => form[key] !== emptyForm[key])
 
   const handleClose = () => {
     setSupplierType('company')
@@ -58,7 +61,7 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
     if (!form.phone.trim()) nextErrors.phone = 'กรุณากรอกเบอร์โทรศัพท์'
     if (!form.address.trim()) nextErrors.address = 'กรุณากรอกที่อยู่'
     setErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
     const base = {
       id: `sup-${Date.now()}`,
@@ -96,26 +99,39 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
     handleClose()
   }
 
+  const requestClose = guardDiscard(dirty, handleClose)
+  const errorCount = Object.values(errors).filter(Boolean).length
+
   return (
     <Modal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       title="เพิ่มซัพพลายเออร์"
       description="ลงทะเบียนซัพพลายเออร์ที่เป็นบุคคลธรรมดาหรือนิติบุคคล แล้วเพิ่มสวน/จุดรับสินค้าภายหลัง"
       icon={<IconBuilding />}
       footer={
         <>
-          <Button variant="outline" onClick={handleClose}>
+          <FormStatus errorCount={errorCount} />
+          <Button variant="outline" onClick={requestClose}>
             ยกเลิก
           </Button>
           <Button onClick={handleSave}>บันทึก</Button>
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <SegmentedControl variant="light" aria-label="ประเภทซัพพลายเออร์" value={supplierType} options={typeOptions} onChange={setSupplierType} />
-        </div>
+      <SegmentedControl
+        variant="ink"
+        aria-label="ประเภทซัพพลายเออร์"
+        value={supplierType}
+        options={typeOptions}
+        onChange={(type) => {
+          setSupplierType(type)
+          setErrors({})
+        }}
+        className="max-sm:flex max-sm:*:h-11 max-sm:*:flex-1"
+      />
+
+      <FormSection title="ข้อมูลทั่วไป">
         {isCompany ? (
           <>
             <TextField
@@ -147,6 +163,9 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
             <TextField label="นามสกุล" required placeholder="คลองจั่น" value={form.lastName} onChange={set('lastName')} error={errors.lastName} />
           </>
         )}
+      </FormSection>
+
+      <FormSection title="ช่องทางติดต่อ">
         <TextField label="โทรศัพท์" required placeholder="02-731-5588" value={form.phone} onChange={set('phone')} error={errors.phone} />
         <TextField label="อีเมล" type="email" placeholder="contact@supplier.co.th" value={form.email} onChange={set('email')} />
         <TextArea
@@ -158,7 +177,7 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
           error={errors.address}
           containerClassName="sm:col-span-2"
         />
-      </div>
+      </FormSection>
     </Modal>
   )
 }

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { IconMapPin } from '@/components/icons'
-import { Button, Modal, TextArea, TextField } from '@/components/ui'
+import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, TextArea, TextField } from '@/components/ui'
 import { toast } from '@/stores/toastStore'
 import { useProcurementStore } from './store'
 import { formatRouteAddress, isValidLatitude, isValidLongitude } from './utils'
@@ -33,8 +33,11 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
   const [form, setForm] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({})
 
-  const set = (key: keyof typeof emptyForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const set = (key: keyof typeof emptyForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
+    setErrors((errs) => ({ ...errs, [key]: undefined }))
+  }
+  const dirty = Object.values(form).some(Boolean)
 
   const handleClose = () => {
     setForm(emptyForm)
@@ -60,7 +63,7 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
     if (!form.contactPerson.trim()) nextErrors.contactPerson = 'กรุณากรอกผู้ติดต่อ'
     if (!form.phone.trim()) nextErrors.phone = 'กรุณากรอกเบอร์โทรศัพท์'
     setErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
+    if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
     addSupplierRoute({
       id: `sr-${Date.now()}`,
@@ -93,28 +96,46 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
     handleClose()
   }
 
+  const requestClose = guardDiscard(dirty, handleClose)
+  const errorCount = Object.values(errors).filter(Boolean).length
+
   return (
     <Modal
       open={open}
-      onClose={handleClose}
+      onClose={requestClose}
       title="เพิ่มจุดรับสินค้า"
       description="ลงทะเบียนสวน/คลังที่เป็นจุดรับสินค้าใหม่ของซัพพลายเออร์รายนี้"
       icon={<IconMapPin />}
       footer={
         <>
-          <Button variant="outline" onClick={handleClose}>
+          <FormStatus errorCount={errorCount} />
+          <Button variant="outline" onClick={requestClose}>
             ยกเลิก
           </Button>
           <Button onClick={handleSave}>บันทึก</Button>
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title="จุดรับสินค้า">
+        <TextField
+          label="ชื่อจุดรับสินค้า / สวน"
+          required
+          placeholder="สวนดอกกุหลาบแม่ริม"
+          value={form.routeName}
+          onChange={set('routeName')}
+          error={errors.routeName}
+          containerClassName="sm:col-span-2"
+        />
         <TextField label="รหัสจุดรับสินค้า" placeholder="เว้นว่างเพื่อให้ระบบสร้างให้" value={form.routeCode} onChange={set('routeCode')} />
-        <TextField label="ชื่อจุดรับสินค้า / สวน" required placeholder="สวนดอกกุหลาบแม่ริม" value={form.routeName} onChange={set('routeName')} error={errors.routeName} />
         <TextField label="เวลาทำการ" placeholder="06:00–10:00 น. ทุกวัน" value={form.operatingHours} onChange={set('operatingHours')} />
+      </FormSection>
+
+      <FormSection title="ผู้ติดต่อ">
         <TextField label="ผู้ติดต่อ" required placeholder="คุณสมหญิง ปทุมมา" value={form.contactPerson} onChange={set('contactPerson')} error={errors.contactPerson} />
         <TextField label="โทรศัพท์" required placeholder="053-201-4477" value={form.phone} onChange={set('phone')} error={errors.phone} />
+      </FormSection>
+
+      <FormSection title="ที่อยู่">
         <TextField
           label="เลขที่ / หมู่ / ถนน"
           required
@@ -128,6 +149,9 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
         <TextField label="อำเภอ / เขต" required placeholder="แม่ริม" value={form.district} onChange={set('district')} error={errors.district} />
         <TextField label="จังหวัด" required placeholder="เชียงใหม่" value={form.province} onChange={set('province')} error={errors.province} />
         <TextField label="รหัสไปรษณีย์" required placeholder="50180" value={form.postalCode} onChange={set('postalCode')} error={errors.postalCode} />
+      </FormSection>
+
+      <FormSection title="แผนที่และการเดินทาง">
         <TextField label="ละติจูด (Latitude)" inputMode="decimal" placeholder="18.9055" value={form.latitude} onChange={set('latitude')} error={errors.latitude} />
         <TextField label="ลองจิจูด (Longitude)" inputMode="decimal" placeholder="98.9420" value={form.longitude} onChange={set('longitude')} error={errors.longitude} />
         <TextField
@@ -145,7 +169,7 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
           onChange={set('directions')}
           containerClassName="sm:col-span-2"
         />
-      </div>
+      </FormSection>
     </Modal>
   )
 }
