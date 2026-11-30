@@ -1,9 +1,11 @@
-import { Link, useLocation } from '@tanstack/react-router'
+import { Link, useLocation, useNavigate } from '@tanstack/react-router'
 import { type PointerEvent, type ReactNode, useRef } from 'react'
 import { IconBox, IconCart, IconDashboard, IconEdit, IconFactory, IconMoneyBag, IconSettings, IconTruck } from '@/components/icons'
+import { DropdownItem } from '@/components/ui'
 import { useMe } from '@/features/auth/api'
 import { ProfileMenu } from '@/features/auth/components/ProfileMenu'
 import { cn } from '@/lib/cn'
+import { useUiStore } from '@/stores/uiStore'
 
 interface NavItem {
   to: string
@@ -44,7 +46,8 @@ function useDockMagnify() {
     const nav = navRef.current
     const tip = tipRef.current
     if (!nav || !tip) return
-    const items = Array.from(nav.querySelectorAll<HTMLElement>('[data-dock-item]'))
+    // Items hidden at this width (the secondary group on mobile) take no part
+    const items = Array.from(nav.querySelectorAll<HTMLElement>('[data-dock-item]')).filter((el) => el.offsetWidth > 0)
     const vertical = getComputedStyle(nav).flexDirection === 'column'
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const navRect = nav.getBoundingClientRect()
@@ -107,7 +110,7 @@ function useDockMagnify() {
   return { navRef, tipRef, onPointerMove, onPointerLeave }
 }
 
-function NavButton({ item }: { item: NavItem }) {
+function NavButton({ item, className }: { item: NavItem; className?: string }) {
   const { pathname } = useLocation()
   const matchPath = item.activeMatch ?? item.to
   const active = matchPath === '/' ? pathname === '/' : pathname === matchPath || pathname.startsWith(`${matchPath}/`)
@@ -120,7 +123,10 @@ function NavButton({ item }: { item: NavItem }) {
       aria-current={active ? 'page' : undefined}
       className={cn(
         'grid size-12 shrink-0 origin-bottom place-items-center rounded-full transition-[background-color,color,transform] duration-200 ease-out will-change-transform sm:size-14 xl:origin-left [&>svg]:size-6 xl:size-[calc(var(--mk)*84)] xl:[&>svg]:size-[calc(var(--mk)*36)]',
+        // Mobile: the buttons share the bar's width (up to 46px each) so the bar never runs off the screen
+        'max-sm:aspect-square max-sm:size-auto max-sm:max-w-[46px] max-sm:min-w-0 max-sm:flex-1 max-sm:shrink',
         active ? 'grad-theme text-white shadow-theme' : 'bg-fill text-ink hover:bg-theme-soft hover:text-theme',
+        className,
       )}
     >
       {item.icon}
@@ -133,15 +139,18 @@ function NavButton({ item }: { item: NavItem }) {
  * header band (`--header-h`, index.css), level with the page title; the avatar is pinned to the bottom.
  * xl sizes are in mockup px (--mk), so the rail scales with the viewport exactly like index4.html.
  * Tablet (< xl): floating bottom bar, avatar at the end (DESIGN.md §5.5).
+ * Mobile (< sm): the bar spans the screen with the main items only; the secondary group moves into the avatar menu.
  */
 export function Sidebar() {
   const dock = useDockMagnify()
   const { data: me } = useMe()
   const secondaryNav = [...(me?.isAdmin ? [settingsNav] : []), ...devNav]
+  const navigate = useNavigate()
+  const closeMenu = useUiStore((s) => s.closeMenu)
   return (
     <aside
       className={
-        'fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 ' +
+        'fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 max-sm:inset-x-2 max-sm:translate-x-0 max-sm:justify-center max-sm:gap-1.5 ' +
         'xl:sticky xl:top-[calc(var(--mk)*36)] xl:bottom-auto xl:left-auto xl:h-[calc(100vh-var(--mk)*64)] xl:translate-x-0 xl:flex-col xl:gap-0 xl:self-start xl:pt-[var(--header-h)] xl:pb-[calc(var(--mk)*96)]'
       }
     >
@@ -151,7 +160,7 @@ export function Sidebar() {
         onPointerMove={dock.onPointerMove}
         onPointerLeave={dock.onPointerLeave}
         className={
-          'relative flex items-center gap-1.5 rounded-full glass-blur p-2 shadow-pop ' +
+          'relative flex items-center gap-1.5 rounded-full glass-blur p-2 shadow-pop max-sm:min-w-0 max-sm:flex-1 max-sm:justify-between max-sm:gap-0.5 max-sm:p-1 ' +
           'xl:min-h-0 xl:w-[calc(var(--mk)*106)] xl:flex-[0_1_calc(var(--mk)*770)] xl:flex-col xl:gap-[calc(var(--mk)*6)] xl:overflow-visible xl:px-0 xl:pt-[calc(var(--mk)*10)] xl:pb-[calc(var(--mk)*20)] xl:shadow-card'
         }
       >
@@ -160,10 +169,10 @@ export function Sidebar() {
         ))}
         {/* spacer on desktop, vertical divider on the bottom bar — only when there is a secondary group to set apart */}
         {secondaryNav.length > 0 && (
-          <span aria-hidden="true" className="mx-1 h-8 w-0.5 shrink-0 bg-line xl:mx-0 xl:h-auto xl:w-auto xl:flex-1 xl:bg-transparent" />
+          <span aria-hidden="true" className="mx-1 h-8 w-0.5 shrink-0 bg-line max-sm:hidden xl:mx-0 xl:h-auto xl:w-auto xl:flex-1 xl:bg-transparent" />
         )}
         {secondaryNav.map((item) => (
-          <NavButton key={item.to} item={item} />
+          <NavButton key={item.to} item={item} className="max-sm:hidden" />
         ))}
         <span
           ref={dock.tipRef}
@@ -174,7 +183,20 @@ export function Sidebar() {
 
       {/* desktop: pinned to the bottom, outside the flow so the rail stays centered on the screen */}
       <div className="shrink-0 xl:absolute xl:bottom-0 xl:left-1/2 xl:-translate-x-1/2">
-        <ProfileMenu />
+        <ProfileMenu
+          mobileItems={secondaryNav.map((item) => (
+            <DropdownItem
+              key={item.to}
+              icon={item.icon}
+              onClick={() => {
+                closeMenu()
+                navigate({ to: item.to })
+              }}
+            >
+              {item.label}
+            </DropdownItem>
+          ))}
+        />
       </div>
     </aside>
   )

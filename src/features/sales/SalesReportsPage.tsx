@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, TextField, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -88,6 +89,7 @@ export function SalesReportsPage() {
   return (
     <>
       <PageHeading section="ขาย" title="ยอดขายจากร้าน" subtitle="ยอดที่ร้านฝากขายแจ้งว่าขายได้ ตรวจเทียบกับการเข้าร้านก่อนคิดเงิน" />
+      <CreateFab label="บันทึกรายงาน" onClick={() => setOpen(true)} />
       <Card>
         <CardHeader
           title="รายงานทั้งหมด"
@@ -103,7 +105,7 @@ export function SalesReportsPage() {
                 hint="ค่าชั่วคราว"
                 containerClassName="mb-0 w-28"
               />
-              <Button onClick={() => setOpen(true)}>
+              <Button className="max-sm:hidden" onClick={() => setOpen(true)}>
                 <IconPlus />
                 บันทึกรายงาน
               </Button>

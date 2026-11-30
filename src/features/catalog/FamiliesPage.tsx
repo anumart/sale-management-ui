@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -129,12 +130,13 @@ export function FamiliesPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="ตระกูลวัตถุดิบ" />
+      <CreateFab label="เพิ่มตระกูล" onClick={() => openForm()} />
       <Card>
         <CardHeader
           title="ตระกูลวัตถุดิบทั้งหมด"
           subtitle="พันธุ์เดียวกันที่มีหลายขนาดหรือเกรด สต็อกและราคาอยู่ที่ SKU แต่ละตัว ตระกูลใช้รวมกลุ่มและดูสต็อกรวมเท่านั้น"
           action={
-            <Button iconOnly round aria-label="เพิ่มตระกูล" title="เพิ่มตระกูล" onClick={() => openForm()}>
+            <Button className="max-sm:hidden" iconOnly round aria-label="เพิ่มตระกูล" title="เพิ่มตระกูล" onClick={() => openForm()}>
               <IconPlus />
             </Button>
           }

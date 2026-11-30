@@ -8,13 +8,13 @@ export interface SheetProps {
   onClose: () => void
   title: ReactNode
   description?: ReactNode
-  side?: 'right' | 'left'
+  side?: 'right' | 'left' | 'bottom'
   footer?: ReactNode
   children?: ReactNode
   className?: string
 }
 
-/** Side panel that slides over the page; closes on backdrop click / Esc (shadcn Sheet). */
+/** Side (or bottom) panel that slides over the page; closes on backdrop click / Esc (shadcn Sheet). */
 export function Sheet({ open, onClose, title, description, side = 'right', footer, children, className }: SheetProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLElement>(null)
@@ -49,12 +49,14 @@ export function Sheet({ open, onClose, title, description, side = 'right', foote
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'absolute inset-y-0 flex w-full max-w-md flex-col border-line bg-surface shadow-modal outline-none',
-          side === 'right' ? 'right-0 animate-sheet-in-right border-l' : 'left-0 animate-sheet-in-left border-r',
+          'absolute flex w-full flex-col border-line bg-surface shadow-modal outline-none',
+          side === 'right' && 'inset-y-0 right-0 max-w-md animate-sheet-in-right border-l',
+          side === 'left' && 'inset-y-0 left-0 max-w-md animate-sheet-in-left border-r',
+          side === 'bottom' && 'inset-x-0 bottom-0 max-h-[85dvh] animate-sheet-in-bottom rounded-t-[28px] border-t',
           className,
         )}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line p-6">
+        <header className={cn('flex justify-between gap-4 border-b border-line', side === 'bottom' ? 'items-center px-5 py-3' : 'items-start p-6')}>
           <div className="min-w-0">
             <h2 id={titleId} className="text-title font-semibold tracking-tight">
               {title}
@@ -70,7 +72,7 @@ export function Sheet({ open, onClose, title, description, side = 'right', foote
             <IconClose />
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className={cn('flex-1 overflow-y-auto', side === 'bottom' ? 'p-3' : 'p-6')}>{children}</div>
         {footer && <footer className="flex justify-end gap-3 border-t border-line p-6">{footer}</footer>}
       </aside>
     </div>,

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f8f7"/><stop offset="1" stop-color="#dfe8e7"/></linearGradient>
+    <radialGradient id="teal"><stop offset="0" stop-color="#5f9c9a" stop-opacity=".28"/><stop offset="1" stop-color="#5f9c9a" stop-opacity="0"/></radialGradient>
+    <path id="a" vector-effect="non-scaling-stroke" d="M0-100C48-108 96-72 104-28S86 34 62 62 14 112-34 98-84 52-102 10-92-58-58-82-30-95 0-100Z"/>
+    <path id="b" vector-effect="non-scaling-stroke" d="M10-96C64-90 78-48 106-14S110 58 66 80 4 74-38 96-104 80-100 30-66-18-70-56-38-101 10-96Z"/>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <circle cx="1720" cy="180" r="720" fill="url(#teal)"/>
+  <circle cx="200" cy="980" r="640" fill="url(#teal)"/>
+  <g fill="none" stroke="#285e63" stroke-width="1">
+    <g transform="translate(1660 220)" opacity=".34">
+      <use href="#a" transform="scale(.5)"/><use href="#a" transform="scale(1)"/><use href="#a" transform="rotate(4) scale(1.55)"/><use href="#a" transform="rotate(8) scale(2.15)"/><use href="#a" transform="rotate(12) scale(2.8)"/><use href="#a" transform="rotate(15) scale(3.5)"/><use href="#a" transform="rotate(18) scale(4.25)"/><use href="#a" transform="rotate(20) scale(5.05)"/><use href="#a" transform="rotate(22) scale(5.9)" opacity=".7"/><use href="#a" transform="rotate(24) scale(6.8)" opacity=".45"/>
+    </g>
+    <g transform="translate(210 930)" opacity=".32">
+      <use href="#b" transform="scale(.6)"/><use href="#b" transform="scale(1.15)"/><use href="#b" transform="rotate(-4) scale(1.75)"/><use href="#b" transform="rotate(-8) scale(2.4)"/><use href="#b" transform="rotate(-11) scale(3.1)"/><use href="#b" transform="rotate(-14) scale(3.85)"/><use href="#b" transform="rotate(-17) scale(4.65)"/><use href="#b" transform="rotate(-19) scale(5.5)" opacity=".7"/><use href="#b" transform="rotate(-21) scale(6.4)" opacity=".45"/>
+    </g>
+  </g>
+  <g stroke="#1d484d" stroke-width="1.5" opacity=".45">
+    <path d="M1650 220h20M1660 210v20M200 930h20M210 920v20"/>
+  </g>
+</svg>
