@@ -180,13 +180,13 @@ export function ConsignmentPerformancePage() {
           <StatCard variant="warning" icon={<IconBox />} label="ของเสีย" value={`${formatNumber(totals.spoiled)} ชิ้น`} hint={`${formatPct(wasteRate(totals))} ของที่ส่ง`} />
         </div>
 
-        <Card>
+        <Card inset>
           <CardHeader title="แนวโน้มรายสัปดาห์" subtitle="ชี้ที่สัปดาห์เพื่อดูตัวเลข" action={<Legend />} />
           <TrendChart trend={data.trend} />
         </Card>
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-          <Card>
+          <Card inset>
             <CardHeader title="สินค้าตามยอดขาย" subtitle="ยอดหลังหัก GP และสัดส่วนของยอดทั้งหมด" />
             {data.products.length === 0 ? (
               <p className="text-sm text-muted">ไม่มีข้อมูลในช่วงนี้</p>
@@ -215,7 +215,7 @@ export function ConsignmentPerformancePage() {
             )}
           </Card>
 
-          <Card>
+          <Card inset>
             <CardHeader title="สาขาที่ของเสียสูง" subtitle={`ของเสีย ÷ ของที่ส่ง · เฉพาะสาขาที่ส่งตั้งแต่ ${formatNumber(wasteMinDelivered)} ชิ้นขึ้นไป`} />
             {data.watch.length === 0 ? (
               <p className="text-sm text-muted">ไม่มีสาขาที่ส่งถึง {formatNumber(wasteMinDelivered)} ชิ้นในช่วงนี้</p>

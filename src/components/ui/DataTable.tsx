@@ -194,7 +194,7 @@ export function DataTable<T, K extends string | number = string | number>({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-panel border border-glass-edge bg-surface">
+      <div className="data-panel overflow-hidden rounded-panel border border-glass-edge bg-surface">
         <div className="relative overflow-x-auto">
           <table className="w-full text-body">
             <thead>
