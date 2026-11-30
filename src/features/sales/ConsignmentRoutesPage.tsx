@@ -92,7 +92,7 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
   }
 
   return (
-    <Card className={route.isActive ? undefined : 'opacity-70'}>
+    <Card inset className={route.isActive ? undefined : 'opacity-70'}>
       <CardHeader
         title={
           <span className="flex flex-wrap items-center gap-2.5">
