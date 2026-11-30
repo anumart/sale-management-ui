@@ -125,7 +125,7 @@ function NavButton({ item, className }: { item: NavItem; className?: string }) {
         'grid size-12 shrink-0 origin-bottom place-items-center rounded-full transition-[background-color,color,transform] duration-200 ease-out will-change-transform sm:size-14 xl:origin-left [&>svg]:size-6 xl:size-[calc(var(--mk)*84)] xl:[&>svg]:size-[calc(var(--mk)*36)]',
         // Mobile: the buttons share the bar's width (up to 46px each) so the bar never runs off the screen
         'max-sm:aspect-square max-sm:size-auto max-sm:max-w-[46px] max-sm:min-w-0 max-sm:flex-1 max-sm:shrink',
-        active ? 'grad-theme text-white shadow-theme' : 'bg-fill text-ink hover:bg-theme-soft hover:text-theme',
+        active ? 'grad-theme text-on-theme shadow-theme' : 'bg-fill text-ink hover:bg-theme-soft hover:text-theme-fg',
         className,
       )}
     >

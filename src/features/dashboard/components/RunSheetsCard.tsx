@@ -39,7 +39,7 @@ export function RunSheetsCard({ data }: { data: DashboardData }) {
                 params={{ runSheetId: r.id }}
                 className="flex items-center gap-3.5 rounded-control border border-field-edge bg-field p-3.5 transition-colors hover:bg-hover"
               >
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-theme-soft text-theme [&>svg]:size-5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-theme-soft text-theme-fg [&>svg]:size-5">
                   <IconTruck />
                 </span>
                 <span className="min-w-0 flex-1">

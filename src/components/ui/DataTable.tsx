@@ -82,7 +82,7 @@ export interface DataTableProps<T, K extends string | number = string | number> 
   rowSelectLabel?: (row: T) => string
 }
 
-/** Shared table shell — boxed rows, sortable headers, empty state, pagination (DESIGN.md §6.7). */
+/** Shared table shell — one panel with row dividers, sortable headers, empty state, pagination (DESIGN.md §5). */
 export function DataTable<T, K extends string | number = string | number>({
   columns,
   rows,
@@ -194,8 +194,6 @@ export function DataTable<T, K extends string | number = string | number>({
   }
 
   const colCount = (selectable ? 1 : 0) + columns.length + (renderActions ? 1 : 0)
-  const isFirstDataCol = (i: number) => !selectable && i === 0
-  const isLastDataCol = (i: number) => !renderActions && i === columns.length - 1
 
   return (
     <>
@@ -206,12 +204,12 @@ export function DataTable<T, K extends string | number = string | number>({
         </div>
       )}
 
-      <div className="relative overflow-x-auto">
-        <table className="w-full border-separate text-body [border-spacing:0_0.5rem]">
+      <div className="relative overflow-x-auto rounded-panel border border-glass-edge bg-surface">
+        <table className="w-full text-body">
           <thead>
-            <tr>
+            <tr className="border-b border-line">
               {selectable && (
-                <th className="w-11 pr-1.5 pb-4 pl-1 text-left">
+                <th className="w-11 py-3 pr-1.5 pl-5 text-left">
                   <Checkbox
                     aria-label="เลือกทุกแถวในหน้านี้"
                     checked={pageRows.length > 0 && selectedOnPage === pageRows.length}
@@ -227,7 +225,7 @@ export function DataTable<T, K extends string | number = string | number>({
                   <th
                     key={c.key}
                     aria-sort={sortable ? (dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none') : undefined}
-                    className={cn('px-3.5 pb-4 text-left text-sm font-semibold whitespace-nowrap text-muted', c.headerClassName)}
+                    className={cn('px-5 py-3 text-left text-sm font-semibold whitespace-nowrap text-muted', c.headerClassName)}
                   >
                     {sortable ? (
                       <button
@@ -247,20 +245,20 @@ export function DataTable<T, K extends string | number = string | number>({
                   </th>
                 )
               })}
-              {renderActions && <th className="px-3.5 pb-4 font-light" />}
+              {renderActions && <th className="px-5 py-3" />}
             </tr>
           </thead>
           <tbody className={cn('transition-opacity duration-300 ease-smooth', fetching && !loading && 'opacity-60')}>
             {loading && (
               <tr>
-                <td colSpan={colCount} className="rounded-[0.875rem] border border-line py-16 text-center text-muted">
+                <td colSpan={colCount} className="py-16 text-center text-muted">
                   <Spinner />
                 </td>
               </tr>
             )}
             {!loading && pageRows.length === 0 && (
               <tr>
-                <td colSpan={colCount} className="rounded-[0.875rem] border border-line py-8">
+                <td colSpan={colCount} className="py-8">
                   <EmptyState title={emptyTitle} description={emptyDescription} />
                 </td>
               </tr>
@@ -286,31 +284,26 @@ export function DataTable<T, K extends string | number = string | number>({
                         : undefined
                     }
                     className={cn(
-                      'animate-row-in transition-colors duration-300 ease-smooth',
+                      'animate-row-in border-b border-line last:border-b-0 transition-colors duration-300 ease-smooth',
                       onRowClick && 'cursor-pointer',
                       rowClassName?.(row) ?? (isSelected ? 'bg-primary-soft' : 'hover:bg-hover'),
                     )}
                   >
                     {selectable && (
-                      <td className="rounded-l-[0.875rem] border-y border-l border-line py-2.5 pr-1.5 pl-3.5">
+                      <td className="py-3.5 pr-1.5 pl-5">
                         <Checkbox aria-label={rowSelectLabel?.(row) ?? 'เลือกแถว'} checked={isSelected} onChange={() => toggleRow(id)} />
                       </td>
                     )}
-                    {columns.map((c, i) => (
+                    {columns.map((c) => (
                       <td
                         key={c.key}
-                        className={cn(
-                          'border-y border-line px-3.5 py-2.5',
-                          isFirstDataCol(i) && 'rounded-l-[0.875rem] border-l',
-                          isLastDataCol(i) && 'rounded-r-[0.875rem] border-r',
-                          c.cellClassName,
-                        )}
+                        className={cn('px-5 py-3.5', c.cellClassName)}
                       >
                         {c.render(row, rowIndex)}
                       </td>
                     ))}
                     {renderActions && (
-                      <td className="rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-2.5">
+                      <td className="px-5 py-3.5">
                         <div className="flex justify-end gap-1.5">{renderActions(row)}</div>
                       </td>
                     )}

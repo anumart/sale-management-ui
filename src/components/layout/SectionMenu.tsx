@@ -63,7 +63,7 @@ export function SectionMenu<V extends string>({ title, sections, value, onSelect
           className="group flex h-[44px] max-w-full items-center gap-2 rounded-lg text-left text-[16px] font-semibold text-ink sm:text-[18px] xl:h-[40px]"
         >
           <span className="truncate">{current.label}</span>
-          <span className="section-menu-chevron grid size-6shrink-0 place-items-center rounded-full bg-theme-soft text-theme transition-colors group-hover:bg-theme-soft-hover">
+          <span className="section-menu-chevron grid size-6shrink-0 place-items-center rounded-full bg-theme-soft text-theme-fg transition-colors group-hover:bg-theme-soft-hover">
             <IconChevronDown className={cn('size-4 transition-transform duration-300 ease-smooth', open && 'rotate-180')} />
           </span>
         </button>
@@ -88,7 +88,7 @@ export function SectionMenu<V extends string>({ title, sections, value, onSelect
                   active ? 'bg-theme-soft' : 'hover:bg-hover',
                 )}
               >
-                <span className={cn('grid size-[40px] shrink-0 place-items-center rounded-xl [&>svg]:size-5', active ? 'grad-theme text-white' : 'bg-fill')}>
+                <span className={cn('grid size-[40px] shrink-0 place-items-center rounded-xl [&>svg]:size-5', active ? 'grad-theme text-on-theme' : 'bg-fill')}>
                   {s.icon}
                 </span>
                 <span className="min-w-0">
@@ -113,7 +113,7 @@ export function SectionMenu<V extends string>({ title, sections, value, onSelect
                 onClick={() => select(s.value)}
                 className={cn(
                   'flex min-h-[46px] shrink-0 items-center gap-3 rounded-2xl px-4 text-left text-body [&>svg]:size-5 [&>svg]:shrink-0',
-                  active ? 'grad-theme font-semibold text-white' : 'font-medium text-ink hover:bg-hover',
+                  active ? 'grad-theme font-semibold text-on-theme' : 'font-medium text-ink hover:bg-hover',
                 )}
               >
                 {s.icon}

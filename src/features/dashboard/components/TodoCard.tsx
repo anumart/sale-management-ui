@@ -45,7 +45,7 @@ export function TodoCard({ data }: { data: DashboardData }) {
                 <span
                   className={cn(
                     'grid size-10 shrink-0 place-items-center rounded-full [&>svg]:size-5',
-                    t.urgent ? 'bg-warning-bg text-warning-fg' : 'bg-theme-soft text-theme',
+                    t.urgent ? 'bg-warning-bg text-warning-fg' : 'bg-theme-soft text-theme-fg',
                   )}
                 >
                   {t.icon}
@@ -54,7 +54,7 @@ export function TodoCard({ data }: { data: DashboardData }) {
                   <span className="block truncate font-medium">{t.label}</span>
                   <span className="block truncate text-sm text-muted">{t.detail}</span>
                 </span>
-                <span className={cn('min-w-8 rounded-full px-2.5 py-0.5 text-center text-sm font-semibold', t.urgent ? 'bg-warning text-white' : 'bg-fill-strong text-ink')}>
+                <span className={cn('min-w-8 rounded-full px-2.5 py-0.5 text-center text-sm font-semibold', t.urgent ? 'bg-warning text-on-warning' : 'bg-fill-strong text-ink')}>
                   {t.count}
                 </span>
                 <IconChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
