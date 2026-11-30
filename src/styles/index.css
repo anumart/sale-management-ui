@@ -29,8 +29,8 @@
   --text-control: 0.875rem; /* 14px — buttons, tabs, labels, links */
   --text-control--line-height: 1.45;
 
-  /* Surfaces & text ("Blush Orbit": warm blush white, white cards) */
-  --color-bg: #fbf3f1;
+  /* Surfaces & text ("Blush Orbit": flat warm gray page, white cards) */
+  --color-bg: #f1eeec;
   --color-surface: #ffffff;
   --color-glass: rgb(255 255 255 / 0.84);
   --color-glass-strong: rgb(255 250 248 / 0.9);
@@ -233,11 +233,6 @@
     --grad-accent: linear-gradient(var(--color-accent), var(--color-accent));
     --grad-dark: linear-gradient(var(--color-dark), var(--color-dark));
 
-    /* Page background: thin orbit rings from the top-right corner over a warm blush wash. */
-    --page-bg:
-      radial-gradient(circle at 100% 0, transparent 0 259px, rgb(184 48 60 / 0.13) 260px, transparent 261px 339px, rgb(184 48 60 / 0.09) 340px, transparent 341px 439px, rgb(184 48 60 / 0.06) 440px, transparent 441px),
-      radial-gradient(60% 45% at 100% 0, rgb(255 107 107 / 0.17), transparent 70%),
-      linear-gradient(180deg, #fff8f5, #f8eded);
     /* Hero value block of a detail page (text on it is on-theme). */
     --hero-bg: linear-gradient(155deg, #ff8a80, var(--color-theme));
     /* Navigation backgrounds: the sidebar, and the shorter bottom bar and its sheet. */
@@ -255,9 +250,7 @@
   }
   html {
     font-size: 100%;
-    /* Fixed so the rings and wash don't scroll with the content */
-    background: var(--page-bg) var(--color-bg);
-    background-attachment: fixed;
+    background: var(--color-bg);
   }
   body {
     color: var(--color-ink);

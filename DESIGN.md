@@ -13,8 +13,8 @@ This is the design system for this React app. Follow it whenever you build or ch
 
 Theme: **"Blush Orbit" content with "Ink Coral" navigation.** One theme only: there is no user-selectable background, glass style or theme color, and no dark mode.
 
-1. **Warm, calm canvas.** The page is a blush off-white with thin rings from the top-right corner (fixed on `<html>`). Cards are near-white with a soft rose-tinted shadow.
-2. **Gradients in three places only:** the page background, the navigation (`--nav-bg`) and one hero block on a detail page. Everything else is a flat fill.
+1. **Warm, calm canvas.** The page is one flat warm gray (`bg`, set on `<html>`), with no gradient or pattern. Cards are near-white with a soft rose-tinted shadow.
+2. **Gradients in two places only:** the navigation (`--nav-bg`) and one hero block on a detail page. Everything else is a flat fill.
 3. **Ink does, coral points.** `primary` (ink) is the main action, selection and focus. `theme` (coral) marks identity and emphasis: the current page in the navigation, section accent bars, the hero value block, charts. Coral is not a button color.
 4. **Coral is never light-surface text.** Text or icons in coral on white or on the page use `text-theme-fg`. Text on a coral fill is `text-on-theme` (dark), never white.
 5. **Status colors are semantic only.** `success` (green), `danger` (red), `warning` (orange), `info` (blue). Don't use them for decoration.
@@ -30,7 +30,7 @@ Defined in `src/styles/index.css`. Use them as utilities, for example `bg-primar
 
 | Token (utility suffix) | Value | Use |
 |---|---|---|
-| `bg` | `#fbf3f1` + `--page-bg` rings and wash | Page background (set on `<html>`) |
+| `bg` | `#f1eeec` | Page background, flat (set on `<html>`) |
 | `surface` | `#ffffff` | Solid white: inputs, tables, modals |
 | `glass` / `glass-strong` / `glass-edge` | white 84% / warm white 90% / `#f1dedc` | Card fill, floating layers, card edge |
 | `field` / `field-edge` | white / `#ebd9d7` | Form controls |
@@ -297,7 +297,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 - Test at 1920, 1280, 1024, 768 and 390px wide.
 
 **Don't**
-- Don't add gradients or patterns outside the page background, the navigation and hero blocks (§4.4, §4.6).
+- Don't add gradients or patterns outside the navigation and hero blocks (§4.4, §4.6).
 - Don't use coral for buttons or for text on light surfaces, and don't use green or red for decoration.
 - Don't use sharp corners, heavy borders, or dark surfaces outside the navigation, toasts and tooltips.
 - Don't add a second sticky/fixed header: the `Topbar` is the one sticky top bar; `PageHeading` scrolls with the content (on a section's landing pages it shows only the subtitle).
