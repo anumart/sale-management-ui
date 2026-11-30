@@ -9,13 +9,15 @@ export interface PageHeadingProps {
   section: string
   title: string
   subtitle?: ReactNode
+  /** The page draws its own title block: only feed the breadcrumb */
+  hideTitle?: boolean
 }
 
 /**
  * Big page title above the first Card of a section page; it also hands the title and parent to the top bar's breadcrumb.
  * On a section's landing pages the breadcrumb already names the page, so only the subtitle is shown.
  */
-export function PageHeading({ parent, title, subtitle }: PageHeadingProps) {
+export function PageHeading({ parent, title, subtitle, hideTitle }: PageHeadingProps) {
   const isSectionRoot = useContext(SectionRootContext)
   const setCrumb = useUiStore((s) => s.setCrumb)
   const parentLabel = parent?.label
@@ -26,6 +28,7 @@ export function PageHeading({ parent, title, subtitle }: PageHeadingProps) {
     return () => setCrumb(null)
   }, [setCrumb, title, parentLabel, parentTo])
 
+  if (hideTitle) return null
   if (isSectionRoot && !parent) {
     return subtitle ? <p className="mb-5 text-control text-heading-muted">{subtitle}</p> : null
   }

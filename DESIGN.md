@@ -132,7 +132,17 @@ AppLayout   flex: [Sidebar | main]   (wider than 900px)
 
 Use the `nav:` / `max-nav:` variants for styles that depend on which navigation is shown. `AppLayout` pads `main` so the bottom bar doesn't cover content; anything fixed or sticky at the bottom uses `max-nav:bottom-28`.
 
-### 4.3 Grids
+### 4.3 Detail page
+Reference: `features/procurement/SupplierDetailPage.tsx`.
+
+1. **Title block** (no card): icon circle, kicker (record type), `h1` `text-page` with its status pill, one summary line, and the record-level action on the right. Use `<PageHeading hideTitle … />` so the breadcrumb still gets the record name. On phones the action spans the width.
+2. **Inactive record:** a `warning` `Alert` under the title block, dismissible.
+3. **Two columns:** content sections (`flex-[999_1_37.5rem]`) and a side card with contact details (`flex-[1_1_17rem]`); the side card drops below when there is no room.
+4. **Section heading:** `SectionHeading` (coral accent bar, title, subtitle, optional action).
+5. **Hero block:** at most one value per card on `--hero-bg` with `text-on-theme` and `text-hero`; `bg-fill-strong` when the record is inactive.
+6. **Tables on phones:** a table of few columns becomes a list (see `SupplierMaterials`), sharing the same sort state.
+
+### 4.4 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
 - **Summary row:** `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 - **Wide + narrow** (chart + donut, table + form): `xl:grid-cols-[1147fr_572fr]`.
