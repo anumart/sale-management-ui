@@ -1,5 +1,4 @@
 import { useNavigate } from '@tanstack/react-router'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, FilterSelect, ListToolbar, StatusPill, type DataTableColumn } from '@/components/ui'
@@ -64,12 +63,11 @@ export function DeliverySheetsListPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="ใบส่งของ" subtitle="เอกสารเที่ยวส่งของ (ขาส่ง) เลือกรถ คนขับ และจุดส่ง แยก 2 แบบ: สายฝากขาย กับส่งตรง" />
-      <CreateFab label="ออกใบส่งของ" onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })} />
       <Card>
         <CardHeader
           title="ใบส่งของทั้งหมด"
           action={
-            <Button className="max-sm:hidden" onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })}>
+            <Button onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })}>
               <IconPlus />
               ออกใบส่งของ
             </Button>

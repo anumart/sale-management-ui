@@ -1,6 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconEye, IconInbox, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, Modal, MultiSelectList, Select, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -303,7 +302,6 @@ export function CustomerOrdersPage() {
   return (
     <>
       <PageHeading section="ขาย" title="คำสั่งซื้อ" subtitle="คำสั่งซื้อจากอีเมล โทรศัพท์ หรือ platform ส่งออก — ยืนยัน ผลิตให้ลูกค้ารายนั้น ส่งของ และออกใบแจ้งหนี้" />
-      <CreateFab label="คีย์คำสั่งซื้อ" onClick={() => setKeying(true)} />
 
       <ImportInbox />
 
@@ -312,7 +310,7 @@ export function CustomerOrdersPage() {
           title="คำสั่งซื้อทั้งหมด"
           subtitle={reviewCount > 0 ? `มี ${reviewCount} คำสั่งซื้อรอพนักงานตรวจและยืนยัน` : 'ไม่มีคำสั่งซื้อรอตรวจ'}
           action={
-            <Button className="max-sm:hidden" variant="outline" onClick={() => setKeying(true)}>
+            <Button variant="outline" onClick={() => setKeying(true)}>
               <IconPlus />
               คีย์คำสั่งซื้อ
             </Button>

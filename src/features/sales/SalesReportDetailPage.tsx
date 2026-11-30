@@ -9,9 +9,8 @@ import { productPrices } from './mockData'
 import { useCustomer, useSalesStore } from './store'
 import { formatBaht, formatDate, reconcileReport, reportStatusLabel, reportStatusTone } from './utils'
 
-const cellFirst = 'rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-3'
-const cell = 'border-y border-line px-3.5 py-3 tabular-nums'
-const cellLast = 'rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-3 tabular-nums'
+const cell = 'tabular-nums'
+const cellLast = 'tabular-nums'
 
 export function SalesReportDetailPage({ reportId }: { reportId: string }) {
   const navigate = useNavigate()
@@ -111,22 +110,22 @@ export function SalesReportDetailPage({ reportId }: { reportId: string }) {
           </Alert>
         )}
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-sm text-muted">
-                <th className="px-3.5 pb-1 font-semibold">สินค้า</th>
-                <th className="px-3.5 pb-1 font-semibold">ควรขายได้</th>
-                <th className="px-3.5 pb-1 font-semibold">ร้านแจ้ง</th>
-                <th className="px-3.5 pb-1 font-semibold">ส่วนต่าง</th>
-                <th className="px-3.5 pb-1 font-semibold">จำนวนคิดเงิน</th>
-                <th className="px-3.5 pb-1 font-semibold">ราคาต่อหน่วย</th>
-                <th className="px-3.5 pb-1 font-semibold">จำนวนเงิน</th>
+                <th className="font-semibold">สินค้า</th>
+                <th className="font-semibold">ควรขายได้</th>
+                <th className="font-semibold">ร้านแจ้ง</th>
+                <th className="font-semibold">ส่วนต่าง</th>
+                <th className="font-semibold">จำนวนคิดเงิน</th>
+                <th className="font-semibold">ราคาต่อหน่วย</th>
+                <th className="font-semibold">จำนวนเงิน</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.finishedGoodId} className={!r.withinTolerance ? 'bg-danger-bg' : undefined}>
-                  <td className={cellFirst}>
+                  <td>
                     <span className="font-medium">{finishedGoodById(r.finishedGoodId)?.name}</span>
                   </td>
                   <td className={cell}>{r.expected}</td>

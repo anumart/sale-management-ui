@@ -168,15 +168,15 @@ export function PurchaseOrderDetailPage({ poId }: PurchaseOrderDetailPageProps) 
       <Card className={canChange ? 'mb-6' : ''}>
         <CardHeader title="รายการสั่งซื้อ" action={<StatusPill tone={poStatusTone[po.status]}>{poStatusLabel[po.status]}</StatusPill>} />
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-muted">
-                <th className="py-2 pr-3 pl-3.5 font-light">วัตถุดิบ</th>
-                <th className="py-2 pr-3 font-light">จุดรับ</th>
-                <th className="py-2 pr-3 font-light">จำนวน</th>
-                <th className="py-2 pr-3 font-light">ราคา / หน่วย</th>
-                <th className={`py-2 font-light ${isReceived ? 'pr-3' : 'pr-3.5'}`}>รวม</th>
-                {isReceived && <th className="py-2 pr-3.5 font-light">รับจริง</th>}
+                <th>วัตถุดิบ</th>
+                <th>จุดรับ</th>
+                <th>จำนวน</th>
+                <th>ราคา / หน่วย</th>
+                <th>รวม</th>
+                {isReceived && <th>รับจริง</th>}
               </tr>
             </thead>
             <tbody>
@@ -187,7 +187,7 @@ export function PurchaseOrderDetailPage({ poId }: PurchaseOrderDetailPageProps) 
                 const receivedUnit = supplierRawMaterials.find((o) => o.supplierId === po.supplierId && o.rawMaterialId === (line.receivedRawMaterialId ?? line.rawMaterialId))?.supplierUnit ?? receivedMaterial?.unit
                 return (
                   <tr key={`${line.rawMaterialId}-${index}`}>
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line py-3 pr-3 pl-3.5">
+                    <td>
                       <div className="flex items-center gap-2.5">
                         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-fg [&>svg]:size-4">
                           <IconBox />
@@ -196,14 +196,14 @@ export function PurchaseOrderDetailPage({ poId }: PurchaseOrderDetailPageProps) 
                         {line.addedAtReceipt && <StatusPill tone="info">เพิ่มตอนรับ</StatusPill>}
                       </div>
                     </td>
-                    <td className="border-y border-line py-3 pr-3">{routeName(line.supplierRouteId)}</td>
-                    <td className="border-y border-line py-3 pr-3 tabular-nums">
+                    <td>{routeName(line.supplierRouteId)}</td>
+                    <td className="tabular-nums">
                       {line.addedAtReceipt ? '—' : `${line.quantity} ${unit}`}
                     </td>
-                    <td className="border-y border-line py-3 pr-3 tabular-nums">{formatCurrency(line.pricePerUnit)}</td>
-                    <td className={`border-y border-line py-3 font-medium tabular-nums ${isReceived ? 'pr-3' : 'rounded-r-[0.875rem] border-r pr-3.5'}`}>{formatCurrency(line.total)}</td>
+                    <td className="tabular-nums">{formatCurrency(line.pricePerUnit)}</td>
+                    <td className="font-medium tabular-nums">{formatCurrency(line.total)}</td>
                     {isReceived && (
-                      <td className="rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5 tabular-nums">
+                      <td className="tabular-nums">
                         {line.receivedQuantity ?? 0} {receivedUnit}
                         {line.receivedRawMaterialId && line.receivedRawMaterialId !== line.rawMaterialId && !line.addedAtReceipt && (
                           <span className="block text-sm text-warning-fg">แทนด้วย {receivedMaterial?.nameTh}</span>

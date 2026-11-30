@@ -107,24 +107,24 @@ export function GenerateRunSheetPage() {
                   <p className="pl-10 text-sm text-muted">ไม่มีใบสั่งซื้อค้างสำหรับจุดจอดนี้</p>
                 ) : (
                   <div className="overflow-x-auto pl-10">
-                    <table className="w-full border-separate text-sm [border-spacing:0_0.375rem]">
+                    <table className="data-table w-full text-sm">
                       <thead>
                         <tr className="text-left text-muted">
-                          <th className="py-1.5 pr-3 pl-3.5 font-light">เลขที่ใบสั่งซื้อ</th>
-                          <th className="py-1.5 pr-3 font-light">วัตถุดิบ</th>
-                          <th className="py-1.5 pr-3 font-light">จำนวน</th>
-                          <th className="py-1.5 pr-3.5 font-light">รวม</th>
+                          <th>เลขที่ใบสั่งซื้อ</th>
+                          <th>วัตถุดิบ</th>
+                          <th>จำนวน</th>
+                          <th>รวม</th>
                         </tr>
                       </thead>
                       <tbody>
                         {orders.map((o) => (
                           <tr key={o.key}>
-                            <td className="rounded-l-[0.875rem] border-y border-l border-line py-1.5 pr-3 pl-3.5">{o.poNumber}</td>
-                            <td className="border-y border-line py-1.5 pr-3">{o.rawMaterialName}</td>
-                            <td className="border-y border-line py-1.5 pr-3 tabular-nums">
+                            <td>{o.poNumber}</td>
+                            <td>{o.rawMaterialName}</td>
+                            <td className="tabular-nums">
                               {o.orderedQuantity.toLocaleString()} {o.unit}
                             </td>
-                            <td className="rounded-r-[0.875rem] border-y border-r border-line py-1.5 pr-3.5 tabular-nums">{formatCurrency(o.orderedQuantity * o.pricePerUnit)}</td>
+                            <td className="tabular-nums">{formatCurrency(o.orderedQuantity * o.pricePerUnit)}</td>
                           </tr>
                         ))}
                       </tbody>

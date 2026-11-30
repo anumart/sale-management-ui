@@ -34,7 +34,7 @@ export function Tabs<V extends string>({ value, onChange, items, variant = 'pill
       <div
         role="tablist"
         onKeyDown={onKeyDown}
-        className={cn('inline-flex', variant === 'pill' ? 'gap-0.5 rounded-full border border-field-edge bg-field p-1' : 'w-full gap-6 border-b border-line')}
+        className={cn('no-scrollbar inline-flex max-w-full overflow-x-auto', variant === 'pill' ? 'gap-0.5 rounded-full border border-field-edge bg-field p-1' : 'w-full gap-6 border-b border-line')}
       >
         {items.map((item) => {
           const selected = item.value === value

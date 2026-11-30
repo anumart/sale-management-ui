@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconClose, IconEdit, IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -159,12 +158,12 @@ export function PurchaseOrdersPage() {
   return (
     <>
       <PageHeading section="จัดซื้อ" title="ใบสั่งซื้อ" />
-      <CreateFab label="สร้างใบสั่งซื้อ" onClick={() => setModalOpen(true)} />
       <Card>
         <CardHeader title="ใบสั่งซื้อทั้งหมด" subtitle="ใบสั่งซื้อไม่ถูกส่งให้ซัพพลายเออร์ ตกลงกันทางโทรศัพท์แล้ว ระบบจัดเข้าใบวิ่งรถตามวันรับของ"
           action={
-            <Button className="max-sm:hidden" iconOnly round aria-label="สร้างใบสั่งซื้อ" title="สร้างใบสั่งซื้อ" onClick={() => setModalOpen(true)}>
+            <Button onClick={() => setModalOpen(true)}>
               <IconPlus />
+              สร้างใบสั่งซื้อ
             </Button>
           }
         />

@@ -95,13 +95,13 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-sm text-muted">
-                <th className="px-3.5 pb-1 font-semibold">สินค้า</th>
-                <th className="px-3.5 pb-1 text-right font-semibold">จำนวน</th>
-                <th className="px-3.5 pb-1 text-right font-semibold">ราคาต่อหน่วย</th>
-                <th className="px-3.5 pb-1 text-right font-semibold">จำนวนเงิน</th>
+                <th className="font-semibold">สินค้า</th>
+                <th className="text-right font-semibold">จำนวน</th>
+                <th className="text-right font-semibold">ราคาต่อหน่วย</th>
+                <th className="text-right font-semibold">จำนวนเงิน</th>
               </tr>
             </thead>
             <tbody>
@@ -109,12 +109,12 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: string }) {
                 const fg = finishedGoodById(l.finishedGoodId)
                 return (
                   <tr key={l.finishedGoodId}>
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-3 font-medium">{fg?.name}</td>
-                    <td className="border-y border-line px-3.5 py-3 text-right tabular-nums">
+                    <td className="font-medium">{fg?.name}</td>
+                    <td className="text-right tabular-nums">
                       {l.quantity} {fg?.unit}
                     </td>
-                    <td className="border-y border-line px-3.5 py-3 text-right tabular-nums">{formatBaht(l.unitPrice)}</td>
-                    <td className="rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-3 text-right tabular-nums">{formatBaht(l.quantity * l.unitPrice)}</td>
+                    <td className="text-right tabular-nums">{formatBaht(l.unitPrice)}</td>
+                    <td className="text-right tabular-nums">{formatBaht(l.quantity * l.unitPrice)}</td>
                   </tr>
                 )
               })}

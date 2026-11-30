@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, StatusPill, type DataTableColumn, type PillTone } from '@/components/ui'
@@ -56,13 +55,12 @@ export function VehiclesListPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="รถ" />
-      <CreateFab label="เพิ่มรถ" onClick={() => setModalOpen(true)} />
       <Card>
         <CardHeader
           title="รถทั้งหมด"
           subtitle="เลือกรถตอนสร้างใบวิ่งรถ รถไม่ผูกกับเส้นทางตายตัว"
           action={
-            <Button className="max-sm:hidden" onClick={() => setModalOpen(true)}>
+            <Button onClick={() => setModalOpen(true)}>
               <IconPlus />
               เพิ่มรถ
             </Button>

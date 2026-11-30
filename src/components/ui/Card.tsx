@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { HeadingText } from './SectionHeading'
 
 /** Glass content card: translucent white, light edge, soft layered shadow (DESIGN.md §6.3). */
 export function Card({ className, ...props }: ComponentProps<'section'>) {
@@ -19,14 +20,11 @@ export interface CardHeaderProps {
   className?: string
 }
 
-/** Card title row. Every card title uses the same size (DESIGN.md §3). */
+/** Title row inside a card, with the same look as `SectionHeading` (DESIGN.md §4.3). A lone action button spans phones. */
 export function CardHeader({ title, subtitle, action, className }: CardHeaderProps) {
   return (
-    <header className={cn('mb-5 flex flex-wrap items-start justify-between gap-4', className)}>
-      <div className="min-w-0">
-        <h2 className="text-title font-semibold tracking-tight">{title}</h2>
-        {subtitle && <p className="mt-1 text-control text-muted">{subtitle}</p>}
-      </div>
+    <header className={cn('mb-5 flex flex-wrap items-start justify-between gap-4 max-sm:[&>button]:w-full', className)}>
+      <HeadingText title={title} subtitle={subtitle} />
       {action}
     </header>
   )

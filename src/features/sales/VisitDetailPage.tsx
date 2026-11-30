@@ -282,20 +282,20 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
           <p className="text-sm text-muted">ยังไม่มีข้อมูล</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+            <table className="data-table w-full text-base">
               <thead>
                 <tr className="text-left text-sm text-muted">
-                  <th className="px-3.5 pb-1 font-semibold">สินค้า</th>
-                  <th className="px-3.5 pb-1 font-semibold">ขายได้ตั้งแต่รอบก่อน</th>
-                  <th className="px-3.5 pb-1 font-semibold">คงเหลือที่ร้านหลังรอบนี้</th>
+                  <th className="font-semibold">สินค้า</th>
+                  <th className="font-semibold">ขายได้ตั้งแต่รอบก่อน</th>
+                  <th className="font-semibold">คงเหลือที่ร้านหลังรอบนี้</th>
                 </tr>
               </thead>
               <tbody>
                 {products.map((fg) => (
                   <tr key={fg}>
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-3 font-medium">{finishedGoodById(fg)?.name}</td>
-                    <td className="border-y border-line px-3.5 py-3 tabular-nums">{sold.get(fg) ?? 0}</td>
-                    <td className="rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-3 tabular-nums">{after.get(fg) ?? 0}</td>
+                    <td className="font-medium">{finishedGoodById(fg)?.name}</td>
+                    <td className="tabular-nums">{sold.get(fg) ?? 0}</td>
+                    <td className="tabular-nums">{after.get(fg) ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

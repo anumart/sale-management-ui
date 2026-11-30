@@ -160,15 +160,15 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
       <Card className="mb-6">
         <CardHeader title="วัตถุดิบที่จอง" subtitle={order.status === 'completed' ? 'ที่จองเทียบกับที่ใช้จริง (ส่วนต่างปรับเข้ายอดคงคลังแล้ว)' : 'จองไว้ให้ใบสั่งผลิตนี้ จะเบิกเข้าไลน์เมื่อเริ่มผลิต'} />
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-muted">
-                <th className="py-2 pr-3 pl-3.5 font-light">วัตถุดิบ</th>
-                <th className="py-2 pr-3 font-light">จอง</th>
+                <th>วัตถุดิบ</th>
+                <th>จอง</th>
                 {order.status === 'completed' && (
                   <>
-                    <th className="py-2 pr-3 font-light">ใช้จริง</th>
-                    <th className="py-2 pr-3.5 font-light">ส่วนต่าง</th>
+                    <th>ใช้จริง</th>
+                    <th>ส่วนต่าง</th>
                   </>
                 )}
               </tr>
@@ -180,14 +180,14 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
                 const variance = actual !== null ? roundQty(actual - a.quantity) : null
                 return (
                   <tr key={a.rawMaterialId}>
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line py-3 pr-3 pl-3.5 font-medium">{material?.nameTh}</td>
-                    <td className={order.status === 'completed' ? 'border-y border-line py-3 pr-3 tabular-nums' : 'rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5 tabular-nums'}>
+                    <td className="font-medium">{material?.nameTh}</td>
+                    <td className="tabular-nums">
                       {roundQty(a.quantity)} {material?.unit}
                     </td>
                     {order.status === 'completed' && (
                       <>
-                        <td className="border-y border-line py-3 pr-3 tabular-nums">{actual !== null ? `${roundQty(actual)} ${material?.unit}` : '—'}</td>
-                        <td className="rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5 tabular-nums">
+                        <td className="tabular-nums">{actual !== null ? `${roundQty(actual)} ${material?.unit}` : '—'}</td>
+                        <td className="tabular-nums">
                           {variance !== null ? `${variance > 0 ? '+' : ''}${variance} ${material?.unit}` : '—'}
                         </td>
                       </>
@@ -252,12 +252,12 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
 
             <p className="mb-2 text-control font-medium text-ink-2">วัตถุดิบที่ใช้จริง</p>
             <div className="mb-5 overflow-x-auto">
-              <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+              <table className="data-table w-full text-base">
                 <thead>
                   <tr className="text-left text-muted">
-                    <th className="py-2 pr-3 pl-3.5 font-light">วัตถุดิบ</th>
-                    <th className="py-2 pr-3 font-light">จอง</th>
-                    <th className="py-2 pr-3.5 font-light">ใช้จริง</th>
+                    <th>วัตถุดิบ</th>
+                    <th>จอง</th>
+                    <th>ใช้จริง</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -265,9 +265,9 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
                     const material = rawMaterialById(a.rawMaterialId)
                     return (
                       <tr key={a.rawMaterialId}>
-                        <td className="rounded-l-[0.875rem] border-y border-l border-line py-3 pr-3 pl-3.5 font-medium">{material?.nameTh}</td>
-                        <td className="border-y border-line py-3 pr-3 tabular-nums">{roundQty(a.quantity)} {material?.unit}</td>
-                        <td className="rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5">
+                        <td className="font-medium">{material?.nameTh}</td>
+                        <td className="tabular-nums">{roundQty(a.quantity)} {material?.unit}</td>
+                        <td>
                           <TextField
                             type="number"
                             min={0}

@@ -1,6 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconEye, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -137,14 +136,14 @@ export function FinishedGoodsCatalogPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="สินค้าสำเร็จรูป" />
-      <CreateFab label="เพิ่มสินค้า" onClick={() => openForm()} />
       <Card>
         <CardHeader
           title="สินค้าสำเร็จรูปทั้งหมด"
           subtitle="จัดการข้อมูลสินค้า ราคามาตรฐาน และสูตร (BOM) แบบมีเวอร์ชัน สต็อกและ LOT ดูที่เมนูผลิต"
           action={
-            <Button className="max-sm:hidden" iconOnly round aria-label="เพิ่มสินค้า" title="เพิ่มสินค้า" onClick={() => openForm()}>
+            <Button onClick={() => openForm()}>
               <IconPlus />
+              เพิ่มสินค้า
             </Button>
           }
         />
