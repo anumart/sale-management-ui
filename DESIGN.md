@@ -165,7 +165,16 @@ Reference: `features/procurement/SuppliersListPage.tsx` and `SuppliersTable.tsx`
 4. **Row actions:** activate/deactivate is a round `IconPower` button, `accent` or `danger`. The name link opens the record, so there is no "view" button.
 5. **Phones:** a list with a `SortBar`, sharing the table's sort and page state.
 
-### 4.6 Grids
+### 4.6 Dashboard
+Reference: `features/dashboard/DashboardPage.tsx`. Work comes first.
+
+1. **Greeting** as a `SectionHeading as="h1"` with the date (`<Topbar hideTitle />`).
+2. **Hero block:** the amount of waiting work on `--hero-bg`, with one white shortcut per urgent kind (`TodoHero`).
+3. **Two columns** from 1150px (3 : 2): work on the left (to-do, run sheets, production line), risks and small stat cards (`StatCard size="sm"`) on the right. Narrower, the left column comes first.
+4. **Pipeline** across the bottom; the busiest step is coral.
+5. Lists are one panel with row dividers (`ListPanel`); a section's action is a `HeadingLink`.
+
+### 4.7 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
 - **Summary row:** `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 - **Wide + narrow** (chart + donut, table + form): `xl:grid-cols-[1147fr_572fr]`.
@@ -265,7 +274,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 - Test at 1920, 1280, 1024, 768 and 390px wide.
 
 **Don't**
-- Don't add gradients or patterns outside the page background, the navigation and a detail page's hero block.
+- Don't add gradients or patterns outside the page background, the navigation and hero blocks (§4.4, §4.6).
 - Don't use coral for buttons or for text on light surfaces, and don't use green or red for decoration.
 - Don't use sharp corners, heavy borders, or dark surfaces outside the navigation, toasts and tooltips.
 - Don't add a second sticky/fixed header: the `Topbar` is the one sticky top bar; `PageHeading` scrolls with the content (on a section's landing pages it shows only the subtitle).

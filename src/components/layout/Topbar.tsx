@@ -26,6 +26,8 @@ export interface TopbarProps {
   /** Page title; defaults to a greeting for the signed-in user. Ignored when `section` is set. */
   title?: ReactNode
   subtitle?: ReactNode
+  /** The page opens with its own heading: render only the bar */
+  hideTitle?: boolean
   /** Set by SectionLayout: the bar's breadcrumb replaces the title row */
   section?: TopbarSection
 }
@@ -74,7 +76,7 @@ function Breadcrumb({ section }: { section: TopbarSection }) {
  * narrower) it also holds the logo and the profile menu, which the sidebar carries on wider screens.
  * Pages outside a section get their title/subtitle on a row below, scrolling with the content.
  */
-export function Topbar({ title, subtitle = 'ภาพรวมข้อมูลและความเคลื่อนไหวของธุรกิจ', section }: TopbarProps) {
+export function Topbar({ title, subtitle = 'ภาพรวมข้อมูลและความเคลื่อนไหวของธุรกิจ', hideTitle, section }: TopbarProps) {
   const { data: me } = useMe()
   const compact = useCompactNav()
   const { modules, currentId } = useNavigation()
@@ -101,7 +103,7 @@ export function Topbar({ title, subtitle = 'ภาพรวมข้อมูล
           {compact && <ProfileMenu variant="topbar" />}
         </div>
       </header>
-      {!section && (
+      {!section && !hideTitle && (
         <div className="mb-6 min-w-0">
           <h1 className="text-page font-semibold tracking-tight text-heading">{title ?? `สวัสดี คุณ${me?.name.split(' ')[0] ?? ''}`}</h1>
           {subtitle && <p className="mt-1 text-control text-heading-muted">{subtitle}</p>}

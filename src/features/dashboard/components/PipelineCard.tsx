@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { IconBox, IconCart, IconChevronRight, IconClock, IconFactory, IconList, IconReceipt, IconTruck } from '@/components/icons'
-import { Card, CardHeader } from '@/components/ui'
+import { IconBox, IconCart, IconClock, IconFactory, IconList, IconReceipt, IconTruck } from '@/components/icons'
+import { SectionHeading } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import type { DashboardData } from '../useDashboard'
+import { panelClass } from './Panel'
 
 interface Stage {
   key: string
@@ -18,7 +19,7 @@ interface Stage {
 
 /**
  * The end-to-end flow from the spec (plan → PO → pickup → production → finished goods → invoice) with what's sitting in
- * each step right now. A busy step is tinted so the bottleneck stands out.
+ * each step right now. The busiest step is coral so the bottleneck stands out.
  */
 export function PipelineCard({ data }: { data: DashboardData }) {
   const stages: Stage[] = [
@@ -49,35 +50,37 @@ export function PipelineCard({ data }: { data: DashboardData }) {
   const busiest = Math.max(...stages.map((s) => s.count))
 
   return (
-    <Card>
-      <CardHeader title="สายงาน" subtitle="งานที่ค้างอยู่ในแต่ละขั้น ตั้งแต่จัดซื้อจนเก็บเงิน" />
-      <ol className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {stages.map((s, i) => {
-          const hot = s.count > 0 && s.count === busiest
-          return (
-            <li key={s.key} className="flex min-w-[9.5rem] flex-1 items-center gap-2">
-              <Link
-                to={s.to}
-                className={cn(
-                  'flex h-full min-w-0 flex-1 flex-col rounded-control border p-3.5 transition-colors',
-                  hot ? 'border-warning/50 bg-warning-bg hover:bg-warning-bg-hover' : 'border-field-edge bg-field hover:bg-hover',
-                )}
-              >
-                <span className="flex items-center gap-2 text-sm text-ink-2 [&>svg]:size-4 [&>svg]:shrink-0">
-                  {s.icon}
-                  <span className="truncate">{s.label}</span>
-                </span>
-                <span className="mt-2 flex items-baseline gap-1.5">
-                  <span className={cn('text-[1.75rem] leading-none font-semibold tracking-tight', s.count === 0 && 'text-muted')}>{s.count}</span>
-                  <span className="text-sm text-muted">{s.unit}</span>
-                </span>
-                <span className="mt-1.5 truncate text-xs text-muted">{s.note}</span>
-              </Link>
-              {i < stages.length - 1 && <IconChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />}
-            </li>
-          )
-        })}
-      </ol>
-    </Card>
+    <section>
+      <SectionHeading title="สายงาน" subtitle="งานที่ค้างอยู่ในแต่ละขั้น ตั้งแต่จัดซื้อจนเก็บเงิน" />
+      <div className={cn(panelClass, 'p-4')}>
+        {/* A scrolling row from tablet width up, two columns on phones */}
+        <ol className="flex gap-2 overflow-x-auto max-sm:grid max-sm:grid-cols-2">
+          {stages.map((s) => {
+            const hot = s.count > 0 && s.count === busiest
+            return (
+              <li key={s.key} className="flex min-w-32 flex-1 max-sm:min-w-0 max-sm:last:col-span-2">
+                <Link
+                  to={s.to}
+                  className={cn(
+                    'flex w-full min-w-0 flex-col gap-1 rounded-panel border px-3.5 py-3 transition-colors hover:border-primary',
+                    hot ? 'border-theme bg-theme bg-[image:var(--hero-bg)] text-on-theme' : 'border-line bg-surface',
+                  )}
+                >
+                  <span className={cn('flex items-center gap-2 text-sm [&>svg]:size-4 [&>svg]:shrink-0', !hot && 'text-muted')}>
+                    {s.icon}
+                    <span>{s.label}</span>
+                  </span>
+                  <span className="flex items-baseline gap-1.5">
+                    <span className="text-[1.875rem] leading-tight font-bold tabular-nums">{s.count}</span>
+                    <span className={cn('text-sm', !hot && 'text-muted')}>{s.unit}</span>
+                  </span>
+                  <span className={cn('text-xs', !hot && 'text-muted')}>{s.note}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </section>
   )
 }
