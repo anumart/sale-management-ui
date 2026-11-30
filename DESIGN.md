@@ -185,7 +185,17 @@ Reference: `features/procurement/AddSupplierModal.tsx` and `AddSupplierRouteModa
 
 Forms not yet migrated already use the new shell; they get sections, status and the discard question when they are redesigned.
 
-### 4.8 Grids
+### 4.8 Data-entry documents
+Reference: `features/logistics/RecordReceiptPage.tsx` and `components/ReceiptStopCard.tsx`. For a page where staff fill in many lines of one document.
+
+1. **Heading:** `SectionHeading as="h1"` with the document number and context (`<PageHeading hideTitle … />` for the breadcrumb).
+2. **One card per group** (for example a pickup point): number, name, one line of detail, status pill, then the lines, a dashed "add line" button, notes, and the group's own save in a `bg-fill` footer.
+3. **Checked groups collapse** to a one-line summary with an edit button. Editing a saved group marks it unsaved.
+4. **Lines:** `entry-lines` / `entry-row` (and the `entry-*` areas) in `index.css`; the layout follows the list's width, so it stacks on phones without horizontal scrolling. Numbers are right-aligned.
+5. **Summary bar:** `SummaryBar` stuck to the bottom: progress, totals and the one final action. Until everything is checked the action looks disabled; pressing it says what is missing.
+6. **Errors:** under each field and once in the card's footer; a failed save focuses the first invalid field.
+
+### 4.9 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
 - **Summary row:** `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 - **Wide + narrow** (chart + donut, table + form): `xl:grid-cols-[1147fr_572fr]`.
@@ -213,6 +223,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 | `Switch` | On/off toggle; the track is `accent` when on |
 | `ChipGroup` | Single-choice pill chips |
 | `SegmentedControl` | `variant="ink"` (ink active, coral `count` badge) for list filters; `dark` (white active) for tabs; `light` for button groups |
+| `SummaryBar` | Bottom bar of a data-entry document: progress, totals, final action (§4.8) |
 | `SortBar` | Sort buttons above the phone list that replaces a table; use `sortRows` for the shared order |
 | `Modal` | Portal dialog: `icon` + `tone`, `centered`, `footer`, `size`. Handles Esc, backdrop click, scroll lock and focus in/out (§4.7). |
 | `FormSection`, `FormStatus`, `guardDiscard`, `focusFirstInvalid` | Form groups, footer status and the shared close / error behaviour (§4.7) |
@@ -251,7 +262,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
   | Rejected | `danger` |
 
 - **Summary cards** (`features/dashboard/components/StatCard`): white cards; the variant (`theme`, `accent`, `primary`, `warning`, `plain`) colors only the icon chip.
-- **Tables:** use the shared `DataTable` (§5) for any list/data table. It draws one panel (`rounded-panel border border-glass-edge bg-surface`) with a header row and rows divided by `border-b border-line`, no divider after the last row. Cell padding is `px-5 py-3.5`, hovered rows use `bg-hover`, selected rows `bg-primary-soft`, numeric columns `tabular-nums`. Small data-entry tables tied to wizard or modal state may hand-write `<table>`; new ones follow the same styling. Existing hand-written tables still use the older boxed rows and are migrated when their page is redesigned. Two variants, which differ only in bulk-select:
+- **Tables:** use the shared `DataTable` (§5) for any list/data table. It draws one panel (`rounded-panel border border-glass-edge bg-surface`) with a header row and rows divided by `border-b border-line`, no divider after the last row. Cell padding is `px-5 py-3.5`, hovered rows use `bg-hover`, selected rows `bg-primary-soft`, numeric columns `tabular-nums`. Small data-entry tables tied to wizard or modal state may hand-write `<table>`; new ones follow the same styling. A document of entry lines follows §4.8 instead. Existing hand-written tables still use the older boxed rows and are migrated when their page is redesigned. Two variants, which differ only in bulk-select:
   - **Data table** — full CRUD list with search, filter, sort, select and bulk actions. The first column is a `Checkbox` in a `w-11` header cell (header checkbox selects/clears the current page, with `indeterminate` when partially selected); selected rows get `bg-primary-soft` instead of the hover tint; the checkbox `<td>` uses `pr-1.5 pl-3.5` padding instead of `px-3.5`. A row's leading identity column commonly pairs a `size-8 rounded-full bg-primary-soft text-sm font-semibold text-primary-fg` circular initial/icon with the name (see `PropertyTable.tsx`'s Property column); a plain numbering column zero-pads with `.padStart(2, '0')`. When `selected.size > 0`, a `primary-soft` bar (`rounded-control bg-primary-soft px-4 py-2.5`) appears above the table with a count and Clear/Delete-selected buttons. Reference: `features/properties/components/PropertyTable.tsx` (also embedded on the Dashboard).
   - **Simple list table** — read-only rows for lists that don't need bulk operations or reordering (e.g. `features/procurement/PlansListPage.tsx`, `PurchaseOrdersPage.tsx`, `logistics/VehiclesListPage.tsx`, `RunSheetsListPage.tsx`, `procurement/SuppliersListPage.tsx`, `SupplierDetailPage.tsx`, `PlanDetailPage.tsx`). Same styling and the same sortable-header pattern as Data table (see **Sorting** below) — the only difference from Data table is no `Checkbox` column and no bulk-select action bar. The last column holds per-row actions instead of row selection.
   - **Row actions (mandatory):** every per-row action — whether the row has one or several — renders as an icon-only, outlined `Button` (`size="sm" iconOnly outlined`), right-aligned in a `flex justify-end gap-1.5` container, one icon per action, each with `aria-label` + `title` describing it. `outlined` is required: row actions are never solid fills, so a table full of rows stays calm. It draws the variant's color as a 1px border + colored icon on white, tinted on hover. Each action gets its own color by semantic meaning (pick the `variant`; never `variant="outline"`): neutral/read actions (View → `IconEye`, Manage → e.g. `IconUsers`) use `variant="soft"`, which renders as a neutral gray outline; the forward/positive step in a workflow (Send → `IconArrowUpRight`, Activate → `IconPower`) uses `variant="accent"`; a confirming step (Mark confirmed → `IconCheck`) uses `variant="primary"`; destructive/reversing actions (Cancel, Deactivate/Delete → `IconTrash`) use `variant="danger"`. A toggle action also swaps its icon with its state (e.g. Activate/Deactivate shows `IconPower` when activating, `IconTrash` when deactivating). Never use a labeled text `Button` for a table row action. A redesigned page follows §4.5 instead for activate/deactivate and view. Reference: the row actions in `PurchaseOrdersPage.tsx`, `PlansListPage.tsx`, `VehiclesListPage.tsx`, `RunSheetsListPage.tsx`, `SuppliersListPage.tsx`, `SupplierDetailPage.tsx`, `PlanDetailPage.tsx`, `LinesPage.tsx`, `ProductionOrdersPage.tsx`, `FinishedGoodsPage.tsx`.
