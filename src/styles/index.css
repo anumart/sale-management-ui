@@ -454,6 +454,30 @@
     .entry-diff { padding-top: 0.625rem; }
   }
 
+  /* Panel under a card's heading (see `Card`). A table is its own panel, so it gets no second box
+   (unless the tables sit in sub-items, one <section> each, which need the panel around them). */
+  .card-body {
+    min-width: 0;
+    border: 1px solid var(--color-glass-edge);
+    border-radius: var(--radius-card);
+    background: var(--color-glass);
+    box-shadow: var(--shadow-card);
+    padding: 1.5rem;
+  }
+  @media (width >= 80rem) {
+    .card-body { padding: 1.75rem; }
+  }
+  .card-body:has(.data-panel, .data-table):not(:has(section .data-panel, section .data-table)) {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  @media print {
+    .card-body { box-shadow: none; }
+  }
+
   /*
    * Hand-written tables (DESIGN.md §5): the same panel, header and row dividers as DataTable.
    * Put `data-table` on the <table>; utilities on a cell (alignment, width) still apply.

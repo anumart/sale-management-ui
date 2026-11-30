@@ -136,15 +136,15 @@ Use the `nav:` / `max-nav:` variants for styles that depend on which navigation 
 Every card or section that holds data is introduced by `SectionHeading`:
 
 - A 4px coral accent bar (`bg-theme`), the title (`h2`, `text-title`), and one line of subtitle (`text-control text-muted`).
-- On a page built from a template (§4.4–§4.8) it sits **on the page background, above** the panel it introduces, and that panel has no title of its own. Other pages keep `CardHeader` inside the card, which draws the same bar, title and subtitle.
+- It sits **on the page background, above** the panel it introduces, and that panel has no title of its own. `<Card>` does this by itself when its first child is `<CardHeader>`: do not wrap or restyle it per page.
+- A section whose content is a table has **one box only**: the table panel. `Card` drops its own panel when it holds a `DataTable` or a `data-table`, except when the tables belong to sub-items (one `<section>` each).
+- `<Card inset>` keeps the title inside the panel. Use it only for a card that is one item or one tool of a page: a settings group, a chart, one route in a list of cards.
 - The section's action (for example "เพิ่มจุดรับสินค้า") goes on the right; on phones it spans the width.
 - A list page opens with this heading (for example "ซัพพลายเออร์ทั้งหมด"), followed by the search and filters, then the table panel.
-- Do not hand-write the bar or the heading. Prefer `SectionHeading` over `CardHeader` for new work.
+- Do not hand-write the bar or the heading. Use `Card` + `CardHeader`, or `SectionHeading` above a panel that is not a `Card`.
 - There is no floating "+": a page's create button is in its heading at every width, and spans phones.
 
 Not covered: modals and confirm boxes, summary cards (`StatCard`), a detail page's title block and side card, and sub-items inside a panel (such as one pickup point).
-
-Older pages move from `CardHeader` to the template layout when their page is redesigned.
 
 ### 4.4 Detail page
 Reference: `features/procurement/SupplierDetailPage.tsx`.
@@ -211,7 +211,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 | Component | Use |
 |---|---|
 | `SectionHeading` | Heading of every card and data section: coral bar, title, subtitle, action (§4.3) |
-| `Card`, `CardHeader`, `CardLink` | White card, its title row (same look as `SectionHeading`), "See All" link |
+| `Card`, `CardHeader`, `CardLink` | Section: heading above a white panel (`inset` keeps it inside), "See All" link |
 | `DataTable` | **The shared implementation of every list/data table below — always use it for a new table, never hand-roll `<table>` markup for one.** Generic over the row type; takes `columns` (each with `render`, and `sortValue` unless `sortable: false`), `rows`, `rowKey`. Client mode (default): give `pageSize` for pagination and/or nothing for sort — the table manages its own state. Server mode: pass `sort`+`onSortChange` and a `pagination` object together — the table then expects `rows` to already be the current page, pre-sorted. `selected`+`onSelectedChange`+`bulkActions` turn on the checkbox column (Data table variant); `renderActions` adds the trailing row-actions column (Simple list table variant). `emptyIcon`/`emptyTitle`/`emptyDescription` feed the built-in `EmptyState`. Small nested tables tied to fixed wizard/modal state (per-row `TextField`/`Select` inputs, conditional columns) are the one exception — those hand-write `<table className="data-table">` (see the **Tables** rule below). Reference migrations: `PropertyTable.tsx` (server mode + selection), `SuppliersTable.tsx` (controlled sort, row actions, phone list). |
 | `EmptyState` | Placeholder graphic for `DataTable`'s built-in empty row (rarely used standalone). Always renders the same `IconNoData` illustration (folded document + text lines + magnifying glass + X badge, flat, built from `--color-primary` at varying opacity — no new hex colors, no per-table icon swap). Only `title`/`description` vary by subject (e.g. "No suppliers found" / "Add a supplier to get started."). |
 | `Button` | `variant`: primary · success · warning · info · accent · dark · soft · outline · ghost · danger. `size`: sm · md · lg. `iconOnly`, `round`, `loading`, `outlined`. Radius 14px; pass `round` for a pill or circle. |

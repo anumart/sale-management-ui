@@ -149,7 +149,7 @@ export function EstimateDetailPage({ estimateId }: { estimateId: string }) {
             const shopTotal = shopLines.reduce((sum, l) => sum + l.estimatedQuantity, 0)
             const addable = activeProducts.filter((fg) => !shopLines.some((l) => l.finishedGoodId === fg.id))
             return (
-              <section key={customerId} className="rounded-[0.875rem] border border-line p-4">
+              <section key={customerId} className="min-w-0 rounded-[0.875rem] border border-line p-4">
                 <div className="min-w-0">
                   <h3 className="font-medium">{shop?.name}</h3>
                   <p className="text-sm text-muted">{shop?.chain}</p>

@@ -58,7 +58,7 @@ export function SettingsPage() {
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           {settingGroups.map((g) => (
-            <Card key={g.id}>
+            <Card key={g.id} inset>
               <CardHeader title={g.label} subtitle={g.description} />
               <div className="flex flex-col gap-5">
                 {settingDefinitions
