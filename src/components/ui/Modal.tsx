@@ -31,9 +31,16 @@ export interface ModalProps {
   dismissible?: boolean
 }
 
-const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
+const sizes = { sm: 'max-w-md', md: 'max-w-[45rem]', lg: 'max-w-3xl', xl: 'max-w-5xl' }
 
-/** Accessible dialog rendered in a portal (DESIGN.md §6.11). */
+/** Mounted dialogs, oldest first. Only the top open one answers Esc, and the page scroll lock is shared. */
+const stack: { open: () => boolean }[] = []
+let pageOverflow = ''
+
+/**
+ * Accessible dialog rendered in a portal (DESIGN.md §4.7). The header and footer stay put while the body scrolls;
+ * on phones it fills the screen. `centered` is the small confirm / result box.
+ */
 export function Modal({
   open,
   onClose,
@@ -79,29 +86,56 @@ export function Modal({
   useEffect(() => {
     if (!mounted) return
     const previous = document.activeElement as HTMLElement | null
+    const entry = { open: () => openRef.current }
+    if (stack.length === 0) {
+      pageOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    stack.push(entry)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && dismissible && openRef.current) onCloseRef.current()
+      if (e.key !== 'Escape' || !dismissible || !openRef.current) return
+      // A confirm box above this dialog takes the key
+      if (stack.filter((d) => d.open()).at(-1) === entry) onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
-    const { overflow } = document.body.style
-    document.body.style.overflow = 'hidden'
     const focusTarget =
       panelRef.current?.querySelector<HTMLElement>('input, select, textarea, [data-autofocus]') ??
       panelRef.current?.querySelector<HTMLElement>('[data-modal-footer] button:last-child')
     focusTarget?.focus()
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = overflow
+      stack.splice(stack.indexOf(entry), 1)
+      if (stack.length === 0) document.body.style.overflow = pageOverflow
       previous?.focus()
     }
   }, [mounted, dismissible])
 
   if (!mounted) return null
 
+  const closeButton = dismissible && (
+    <button
+      type="button"
+      aria-label="ปิด"
+      onClick={onClose}
+      className={cn(
+        'group grid size-10 shrink-0 place-items-center rounded-full bg-fill text-ink-2 transition-colors duration-200 ease-smooth hover:bg-fill-strong max-sm:size-11',
+        centered && 'absolute top-5 right-5',
+      )}
+    >
+      <IconClose className="size-5 transition-transform duration-200 ease-smooth group-hover:rotate-90" />
+    </button>
+  )
+  const heading = (
+    <h3 id={titleId} className={cn('font-semibold tracking-tight', centered ? 'pr-10 text-display' : 'text-title')}>
+      {title}
+    </h3>
+  )
+
   return createPortal(
     <div
       className={cn(
-        'fixed inset-0 z-100 grid place-items-center bg-black/20 p-6 backdrop-blur-md',
+        'fixed inset-0 z-100 flex items-center justify-center bg-black/20 p-6 backdrop-blur-md',
+        !centered && 'max-sm:items-stretch max-sm:p-0 max-sm:pt-14',
         closing ? 'animate-fade-out' : 'animate-fade-in',
       )}
       onMouseDown={(e) => {
@@ -114,42 +148,56 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         className={cn(
-          'relative w-full rounded-card border border-line bg-surface p-8 shadow-modal',
-          centered ? (closing ? 'animate-confirm-out' : 'animate-confirm-in') : closing ? 'animate-modal-out' : 'animate-modal-in',
+          'relative max-h-full w-full rounded-card border border-line bg-surface shadow-modal',
           sizes[size],
-          centered && 'text-center',
+          centered
+            ? cn('overflow-y-auto p-8 text-center', closing ? 'animate-confirm-out' : 'animate-confirm-in')
+            : cn('flex flex-col overflow-hidden max-sm:max-w-none max-sm:rounded-b-none', closing ? 'animate-modal-out' : 'animate-modal-in'),
         )}
       >
-        {dismissible && (
-          <button
-            type="button"
-            aria-label="ปิด"
-            onClick={onClose}
-            className="group absolute top-5 right-5 grid size-10 place-items-center rounded-full bg-fill text-ink-2 transition-colors duration-200 ease-smooth hover:bg-fill-strong"
-          >
-            <IconClose className="size-5 transition-transform duration-200 ease-smooth group-hover:rotate-90" />
-          </button>
-        )}
-        {icon && (
-          <div
-            className={cn(
-              'mb-5 grid size-16 place-items-center rounded-[1.25rem] [&>svg]:size-8',
-              toneClass[tone],
-              centered && 'mx-auto',
+        {centered ? (
+          <>
+            {closeButton}
+            {icon && <div className={cn('mx-auto mb-5 grid size-16 place-items-center rounded-[1.25rem] [&>svg]:size-8', toneClass[tone])}>{icon}</div>}
+            {heading}
+            {description && <p className="mt-2.5 text-base leading-relaxed text-muted">{description}</p>}
+            {children && <div className="mt-6">{children}</div>}
+            {footer && (
+              <div data-modal-footer className="mt-8 flex justify-center gap-3">
+                {footer}
+              </div>
             )}
-          >
-            {icon}
-          </div>
-        )}
-        <h3 id={titleId} className="pr-10 text-display font-semibold tracking-tight">
-          {title}
-        </h3>
-        {description && <p className="mt-2.5 text-base leading-relaxed text-muted">{description}</p>}
-        {children && <div className="mt-6">{children}</div>}
-        {footer && (
-          <div data-modal-footer className={cn('mt-8 flex gap-3', centered ? 'justify-center' : 'justify-end')}>
-            {footer}
-          </div>
+          </>
+        ) : (
+          <>
+            <header className="flex items-start gap-3.5 border-b border-line px-4 pt-4 pb-3 sm:px-6 sm:pt-5 sm:pb-4">
+              {icon && (
+                <div
+                  className={cn(
+                    'grid size-12 shrink-0 place-items-center rounded-2xl max-sm:hidden [&>svg]:size-6',
+                    tone === 'primary' ? 'bg-primary text-on-primary' : toneClass[tone],
+                  )}
+                >
+                  {icon}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                {heading}
+                {description && <p className="text-control text-muted">{description}</p>}
+              </div>
+              {closeButton}
+            </header>
+            {/* Always present so the footer sits at the bottom of the full-screen phone sheet */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+            {footer && (
+              <div
+                data-modal-footer
+                className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line bg-fill px-4 py-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-3.5 max-sm:[&>button]:h-12 max-sm:[&>button]:flex-1"
+              >
+                {footer}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>,

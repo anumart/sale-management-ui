@@ -174,7 +174,18 @@ Reference: `features/dashboard/DashboardPage.tsx`. Work comes first.
 4. **Pipeline** across the bottom; the busiest step is coral.
 5. Lists are one panel with row dividers (`ListPanel`); a section's action is a `HeadingLink`.
 
-### 4.7 Grids
+### 4.7 Dialogs and forms
+Reference: `features/procurement/AddSupplierModal.tsx` and `AddSupplierRouteModal.tsx`.
+
+1. **Shell:** `Modal` — header (icon tile, title, one line of description, close), a scrolling body, and a footer that stays visible. On phones it fills the screen and the footer buttons share the width. `centered` is only for confirm and result boxes.
+2. **Groups:** split a form into `FormSection`s (coral bar, title, two columns).
+3. **Footer:** `FormStatus` on the left (asterisk hint and error count), then outline Cancel and primary Save.
+4. **Errors:** under the field, cleared as the user types; a failed save calls `focusFirstInvalid()`.
+5. **Unsaved input:** close, backdrop, Esc and Cancel all go through `guardDiscard(dirty, close)`.
+
+Forms not yet migrated already use the new shell; they get sections, status and the discard question when they are redesigned.
+
+### 4.8 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
 - **Summary row:** `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 - **Wide + narrow** (chart + donut, table + form): `xl:grid-cols-[1147fr_572fr]`.
@@ -203,7 +214,8 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 | `ChipGroup` | Single-choice pill chips |
 | `SegmentedControl` | `variant="ink"` (ink active, coral `count` badge) for list filters; `dark` (white active) for tabs; `light` for button groups |
 | `SortBar` | Sort buttons above the phone list that replaces a table; use `sortRows` for the shared order |
-| `Modal` | Portal dialog: `icon` + `tone`, `centered`, `footer`, `size`. Handles Esc, backdrop click, scroll lock and focus in/out. |
+| `Modal` | Portal dialog: `icon` + `tone`, `centered`, `footer`, `size`. Handles Esc, backdrop click, scroll lock and focus in/out (§4.7). |
+| `FormSection`, `FormStatus`, `guardDiscard`, `focusFirstInvalid` | Form groups, footer status and the shared close / error behaviour (§4.7) |
 | `ConfirmDialog` | Centered confirm box. **Every destructive action goes through it.** |
 | `confirm()` | Imperative version: `if (await confirm({ title, tone: 'danger' })) …` (rendered by `ConfirmHost`) |
 | `toast.success/error/info()` | Dark toast at the bottom-right (rendered by `Toaster`) |
@@ -227,7 +239,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 
 ### Component rules
 - **Buttons:** one `primary` button per area. The secondary action is `outline`. Destructive actions are `danger` and go through the confirm box. Icon-only buttons need an `aria-label`.
-- **Forms:** two-column grid (`sm:grid-cols-2`), full-width fields use `sm:col-span-2`. Actions sit right-aligned below a divider: outline Reset/Cancel, then primary Save.
+- **Forms:** two-column grid (`sm:grid-cols-2`), full-width fields use `sm:col-span-2`. Actions sit right-aligned in the footer: outline Reset/Cancel, then primary Save (§4.7).
 - **Validation:** show errors under the field (`error` prop) and clear them as the user types.
 - **Status pills:**
 
