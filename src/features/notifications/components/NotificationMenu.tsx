@@ -24,6 +24,7 @@ export function NotificationMenu() {
   return (
     <Dropdown
       id="notifications"
+      fullWidthOnMobile
       className="w-[23.75rem] max-w-[calc(100vw-48px)]"
       trigger={(props) => (
         <IconButton

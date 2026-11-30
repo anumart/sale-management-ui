@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -82,12 +83,13 @@ export function VisitsPage() {
   return (
     <>
       <PageHeading section="ขาย" title="เข้าร้าน" subtitle="โจทย์ 2 — คนขับตรวจของที่เหลือ เก็บของเสียกลับ และสแกน LOT ใหม่เข้าร้าน" />
+      <CreateFab label="เข้าร้านใหม่" onClick={() => setOpen(true)} />
       <Card>
         <CardHeader
           title="การเข้าร้านทั้งหมด"
           subtitle={drafts > 0 ? `มี ${drafts} ใบที่ร้านยังไม่ได้ลงชื่อ` : undefined}
           action={
-            <Button onClick={() => setOpen(true)}>
+            <Button className="max-sm:hidden" onClick={() => setOpen(true)}>
               <IconPlus />
               เข้าร้านใหม่
             </Button>

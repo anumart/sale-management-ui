@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfaf9"/><stop offset="1" stop-color="#eeeaea"/></linearGradient>
+    <path id="leaf" d="M0 160C0 72 72 0 160 0C160 88 88 160 0 160Z"/>
+    <path id="quarter" d="M0 160V0C88 0 160 72 160 160Z"/>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.5" fill="#33415c" opacity=".22"/></pattern>
+    <g id="flower"><use href="#leaf" transform="translate(-160 -160)"/><use href="#leaf" transform="rotate(90) translate(-160 -160)"/><use href="#leaf" transform="rotate(180) translate(-160 -160)"/><use href="#leaf" transform="rotate(270) translate(-160 -160)"/></g>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <!-- bottom modular band, 160px grid, weighted to the right -->
+  <use href="#leaf" transform="translate(0 920)" fill="#cfd5e0" opacity=".7"/>
+  <rect x="160" y="920" width="160" height="160" fill="url(#dots)"/>
+  <use href="#quarter" transform="translate(960 920) scale(-1 1)" fill="#d9dde5" opacity=".7"/>
+  <rect x="960" y="920" width="160" height="160" fill="url(#dots)"/>
+  <use href="#leaf" transform="translate(1280 920)" fill="#b98a95" opacity=".75"/>
+  <use href="#quarter" transform="translate(1440 920)" fill="#cfd5e0"/>
+  <use href="#leaf" transform="translate(1760 920) scale(-1 1)" fill="#33415c" opacity=".85"/>
+  <use href="#quarter" transform="translate(1920 920) scale(-1 1)" fill="#8b96ad"/>
+  <!-- right column -->
+  <use href="#leaf" transform="translate(1760 760)" fill="#d9dde5"/>
+  <use href="#quarter" transform="translate(1920 0) rotate(90)" fill="#33415c" opacity=".85"/>
+  <use href="#leaf" transform="translate(1600 0)" fill="#cfd5e0" opacity=".8"/>
+  <rect x="1760" y="160" width="160" height="320" fill="url(#dots)"/>
+  <g fill="none" stroke="#33415c" stroke-width="1" opacity=".16">
+    <use href="#flower" transform="translate(1440 760) scale(.9)"/>
+    <use href="#flower" transform="translate(120 330) scale(1.2)"/>
+    <circle cx="120" cy="330" r="270"/><circle cx="1440" cy="760" r="200"/>
+    <path d="M0 920H1920M1760 0V1080M1600 0V1080M0 160H1920"/>
+  </g>
+</svg>

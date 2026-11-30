@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -125,12 +126,13 @@ export function RunSheetsListPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="ใบวิ่งรถ" />
+      <CreateFab label="สร้างใบวิ่งรถ" onClick={() => navigate({ to: '/logistics/run-sheets/generate' })} />
       <Card>
         <CardHeader
           title="ใบวิ่งรถทั้งหมด"
           subtitle="จับคู่ใบกระดาษที่คนขับนำกลับมาด้วยเลขที่ใบวิ่งรถ (พิมพ์อยู่ด้านบน) แล้วบันทึกจำนวนที่รับจริง"
           action={
-            <Button onClick={() => navigate({ to: '/logistics/run-sheets/generate' })}>
+            <Button className="max-sm:hidden" onClick={() => navigate({ to: '/logistics/run-sheets/generate' })}>
               <IconPlus />
               สร้างใบวิ่งรถ
             </Button>

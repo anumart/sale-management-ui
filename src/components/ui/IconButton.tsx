@@ -16,8 +16,8 @@ export function IconButton({ icon, count, className, type = 'button', ...props }
     <button
       type={type}
       className={cn(
-        'relative grid size-14 place-items-center rounded-full glass-blur text-ink shadow-card transition-[box-shadow,transform] duration-300 ease-smooth',
-        'hover:shadow-[0_0_0_4px_var(--color-primary-soft)] active:scale-95 active:duration-100 [&>svg]:size-6',
+        'relative grid size-[44px] shrink-0 place-items-center xl:size-[40px] rounded-full glass-blur text-ink shadow-card transition-[box-shadow,transform] duration-300 ease-smooth',
+        'hover:shadow-[0_0_0_4px_var(--color-primary-soft)] active:scale-95 active:duration-100 [&>svg]:size-5',
         className,
       )}
       {...props}

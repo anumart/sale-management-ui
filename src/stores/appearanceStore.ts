@@ -1,10 +1,15 @@
 import { create } from 'zustand'
 
-/** Page background photos painted by AppBackground; each has a matching `html[data-bg='…']` block in index.css (colors are the thumbnail's fallback gradient). */
+/** Page background images (photos and flat graphics) painted by AppBackground; each has a matching `html[data-bg='…']` block in index.css (colors are the thumbnail's fallback gradient). */
 export const backgrounds = [
-  { id: 'floral', label: 'Floral', colors: ['#8fbcf5', '#f7c6d9', '#fbd9b8'], image: '/images/flower-meadow-background.webp' },
-  { id: 'highland', label: 'Highland', colors: ['#8a8fe0', '#e9a0c8', '#4f8f4a'], image: '/images/highland-dusk-background.webp' },
-  { id: 'bloom', label: 'Bloom', colors: ['#3fa4f5', '#fbd6dc', '#f0508a'], image: '/images/bloom-meadow-background.webp' },
+  { id: 'floral', kind: 'photo', label: 'Floral', colors: ['#8fbcf5', '#f7c6d9', '#fbd9b8'], image: '/images/flower-meadow-background.webp' },
+  { id: 'highland', kind: 'photo', label: 'Highland', colors: ['#8a8fe0', '#e9a0c8', '#4f8f4a'], image: '/images/highland-dusk-background.webp' },
+  { id: 'bloom', kind: 'photo', label: 'Bloom', colors: ['#3fa4f5', '#fbd6dc', '#f0508a'], image: '/images/bloom-meadow-background.webp' },
+  { id: 'aurora', kind: 'graphic', label: 'Aurora', colors: ['#c5d6f4', '#f4f6f9', '#dcdaf0'], image: '/images/aurora-background.svg' },
+  { id: 'silk', kind: 'graphic', label: 'Silk', colors: ['#fbfcfe', '#e3ebf5', '#4a74b5'], image: '/images/silk-background.svg' },
+  { id: 'contour', kind: 'graphic', label: 'Contour', colors: ['#f7f8f7', '#dfe8e7', '#bcd3d2'], image: '/images/contour-background.svg' },
+  { id: 'petal', kind: 'graphic', label: 'Petal', colors: ['#fbfaf9', '#eeeaea', '#cfd5e0'], image: '/images/petal-background.svg' },
+  { id: 'midnight', kind: 'graphic', label: 'Midnight', colors: ['#0a1424', '#112340', '#1a3052'], image: '/images/midnight-background.svg' },
 ] as const
 
 /** Glass surface styles; each has a matching `html[data-glass='…']` block in index.css. */

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { IconLogout } from '@/components/icons'
 import { Avatar, Dropdown, DropdownItem } from '@/components/ui'
 import { confirm } from '@/stores/confirmStore'
@@ -6,7 +7,7 @@ import { useUiStore } from '@/stores/uiStore'
 import { useMe } from '../api'
 
 /** Avatar button + profile menu. Lives in the sidebar (desktop) / bottom bar (tablet). */
-export function ProfileMenu() {
+export function ProfileMenu({ mobileItems }: { mobileItems?: ReactNode }) {
   const { data: me } = useMe()
   const closeMenu = useUiStore((s) => s.closeMenu)
 
@@ -29,7 +30,7 @@ export function ProfileMenu() {
           type="button"
           aria-label="เปิดเมนูโปรไฟล์"
           {...props}
-          className="block size-14 overflow-hidden rounded-full border-[3px] border-white grad-accent shadow-card transition-shadow hover:shadow-[0_0_0_4px_var(--color-theme-soft)] aria-expanded:shadow-[0_0_0_4px_var(--color-theme-soft)] xl:size-[calc(var(--mk)*68)] xl:border-[calc(var(--mk)*3)]"
+          className="block size-14 shrink-0 overflow-hidden max-sm:size-[44px] rounded-full border-[3px] border-white grad-accent shadow-card transition-shadow hover:shadow-[0_0_0_4px_var(--color-theme-soft)] aria-expanded:shadow-[0_0_0_4px_var(--color-theme-soft)] xl:size-[calc(var(--mk)*68)] xl:border-[calc(var(--mk)*3)]"
         >
           {me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />}
         </button>
@@ -45,6 +46,8 @@ export function ProfileMenu() {
             </div>
           </div>
         )}
+        {/* Menu entries that do not fit on the mobile bottom bar */}
+        <div className="sm:hidden">{mobileItems}</div>
         <DropdownItem icon={<IconLogout />} danger onClick={logout}>
           ออกจากระบบ
         </DropdownItem>

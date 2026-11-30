@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEye, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, FilterSelect, ListToolbar, StatusPill, type DataTableColumn } from '@/components/ui'
@@ -99,12 +100,13 @@ export function SuppliersListPage() {
   return (
     <>
       <PageHeading section="จัดซื้อ" title="ซัพพลายเออร์" />
+      <CreateFab label="เพิ่มซัพพลายเออร์" onClick={() => setModalOpen(true)} />
       <Card>
         <CardHeader
           title="ซัพพลายเออร์ทั้งหมด"
           subtitle="ซัพพลายเออร์แต่ละรายมีจุดรับสินค้า (สวน/คลัง) ได้ตั้งแต่ 1 จุดขึ้นไป"
           action={
-            <Button iconOnly round aria-label="เพิ่มซัพพลายเออร์" title="เพิ่มซัพพลายเออร์" onClick={() => setModalOpen(true)}>
+            <Button className="max-sm:hidden" iconOnly round aria-label="เพิ่มซัพพลายเออร์" title="เพิ่มซัพพลายเออร์" onClick={() => setModalOpen(true)}>
               <IconPlus />
             </Button>
           }

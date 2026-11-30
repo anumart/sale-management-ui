@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconArrowDown, IconArrowUp, IconEdit, IconPlus, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, Checkbox, Modal, Select, StatusPill, Switch, TextField } from '@/components/ui'
@@ -185,9 +186,10 @@ export function ConsignmentRoutesPage() {
   return (
     <>
       <PageHeading section="ขาย" title="สายฝากขาย" subtitle="สายคือลำดับร้านฝากขายที่รถเข้าส่งในวันที่วิ่ง ร้านหนึ่งอยู่ได้หลายสาย แยกจากเส้นทางรับวัตถุดิบ" />
+      <CreateFab label="เพิ่มสาย" onClick={() => setForm({ route: null })} />
 
-      <div className="mb-5 flex justify-end">
-        <Button variant="outline" onClick={() => setForm({ route: null })}>
+      <div className="mb-5 flex justify-end max-sm:hidden">
+        <Button className="max-sm:hidden" variant="outline" onClick={() => setForm({ route: null })}>
           <IconPlus />
           เพิ่มสาย
         </Button>

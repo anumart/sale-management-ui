@@ -3,11 +3,11 @@ import type { Section } from '@/components/layout/SectionLayout'
 
 export type ProductionTab = 'planning' | 'orders' | 'finished-goods' | 'capacity' | 'lines'
 
-/** Top-bar sub menu of the production screens (rendered by the `/production/_sections` layout route). */
+/** Title-menu pages of the production screens (rendered by the `/production/_sections` layout route). */
 export const productionSections: Section<ProductionTab>[] = [
-  { value: 'planning', label: 'วางแผนผลิต', icon: <IconCalendar />, path: '/production/planning' },
-  { value: 'orders', label: 'ใบสั่งผลิต', icon: <IconFactory />, path: '/production/orders' },
-  { value: 'finished-goods', label: 'สินค้าสำเร็จรูป', icon: <IconBox />, path: '/production/finished-goods' },
-  { value: 'capacity', label: 'คำนวณกำลังผลิต', icon: <IconChart />, path: '/production/capacity' },
-  { value: 'lines', label: 'ไลน์ผลิต', icon: <IconWrench />, path: '/production/lines' },
+  { value: 'planning', label: 'วางแผนผลิต', description: 'เลือกงาน ตรวจวัตถุดิบ สั่งผลิต', icon: <IconCalendar />, path: '/production/planning' },
+  { value: 'orders', label: 'ใบสั่งผลิต', description: 'เบิกของ ตรวจ QC ปิดงาน', icon: <IconFactory />, path: '/production/orders' },
+  { value: 'finished-goods', label: 'สินค้าสำเร็จรูป', description: 'สต็อกและ LOT พร้อมขาย', icon: <IconBox />, path: '/production/finished-goods' },
+  { value: 'capacity', label: 'คำนวณกำลังผลิต', description: 'ผลิตอะไรได้กี่ชิ้น', icon: <IconChart />, path: '/production/capacity' },
+  { value: 'lines', label: 'ไลน์ผลิต', description: 'สถานะและการซ่อมบำรุง', icon: <IconWrench />, path: '/production/lines' },
 ]

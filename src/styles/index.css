@@ -126,7 +126,7 @@
   --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-pop-in: pop-in 0.24s var(--ease-smooth) backwards;
   --animate-fade-in: fade-in 0.25s var(--ease-smooth);
-  --animate-fade-in-up: fade-in-up 0.4s var(--ease-smooth) both;
+  --animate-fade-in-up: fade-in-up 0.4s var(--ease-smooth) backwards;
   --animate-row-in: row-in 0.35s var(--ease-smooth) both;
   --animate-toast-in: toast-in 0.35s var(--ease-smooth);
   --animate-fade-out: fade-out 0.56s var(--ease-smooth) forwards;
@@ -137,6 +137,7 @@
   --animate-pulse-ring: pulse-ring 2s var(--ease-smooth) infinite;
   --animate-sheet-in-right: sheet-in-right 0.4s var(--ease-smooth);
   --animate-sheet-in-left: sheet-in-left 0.4s var(--ease-smooth);
+  --animate-sheet-in-bottom: sheet-in-bottom 0.4s var(--ease-smooth);
   /* SectionTabs "hop": jump arc with squash & stretch, timed to the 620ms horizontal move */
   --animate-tab-hop: tab-hop 0.62s cubic-bezier(0.33, 0, 0.67, 1);
   @keyframes tab-hop {
@@ -152,6 +153,10 @@
   }
   @keyframes sheet-in-left {
     from { transform: translateX(-100%); }
+    to { transform: none; }
+  }
+  @keyframes sheet-in-bottom {
+    from { transform: translateY(100%); }
     to { transform: none; }
   }
   @keyframes pop-in {
@@ -226,8 +231,8 @@
     --smoke: 42 10 36;
     --smoke-a: 0.42;
     --smoke-surface: #3a1f3a;
-    /* Height of the header band = Topbar logo row (h-16 logo + mb-6). The sidebar rail starts below it, level with the page title. */
-    --header-h: 5.5rem;
+    /* Space above the sidebar rail so it starts level with the page content: Topbar (64px + 16px margin) minus the rail's own sticky offset. */
+    --header-h: calc(78px - var(--mk) * 36);
   }
   html {
     /* Base size: every rem-based utility scales from this (16px -> 14px). */
@@ -354,6 +359,51 @@ html[data-bg='bloom'] {
   --smoke-a: 0.42;
   --smoke-surface: #2f3060;
 }
+/* Graphic backgrounds (flat SVG, formal tones): quiet enough to need no veil; centered at every aspect ratio. */
+html[data-bg='aurora'] {
+  --page-gradient: linear-gradient(120deg, #c5d6f4 0%, #f4f6f9 50%, #dcdaf0 100%);
+  --page-image: url('/images/aurora-background.svg');
+  --tint: 24 36 66;
+  --smoke: 28 42 76;
+  --smoke-a: 0.56;
+  --smoke-surface: #25365c;
+}
+html[data-bg='silk'] {
+  --page-gradient: linear-gradient(180deg, #fbfcfe 0%, #e3ebf5 100%);
+  --page-image: url('/images/silk-background.svg');
+  --tint: 18 36 68;
+  --smoke: 22 44 82;
+  --smoke-a: 0.56;
+  --smoke-surface: #1f3a68;
+}
+html[data-bg='contour'] {
+  --page-gradient: linear-gradient(135deg, #f7f8f7 0%, #dfe8e7 100%);
+  --page-image: url('/images/contour-background.svg');
+  --tint: 16 48 54;
+  --smoke: 18 58 64;
+  --smoke-a: 0.56;
+  --smoke-surface: #1d484d;
+}
+html[data-bg='petal'] {
+  --page-gradient: linear-gradient(180deg, #fbfaf9 0%, #eeeaea 100%);
+  --page-image: url('/images/petal-background.svg');
+  --tint: 34 42 62;
+  --smoke: 38 48 72;
+  --smoke-a: 0.56;
+  --smoke-surface: #33415c;
+}
+/* Dark navy: the heading goes light like Highland. */
+html[data-bg='midnight'] {
+  --page-gradient: linear-gradient(135deg, #0a1424 0%, #112340 60%, #1a3052 100%);
+  --page-image: url('/images/midnight-background.svg');
+  --tint: 12 24 46;
+  --smoke: 14 28 52;
+  --smoke-a: 0.56;
+  --smoke-surface: #16284a;
+  --color-heading: #f2f6ff;
+  --color-heading-muted: rgb(242 246 255 / 0.82);
+}
+
 /* Keep the meadow in view: wide screens crop height, so anchor lower; portrait screens crop width, so favour the sunrise side. */
 @media (min-aspect-ratio: 16/9) {
   html[data-bg='floral'],
@@ -402,6 +452,12 @@ html[data-glass='milky'] {
   --color-field-edge: rgb(var(--tint) / 0.16);
   /* Near-white already: a faint tint is the only visible change */
   --color-hover: rgb(var(--tint) / 0.05);
+}
+/* Frosted is too thin over navy for dark text, so Midnight gets a denser white. */
+html[data-bg='midnight'][data-glass='frosted'] {
+  --color-glass: rgb(255 255 255 / 0.86);
+  --color-glass-strong: rgb(255 255 255 / 0.9);
+  --color-field: rgb(255 255 255 / 0.7);
 }
 /* Dark glass: tinted by the background, light text and lines everywhere the ink tokens are used */
 html[data-glass='smoke'] {
@@ -493,6 +549,11 @@ html[data-theme='plum'][data-glass='smoke'] {
   --color-theme-soft: rgb(201 166 220 / 0.25);
   --color-theme-soft-hover: rgb(201 166 220 / 0.35);
   --grad-theme: linear-gradient(135deg, #9a70b3 0%, #6b4580 52%, #4a2a5e 100%);
+}
+
+/* Dark glass: the title menu's chevron needs light ink, the theme color is too close to its own soft tint there */
+html[data-glass='smoke'] .section-menu-chevron {
+  color: var(--color-ink);
 }
 
 @layer components {
