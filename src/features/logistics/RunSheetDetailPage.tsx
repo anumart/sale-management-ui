@@ -14,7 +14,7 @@ import {
   IconTruck,
   type IconProps,
 } from '@/components/icons'
-import { Button, Card, StageTracker, StatusPill, Timeline, TimelineStep } from '@/components/ui'
+import { Button, Card, StageTracker, StatusPill, Timeline, TimelineStep, HeadingText } from '@/components/ui'
 import { useProcurementStore } from '@/features/procurement/store'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { toast } from '@/stores/toastStore'
@@ -171,7 +171,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-title font-semibold">จุดรับของ</h2>
+        <HeadingText title="จุดรับของ" />
         <StatusPill tone="neutral">{showReceipt ? 'จำนวนที่สั่งเทียบกับที่รับจริง' : 'เรียงตามลำดับจุดจอดสำหรับคนขับ'}</StatusPill>
       </div>
 
@@ -195,42 +195,42 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full border-separate text-sm [border-spacing:0_0.375rem]">
+                  <table className="data-table w-full text-sm">
                     <thead>
                       <tr className="text-left text-muted">
-                        <th className="py-1.5 pr-3 pl-3.5 font-light">เลขที่ใบสั่งซื้อ</th>
-                        <th className="py-1.5 pr-3 font-light">วัตถุดิบ</th>
-                        <th className="py-1.5 pr-3 font-light">สั่ง</th>
+                        <th>เลขที่ใบสั่งซื้อ</th>
+                        <th>วัตถุดิบ</th>
+                        <th>สั่ง</th>
                         {showReceipt ? (
                           <>
-                            <th className="py-1.5 pr-3 font-light">รับจริง</th>
-                            <th className="py-1.5 pr-3.5 font-light">ส่วนต่าง</th>
+                            <th>รับจริง</th>
+                            <th>ส่วนต่าง</th>
                           </>
                         ) : (
-                          <th className="py-1.5 pr-3.5 font-light">รวม</th>
+                          <th>รวม</th>
                         )}
                       </tr>
                     </thead>
                     <tbody>
                       {lineItems.map((li) => (
                         <tr key={li.key}>
-                          <td className="rounded-l-[0.875rem] border-y border-l border-line py-1.5 pr-3 pl-3.5">{li.poNumber}</td>
-                          <td className="border-y border-line py-1.5 pr-3">{li.rawMaterialName}</td>
-                          <td className="border-y border-line py-1.5 pr-3 tabular-nums whitespace-nowrap">
+                          <td>{li.poNumber}</td>
+                          <td>{li.rawMaterialName}</td>
+                          <td className="tabular-nums whitespace-nowrap">
                             {li.addedAtReceipt ? '—' : `${li.orderedQuantity.toLocaleString()} ${li.unit}`}
                           </td>
                           {showReceipt ? (
                             <>
-                              <td className="border-y border-line py-1.5 pr-3 tabular-nums whitespace-nowrap">
+                              <td className="tabular-nums whitespace-nowrap">
                                 {li.actualReceivedQuantity?.toLocaleString() ?? '—'} {li.receivedUnit}
                                 {li.substituted && <span className="block text-muted">แทนด้วย {li.receivedName}</span>}
                               </td>
-                              <td className="rounded-r-[0.875rem] border-y border-r border-line py-1.5 pr-3.5">
+                              <td>
                                 <LineVariance line={li} />
                               </td>
                             </>
                           ) : (
-                            <td className="rounded-r-[0.875rem] border-y border-r border-line py-1.5 pr-3.5 tabular-nums">{formatCurrency(li.orderedQuantity * li.pricePerUnit)}</td>
+                            <td className="tabular-nums">{formatCurrency(li.orderedQuantity * li.pricePerUnit)}</td>
                           )}
                         </tr>
                       ))}

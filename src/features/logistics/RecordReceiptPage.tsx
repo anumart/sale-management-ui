@@ -104,7 +104,7 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
         <PageHeading section="ขนส่ง" parent={{ label: 'ใบวิ่งรถ', to: '/logistics/run-sheets' }} title="บันทึกรับของ" subtitle={runSheet.runSheetNumber} />
         <Card>
           <p className="mb-4 text-muted">ใบวิ่งรถนี้ยังอยู่ระหว่างไปรับของ ยืนยันว่าคนขับกลับมาแล้วเพื่อเริ่มบันทึกรับของ</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:[&>button]:w-full">
             <Button onClick={() => startReceipt(runSheet.id)}>
               <IconTruck />
               คนขับกลับมาแล้ว — เริ่มบันทึกรับของ

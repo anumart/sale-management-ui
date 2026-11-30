@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, Select, StatusPill } from '@/components/ui'
@@ -104,14 +103,13 @@ export function VehicleRoutesPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="เส้นทางรถ" />
-      <CreateFab label="เพิ่มเส้นทาง" onClick={() => setRouteModalOpen(true)} />
 
       <Card>
         <CardHeader
           title="เส้นทางทั้งหมด"
           subtitle="เส้นทางคือลำดับจุดรับสินค้าและวันที่วิ่ง ไม่ผูกกับรถ เลือกรถตอนสร้างใบวิ่งรถ"
           action={
-            <Button className="max-sm:hidden" variant="outline" onClick={() => setRouteModalOpen(true)}>
+            <Button variant="outline" onClick={() => setRouteModalOpen(true)}>
               <IconPlus />
               เพิ่มเส้นทาง
             </Button>

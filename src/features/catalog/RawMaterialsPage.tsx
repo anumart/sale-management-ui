@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
@@ -146,14 +145,14 @@ export function RawMaterialsPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="วัตถุดิบ" />
-      <CreateFab label="เพิ่มวัตถุดิบ" onClick={() => openForm()} />
       <Card>
         <CardHeader
           title="วัตถุดิบทั้งหมด"
           subtitle="ระดับ SKU — เกรดหรือขนาดที่ต่างกันเป็นคนละรายการ ราคาและหน่วยที่ซื้ออยู่ที่ซัพพลายเออร์"
           action={
-            <Button className="max-sm:hidden" iconOnly round aria-label="เพิ่มวัตถุดิบ" title="เพิ่มวัตถุดิบ" onClick={() => openForm()}>
+            <Button onClick={() => openForm()}>
               <IconPlus />
+              เพิ่มวัตถุดิบ
             </Button>
           }
         />

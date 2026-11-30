@@ -17,9 +17,6 @@ import { useDeliveryStore } from '@/features/logistics/deliveryStore'
 import { useCustomer, useSalesStore } from './store'
 import { channelLabel, channelTone, EXPORT_DROP_POINT, formatBaht, formatDate, isExportCustomer, orderLineProgress, orderStage, orderStageLabel, orderStageTone } from './utils'
 
-const cellFirst = 'rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-3'
-const cell = 'border-y border-line px-3.5 py-3'
-const cellLast = 'rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-3'
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -203,19 +200,19 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
             </Alert>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+            <table className="data-table w-full text-base">
               <thead>
                 <tr className="text-left text-sm text-muted">
-                  <th className="px-3.5 pb-2 font-semibold">รหัสของลูกค้า</th>
-                  <th className="px-3.5 pb-2 font-semibold">สินค้าของเรา</th>
-                  <th className="px-3.5 pb-2 font-semibold">จำนวน</th>
-                  <th className="px-3.5 pb-2" />
+                  <th className="font-semibold">รหัสของลูกค้า</th>
+                  <th className="font-semibold">สินค้าของเรา</th>
+                  <th className="font-semibold">จำนวน</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {order.lines.map((l) => (
                   <tr key={l.id} className={!l.finishedGoodId ? 'bg-warning-bg' : undefined}>
-                    <td className={cellFirst}>
+                    <td>
                       <TextField
                         aria-label="รหัสสินค้าของลูกค้า"
                         value={l.customerSku ?? ''}
@@ -223,7 +220,7 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
                         containerClassName="mb-0 w-44"
                       />
                     </td>
-                    <td className={cell}>
+                    <td>
                       <Select
                         aria-label="สินค้า"
                         placeholder="เลือกสินค้า"
@@ -233,7 +230,7 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
                         containerClassName="mb-0 min-w-56"
                       />
                     </td>
-                    <td className={cell}>
+                    <td>
                       <TextField
                         type="number"
                         min={0}
@@ -243,7 +240,7 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
                         containerClassName="mb-0 w-28"
                       />
                     </td>
-                    <td className={cellLast}>
+                    <td>
                       <div className="flex justify-end">
                         <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบรายการ" tooltip="ลบรายการ" onClick={() => removeOrderLine(order.id, l.id)}>
                           <IconTrash />
@@ -287,15 +284,15 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
             }
           />
           <div className="overflow-x-auto">
-            <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+            <table className="data-table w-full text-base">
               <thead>
                 <tr className="text-left text-sm text-muted">
-                  <th className="px-3.5 pb-2 font-semibold">สินค้า</th>
-                  <th className="px-3.5 pb-2 font-semibold">สั่ง</th>
-                  <th className="px-3.5 pb-2 font-semibold">ใบสั่งผลิต</th>
-                  <th className="px-3.5 pb-2 font-semibold">ผลิตได้</th>
-                  <th className="px-3.5 pb-2 font-semibold">ในคลัง</th>
-                  <th className="px-3.5 pb-2 font-semibold">ส่งแล้ว</th>
+                  <th className="font-semibold">สินค้า</th>
+                  <th className="font-semibold">สั่ง</th>
+                  <th className="font-semibold">ใบสั่งผลิต</th>
+                  <th className="font-semibold">ผลิตได้</th>
+                  <th className="font-semibold">ในคลัง</th>
+                  <th className="font-semibold">ส่งแล้ว</th>
                 </tr>
               </thead>
               <tbody>
@@ -304,14 +301,14 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
                   const delivered = order.deliveredLines.find((d) => d.finishedGoodId === line.finishedGoodId)
                   return (
                     <tr key={line.id}>
-                      <td className={cellFirst}>
+                      <td>
                         <p className="font-medium">{fg?.name}</p>
                         {line.customerSku && <p className="text-sm text-muted">{line.customerSku}</p>}
                       </td>
-                      <td className={`${cell} tabular-nums`}>
+                      <td className="tabular-nums">
                         {line.quantity} {fg?.unit}
                       </td>
-                      <td className={cell}>
+                      <td>
                         {progress.productionOrders.length === 0
                           ? '—'
                           : progress.productionOrders.map((p) => (
@@ -323,9 +320,9 @@ export function CustomerOrderDetailPage({ orderId }: { orderId: string }) {
                               </div>
                             ))}
                       </td>
-                      <td className={`${cell} tabular-nums`}>{progress.produced || '—'}</td>
-                      <td className={`${cell} tabular-nums`}>{progress.onHand || '—'}</td>
-                      <td className={`${cellLast} tabular-nums`}>{delivered ? `${delivered.quantity} (${delivered.batchNumbers.join(', ')})` : '—'}</td>
+                      <td className="tabular-nums">{progress.produced || '—'}</td>
+                      <td className="tabular-nums">{progress.onHand || '—'}</td>
+                      <td className="tabular-nums">{delivered ? `${delivered.quantity} (${delivered.batchNumbers.join(', ')})` : '—'}</td>
                     </tr>
                   )
                 })}

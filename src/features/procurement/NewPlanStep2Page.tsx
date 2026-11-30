@@ -74,11 +74,11 @@ export function NewPlanStep2Page() {
           subtitle={`ที่มา: ${sources.map((s) => planSourceLabel[s]).join(', ')}`}
         />
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-muted">
-                <th className="px-3.5 pb-4 font-light">สินค้า</th>
-                <th className="px-3.5 pb-4 font-light">จำนวนที่วางแผน</th>
+                <th>สินค้า</th>
+                <th>จำนวนที่วางแผน</th>
               </tr>
             </thead>
             <tbody>
@@ -86,8 +86,8 @@ export function NewPlanStep2Page() {
                 const fg = finishedGoodById(line.finishedGoodId)
                 return (
                   <tr key={line.finishedGoodId} className="hover:bg-hover">
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-4">{fg?.name}</td>
-                    <td className="rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-4 tabular-nums">
+                    <td>{fg?.name}</td>
+                    <td className="tabular-nums">
                       {line.plannedQuantity} {fg?.unit}
                     </td>
                   </tr>
@@ -101,14 +101,14 @@ export function NewPlanStep2Page() {
       <Card className="mb-6">
         <CardHeader title="สรุปวัตถุดิบ" subtitle="ยอดต้องซื้อสุทธิหักสต็อกคงคลังปัจจุบันแล้ว" />
         <div className="overflow-x-auto">
-          <table className="w-full border-separate text-base [border-spacing:0_0.5rem]">
+          <table className="data-table w-full text-base">
             <thead>
               <tr className="text-left text-muted">
-                <th className="px-3.5 pb-4 font-light">วัตถุดิบ</th>
-                <th className="px-3.5 pb-4 font-light">ต้องใช้</th>
-                <th className="px-3.5 pb-4 font-light">คงคลัง</th>
-                <th className="px-3.5 pb-4 font-light">ต้องซื้อสุทธิ</th>
-                <th className="px-3.5 pb-4 font-light">ซัพพลายเออร์ที่มี</th>
+                <th>วัตถุดิบ</th>
+                <th>ต้องใช้</th>
+                <th>คงคลัง</th>
+                <th>ต้องซื้อสุทธิ</th>
+                <th>ซัพพลายเออร์ที่มี</th>
               </tr>
             </thead>
             <tbody>
@@ -116,17 +116,17 @@ export function NewPlanStep2Page() {
                 const material = rawMaterialById(rm.rawMaterialId)
                 return (
                   <tr key={rm.rawMaterialId} className="hover:bg-hover">
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line px-3.5 py-4">{material?.nameTh}</td>
-                    <td className="border-y border-line px-3.5 py-4 tabular-nums">
+                    <td>{material?.nameTh}</td>
+                    <td className="tabular-nums">
                       {roundQty(rm.requiredQuantity)} {material?.unit}
                     </td>
-                    <td className="border-y border-line px-3.5 py-4 tabular-nums">
+                    <td className="tabular-nums">
                       {roundQty(rm.onHandQuantitySnapshot)} {material?.unit}
                     </td>
-                    <td className="border-y border-line px-3.5 py-4 font-medium tabular-nums">
+                    <td className="font-medium tabular-nums">
                       {roundQty(rm.netRequiredQuantity)} {material?.unit}
                     </td>
-                    <td className="rounded-r-[0.875rem] border-y border-r border-line px-3.5 py-4">{suppliersFor(rm.rawMaterialId).length}</td>
+                    <td>{suppliersFor(rm.rawMaterialId).length}</td>
                   </tr>
                 )
               })}

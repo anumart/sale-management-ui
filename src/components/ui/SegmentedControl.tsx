@@ -21,7 +21,13 @@ export interface SegmentedControlProps<V extends string> {
 }
 
 export function SegmentedControl<V extends string>({ variant = 'dark', ...props }: SegmentedControlProps<V>) {
-  if (variant === 'mask') return <MaskSegmentedControl {...props} />
+  // More choices than a phone is wide: the row scrolls instead of pushing the page
+  if (variant === 'mask')
+    return (
+      <div className="no-scrollbar max-w-full min-w-0 overflow-x-auto">
+        <MaskSegmentedControl {...props} />
+      </div>
+    )
   if (variant === 'aurora') return <AuroraSegmentedControl {...props} />
   return <PlainSegmentedControl variant={variant} {...props} />
 }

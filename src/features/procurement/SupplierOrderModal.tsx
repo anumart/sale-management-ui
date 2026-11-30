@@ -181,15 +181,15 @@ export function SupplierOrderModal({ open, onClose, planId, supplierId }: Suppli
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[56rem] border-separate text-base [border-spacing:0_0.5rem]">
+        <table className="data-table w-full min-w-[56rem] text-base">
           <thead>
             <tr className="text-left text-muted">
-              <th className="pb-2 pl-3.5 font-light">วัตถุดิบ</th>
-              <th className="pb-2 font-light">จุดรับ</th>
-              <th className="pb-2 font-light">จำนวนที่สั่ง</th>
-              <th className="pb-2 font-light">ราคา / หน่วย</th>
-              <th className="pb-2 font-light">รวม</th>
-              <th className="w-10 pb-2 pr-3.5" />
+              <th>วัตถุดิบ</th>
+              <th>จุดรับ</th>
+              <th>จำนวนที่สั่ง</th>
+              <th>ราคา / หน่วย</th>
+              <th>รวม</th>
+              <th className="w-10" />
             </tr>
           </thead>
           <tbody>
@@ -211,10 +211,10 @@ export function SupplierOrderModal({ open, onClose, planId, supplierId }: Suppli
               const orderedHere = rows.filter((r) => r.rawMaterialId === row.rawMaterialId && isOrdered(r)).reduce((sum, r) => sum + toBaseQty(Number(r.qty), offer.unitsPerSupplierUnit), 0)
               const over = roundQty(orderedElsewhere + orderedHere - net)
               const materialDimmed = net === 0 && !rows.some((r) => r.rawMaterialId === row.rawMaterialId && isOrdered(r))
-              const cell = 'border-y border-line py-3 pr-3 align-top'
+              const cell = 'align-top'
               return (
                 <tr key={row.key} className={cn(materialDimmed && 'opacity-60')}>
-                  <td className="rounded-l-[0.875rem] border-y border-l border-line py-3 pr-3 pl-3.5 align-top">
+                  <td className="align-top">
                     {isFirstOfMaterial ? (
                       <>
                         <p className="font-medium">{material?.nameTh}</p>
@@ -289,7 +289,7 @@ export function SupplierOrderModal({ open, onClose, planId, supplierId }: Suppli
                     )}
                   </td>
                   <td className={cn(cell, 'whitespace-nowrap tabular-nums')}>{formatCurrency(rowTotal)}</td>
-                  <td className="rounded-r-[0.875rem] border-y border-r border-line py-3 pr-3.5 align-top">
+                  <td className="align-top">
                     {!isFirstOfMaterial && !locked && (
                       <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบแถว" tooltip="ลบแถว" onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}>
                         <IconTrash />

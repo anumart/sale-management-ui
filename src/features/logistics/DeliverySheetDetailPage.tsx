@@ -68,14 +68,14 @@ function LoadCard({ sheet }: { sheet: DeliverySheet }) {
       {sheet.loadLines.length === 0 && <p className="mb-3 text-muted">ยังไม่มีสินค้าขึ้นรถ เพิ่มได้ด้านล่าง</p>}
       {sheet.loadLines.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] border-separate text-sm [border-spacing:0_0.375rem]">
+          <table className="data-table w-full min-w-[34rem] text-sm">
             <thead>
               <tr className="text-left text-muted">
-                <th className="py-1.5 pr-3 pl-3.5 font-light">สินค้า</th>
-                <th className="py-1.5 pr-3 font-light">ขึ้นรถ</th>
-                <th className="py-1.5 pr-3 font-light">ลงร้านแล้ว</th>
-                <th className="py-1.5 pr-3 font-light">คืน</th>
-                <th className="py-1.5 pr-3.5 font-light">ส่วนต่าง</th>
+                <th>สินค้า</th>
+                <th>ขึ้นรถ</th>
+                <th>ลงร้านแล้ว</th>
+                <th>คืน</th>
+                <th>ส่วนต่าง</th>
               </tr>
             </thead>
             <tbody>
@@ -83,8 +83,8 @@ function LoadCard({ sheet }: { sheet: DeliverySheet }) {
                 const variance = loadVariance(sheet, visits, l)
                 return (
                   <tr key={l.finishedGoodId}>
-                    <td className="rounded-l-[0.875rem] border-y border-l border-line py-2 pr-3 pl-3.5 font-medium">{finishedGoodById(l.finishedGoodId)?.name}</td>
-                    <td className="border-y border-line py-2 pr-3">
+                    <td className="font-medium">{finishedGoodById(l.finishedGoodId)?.name}</td>
+                    <td>
                       <input
                         type="number"
                         min={0}
@@ -95,8 +95,8 @@ function LoadCard({ sheet }: { sheet: DeliverySheet }) {
                         className={cn(controlClass(), 'h-10 w-24 px-3 text-right tabular-nums')}
                       />
                     </td>
-                    <td className="border-y border-line py-2 pr-3 tabular-nums">{deliveredAtShops(sheet, visits, l.finishedGoodId)}</td>
-                    <td className="border-y border-line py-2 pr-3">
+                    <td className="tabular-nums">{deliveredAtShops(sheet, visits, l.finishedGoodId)}</td>
+                    <td>
                       {canReturn ? (
                         <input
                           type="number"
@@ -111,7 +111,7 @@ function LoadCard({ sheet }: { sheet: DeliverySheet }) {
                         <span className="tabular-nums">{l.returnedQuantity ?? '—'}</span>
                       )}
                     </td>
-                    <td className="rounded-r-[0.875rem] border-y border-r border-line py-2 pr-3.5">
+                    <td>
                       {l.returnedQuantity === null ? <span className="text-muted">—</span> : variance === 0 ? <StatusPill tone="success">ตรง</StatusPill> : <StatusPill tone="warning">ต่าง {variance > 0 ? '+' : ''}{variance}</StatusPill>}
                     </td>
                   </tr>

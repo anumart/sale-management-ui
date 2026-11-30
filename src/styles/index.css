@@ -454,6 +454,33 @@
     .entry-diff { padding-top: 0.625rem; }
   }
 
+  /*
+   * Hand-written tables (DESIGN.md §5): the same panel, header and row dividers as DataTable.
+   * Put `data-table` on the <table>; utilities on a cell (alignment, width) still apply.
+   */
+  .data-table {
+    border: 1px solid var(--color-glass-edge);
+    border-radius: var(--radius-panel);
+    border-collapse: separate;
+    border-spacing: 0;
+    background: var(--color-surface);
+  }
+  .data-table th {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    text-align: left;
+  }
+  .data-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .data-table tbody:last-child > tr:last-child > td {
+    border-bottom: 0;
+  }
+
   /* Hide scrollbar but keep scrolling (sidebar rail) */
   .no-scrollbar {
     scrollbar-width: none;

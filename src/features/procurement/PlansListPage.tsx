@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { IconEye, IconPlus } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, type PillTone } from '@/components/ui'
-import { CreateFab } from '@/components/layout/CreateFab'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText } from '@/lib/criteria'
@@ -92,14 +91,13 @@ export function PlansListPage() {
   return (
     <>
       <PageHeading section="จัดซื้อ" title="แผนจัดซื้อ" />
-      <CreateFab label="สร้างแผนจัดซื้อ" onClick={() => navigate({ to: '/procurement/plans/new/step-1' })} />
       <Card>
         <CardHeader
           title="แผนจัดซื้อ"
           subtitle="แต่ละแผนใช้ได้ครั้งเดียวต่อรอบการจัดซื้อ"
           action={
             <Button
-              className="max-sm:hidden"
+             
               iconOnly
               round
               aria-label="สร้างแผนจัดซื้อ"
