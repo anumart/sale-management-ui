@@ -87,8 +87,8 @@ If you need a new color, add it to `@theme` first. Never scatter hex values thro
 |---|---|
 | Page title (`Topbar`) | `text-page font-semibold tracking-tight` |
 | Page subtitle | `text-control text-muted` |
-| **Card title (`CardHeader`)** | `text-title font-semibold tracking-tight`, the same on every card |
-| Card subtitle | `text-control text-muted` |
+| **Section title (`SectionHeading`)** | `text-title font-semibold tracking-tight`, the same on every card and data section (§4.3) |
+| Section subtitle | `text-control text-muted` |
 | Section title inside a card | `text-title font-semibold` |
 | Summary card title | `text-base font-semibold truncate` |
 | Summary card value | `text-stat font-medium tracking-tight` |
@@ -99,7 +99,7 @@ If you need a new color, add it to `@theme` first. Never scatter hex values thro
 | Labels | `text-control font-medium text-ink-2` |
 | Captions, meta text | `text-sm text-muted` |
 
-Always use `CardHeader` for card titles so every title stays the same size.
+Always use `SectionHeading` for card and section titles so every title looks the same (§4.3).
 
 ---
 
@@ -132,17 +132,40 @@ AppLayout   flex: [Sidebar | main]   (wider than 900px)
 
 Use the `nav:` / `max-nav:` variants for styles that depend on which navigation is shown. `AppLayout` pads `main` so the bottom bar doesn't cover content; anything fixed or sticky at the bottom uses `max-nav:bottom-28`.
 
-### 4.3 Detail page
+### 4.3 Section heading (mandatory)
+Every card or section that holds data is introduced by `SectionHeading`:
+
+- A 4px coral accent bar (`bg-theme`), the title (`h2`, `text-title`), and one line of subtitle (`text-control text-muted`).
+- It sits **on the page background, above** the panel it introduces, not inside it. The panel (table, card, list) has no title of its own.
+- The section's action (for example "เพิ่มจุดรับสินค้า") goes on the right; on phones it spans the width.
+- A list page opens with this heading (for example "ซัพพลายเออร์ทั้งหมด"), followed by the search and filters, then the table panel.
+- Do not hand-write the bar or the heading, and do not use `CardHeader` for new work.
+- A redesigned list page has no floating "+": its create button is in this heading at every width.
+
+Not covered: modals and confirm boxes, summary cards (`StatCard`), a detail page's title block and side card, and sub-items inside a panel (such as one pickup point).
+
+Existing pages that still use `CardHeader` are migrated when their page is redesigned.
+
+### 4.4 Detail page
 Reference: `features/procurement/SupplierDetailPage.tsx`.
 
 1. **Title block** (no card): icon circle, kicker (record type), `h1` `text-page` with its status pill, one summary line, and the record-level action on the right. Use `<PageHeading hideTitle … />` so the breadcrumb still gets the record name. On phones the action spans the width.
 2. **Inactive record:** a `warning` `Alert` under the title block, dismissible.
 3. **Two columns:** content sections (`flex-[999_1_37.5rem]`) and a side card with contact details (`flex-[1_1_17rem]`); the side card drops below when there is no room.
-4. **Section heading:** `SectionHeading` (coral accent bar, title, subtitle, optional action).
+4. **Section heading:** `SectionHeading` (§4.3).
 5. **Hero block:** at most one value per card on `--hero-bg` with `text-on-theme` and `text-hero`; `bg-fill-strong` when the record is inactive.
 6. **Tables on phones:** a table of few columns becomes a list (see `SupplierMaterials`), sharing the same sort state.
 
-### 4.4 Grids
+### 4.5 List page
+Reference: `features/procurement/SuppliersListPage.tsx` and `SuppliersTable.tsx`.
+
+1. **Section heading** with the create button (§4.3).
+2. **Toolbar:** `ListToolbar` with the search box. A filter with up to about four choices is a `SegmentedControl variant="ink"` with counts; a longer one is a `FilterSelect`.
+3. **Table:** `DataTable` directly on the page. The first column is the record's name as a link, with a muted second line. Counts are shown large with their unit. Hide the least important columns below 1100px. Show the pagination footer only when there is more than one page.
+4. **Row actions:** activate/deactivate is a round `IconPower` button, `accent` or `danger`. The name link opens the record, so there is no "view" button.
+5. **Phones:** a list with a `SortBar`, sharing the table's sort and page state.
+
+### 4.6 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
 - **Summary row:** `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4`.
 - **Wide + narrow** (chart + donut, table + form): `xl:grid-cols-[1147fr_572fr]`.
@@ -157,8 +180,9 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 
 | Component | Use |
 |---|---|
-| `Card`, `CardHeader`, `CardLink` | White card, title row (title / subtitle / action), "See All" link |
-| `DataTable` | **The shared implementation of every list/data table below — always use it for a new table, never hand-roll `<table>` markup for one.** Generic over the row type; takes `columns` (each with `render`, and `sortValue` unless `sortable: false`), `rows`, `rowKey`. Client mode (default): give `pageSize` for pagination and/or nothing for sort — the table manages its own state. Server mode: pass `sort`+`onSortChange` and a `pagination` object together — the table then expects `rows` to already be the current page, pre-sorted. `selected`+`onSelectedChange`+`bulkActions` turn on the checkbox column (Data table variant); `renderActions` adds the trailing row-actions column (Simple list table variant). `emptyIcon`/`emptyTitle`/`emptyDescription` feed the built-in `EmptyState`. Small nested tables tied to fixed wizard/modal state (per-row `TextField`/`Select` inputs, conditional columns) are the one exception — those still hand-write `<table>` (see the **Tables** rule below), but still follow the **Tables** styling by hand. Reference migrations: `PropertyTable.tsx` (server mode + selection), `SuppliersListPage.tsx` (client mode + row actions). |
+| `SectionHeading` | Heading of every card and data section: coral bar, title, subtitle, action (§4.3) |
+| `Card`, `CardHeader`, `CardLink` | White card, "See All" link; `CardHeader` only remains on pages not yet redesigned |
+| `DataTable` | **The shared implementation of every list/data table below — always use it for a new table, never hand-roll `<table>` markup for one.** Generic over the row type; takes `columns` (each with `render`, and `sortValue` unless `sortable: false`), `rows`, `rowKey`. Client mode (default): give `pageSize` for pagination and/or nothing for sort — the table manages its own state. Server mode: pass `sort`+`onSortChange` and a `pagination` object together — the table then expects `rows` to already be the current page, pre-sorted. `selected`+`onSelectedChange`+`bulkActions` turn on the checkbox column (Data table variant); `renderActions` adds the trailing row-actions column (Simple list table variant). `emptyIcon`/`emptyTitle`/`emptyDescription` feed the built-in `EmptyState`. Small nested tables tied to fixed wizard/modal state (per-row `TextField`/`Select` inputs, conditional columns) are the one exception — those still hand-write `<table>` (see the **Tables** rule below), but still follow the **Tables** styling by hand. Reference migrations: `PropertyTable.tsx` (server mode + selection), `SuppliersTable.tsx` (controlled sort, row actions, phone list). |
 | `EmptyState` | Placeholder graphic for `DataTable`'s built-in empty row (rarely used standalone). Always renders the same `IconNoData` illustration (folded document + text lines + magnifying glass + X badge, flat, built from `--color-primary` at varying opacity — no new hex colors, no per-table icon swap). Only `title`/`description` vary by subject (e.g. "No suppliers found" / "Add a supplier to get started."). |
 | `Button` | `variant`: primary · success · warning · info · accent · dark · soft · outline · ghost · danger. `size`: sm · md · lg. `iconOnly`, `round`, `loading`, `outlined`. Radius 14px; pass `round` for a pill or circle. |
 | `IconButton` | 40px (44px below `xl`) circle in the top bar, with an optional `count` badge |
@@ -168,7 +192,8 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 | `Checkbox` | Custom 20px box with `indeterminate` support |
 | `Switch` | On/off toggle; the track is `accent` when on |
 | `ChipGroup` | Single-choice pill chips |
-| `SegmentedControl` | `variant="dark"` (pill, black active) for filters and tabs; `variant="light"` (gray track) for button groups |
+| `SegmentedControl` | `variant="ink"` (ink active, coral `count` badge) for list filters; `dark` (white active) for tabs; `light` for button groups |
+| `SortBar` | Sort buttons above the phone list that replaces a table; use `sortRows` for the shared order |
 | `Modal` | Portal dialog: `icon` + `tone`, `centered`, `footer`, `size`. Handles Esc, backdrop click, scroll lock and focus in/out. |
 | `ConfirmDialog` | Centered confirm box. **Every destructive action goes through it.** |
 | `confirm()` | Imperative version: `if (await confirm({ title, tone: 'danger' })) …` (rendered by `ConfirmHost`) |
@@ -208,11 +233,11 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 - **Tables:** use the shared `DataTable` (§5) for any list/data table. It draws one panel (`rounded-panel border border-glass-edge bg-surface`) with a header row and rows divided by `border-b border-line`, no divider after the last row. Cell padding is `px-5 py-3.5`, hovered rows use `bg-hover`, selected rows `bg-primary-soft`, numeric columns `tabular-nums`. Small data-entry tables tied to wizard or modal state may hand-write `<table>`; new ones follow the same styling. Existing hand-written tables still use the older boxed rows and are migrated when their page is redesigned. Two variants, which differ only in bulk-select:
   - **Data table** — full CRUD list with search, filter, sort, select and bulk actions. The first column is a `Checkbox` in a `w-11` header cell (header checkbox selects/clears the current page, with `indeterminate` when partially selected); selected rows get `bg-primary-soft` instead of the hover tint; the checkbox `<td>` uses `pr-1.5 pl-3.5` padding instead of `px-3.5`. A row's leading identity column commonly pairs a `size-8 rounded-full bg-primary-soft text-sm font-semibold text-primary-fg` circular initial/icon with the name (see `PropertyTable.tsx`'s Property column); a plain numbering column zero-pads with `.padStart(2, '0')`. When `selected.size > 0`, a `primary-soft` bar (`rounded-control bg-primary-soft px-4 py-2.5`) appears above the table with a count and Clear/Delete-selected buttons. Reference: `features/properties/components/PropertyTable.tsx` (also embedded on the Dashboard).
   - **Simple list table** — read-only rows for lists that don't need bulk operations or reordering (e.g. `features/procurement/PlansListPage.tsx`, `PurchaseOrdersPage.tsx`, `logistics/VehiclesListPage.tsx`, `RunSheetsListPage.tsx`, `procurement/SuppliersListPage.tsx`, `SupplierDetailPage.tsx`, `PlanDetailPage.tsx`). Same styling and the same sortable-header pattern as Data table (see **Sorting** below) — the only difference from Data table is no `Checkbox` column and no bulk-select action bar. The last column holds per-row actions instead of row selection.
-  - **Row actions (mandatory):** every per-row action — whether the row has one or several — renders as an icon-only, outlined `Button` (`size="sm" iconOnly outlined`), right-aligned in a `flex justify-end gap-1.5` container, one icon per action, each with `aria-label` + `title` describing it. `outlined` is required: row actions are never solid fills, so a table full of rows stays calm. It draws the variant's color as a 1px border + colored icon on white, tinted on hover. Each action gets its own color by semantic meaning (pick the `variant`; never `variant="outline"`): neutral/read actions (View → `IconEye`, Manage → e.g. `IconUsers`) use `variant="soft"`, which renders as a neutral gray outline; the forward/positive step in a workflow (Send → `IconArrowUpRight`, Activate → `IconPower`) uses `variant="accent"`; a confirming step (Mark confirmed → `IconCheck`) uses `variant="primary"`; destructive/reversing actions (Cancel, Deactivate/Delete → `IconTrash`) use `variant="danger"`. A toggle action also swaps its icon with its state (e.g. Activate/Deactivate shows `IconPower` when activating, `IconTrash` when deactivating). Never use a labeled text `Button` for a table row action. Reference: the row actions in `PurchaseOrdersPage.tsx`, `PlansListPage.tsx`, `VehiclesListPage.tsx`, `RunSheetsListPage.tsx`, `SuppliersListPage.tsx`, `SupplierDetailPage.tsx`, `PlanDetailPage.tsx`, `LinesPage.tsx`, `ProductionOrdersPage.tsx`, `FinishedGoodsPage.tsx`.
+  - **Row actions (mandatory):** every per-row action — whether the row has one or several — renders as an icon-only, outlined `Button` (`size="sm" iconOnly outlined`), right-aligned in a `flex justify-end gap-1.5` container, one icon per action, each with `aria-label` + `title` describing it. `outlined` is required: row actions are never solid fills, so a table full of rows stays calm. It draws the variant's color as a 1px border + colored icon on white, tinted on hover. Each action gets its own color by semantic meaning (pick the `variant`; never `variant="outline"`): neutral/read actions (View → `IconEye`, Manage → e.g. `IconUsers`) use `variant="soft"`, which renders as a neutral gray outline; the forward/positive step in a workflow (Send → `IconArrowUpRight`, Activate → `IconPower`) uses `variant="accent"`; a confirming step (Mark confirmed → `IconCheck`) uses `variant="primary"`; destructive/reversing actions (Cancel, Deactivate/Delete → `IconTrash`) use `variant="danger"`. A toggle action also swaps its icon with its state (e.g. Activate/Deactivate shows `IconPower` when activating, `IconTrash` when deactivating). Never use a labeled text `Button` for a table row action. A redesigned page follows §4.5 instead for activate/deactivate and view. Reference: the row actions in `PurchaseOrdersPage.tsx`, `PlansListPage.tsx`, `VehiclesListPage.tsx`, `RunSheetsListPage.tsx`, `SuppliersListPage.tsx`, `SupplierDetailPage.tsx`, `PlanDetailPage.tsx`, `LinesPage.tsx`, `ProductionOrdersPage.tsx`, `FinishedGoodsPage.tsx`.
   - **Sorting (mandatory on every table, both variants — every data column must be sortable, not just some):** the `<th>` has no visible border/background — the whole header cell is a `<button type="button">` wrapping the label and a 16×16 `IconSort dir={dir} className="size-4"`. `IconSort` draws two chevrons (up + down) and fades the *inactive* direction to `opacity: 0.2` via its `dir` prop — never swap in a different icon per direction. Header text/icon color: `text-muted` when the column isn't the active sort, `text-ink` when it is; both use `inline-flex items-center gap-1.5 text-base`. The `<th>` itself sets `aria-sort` to `"ascending" | "descending" | "none"` from the same state. Clicking cycles a single shared `{ key, dir }` state: a new column → `asc`; the already-active column toggles `asc ↔ desc`; only one column is ever sorted at a time. A trailing actions-only column has a header `<th>` with no button/label. Reference: `features/properties/components/PropertyTable.tsx` (`toggleSort`) and `features/procurement/PlansListPage.tsx`/`PurchaseOrdersPage.tsx` — all four implement the identical pattern, copy it exactly rather than inventing a new one.
   - **Pagination (mandatory whenever a list can exceed one page):** always the shared `Pagination` component (`‹ 1 … 4 5 6 … 12 ›`, `src/components/ui/Pagination.tsx`) — never hand-build page-number buttons. It renders in a `<footer className="mt-5 flex flex-wrap items-center justify-between gap-4 text-control text-muted">` below the table: a left-aligned `"Showing {start+1}–{end} of {total}"` summary (plus an optional `"Rows per page"` native `<select>` when page size is user-adjustable, styled `h-9 rounded-lg border border-line bg-surface px-2 text-ink`) paired with `<Pagination page={Math.min(page, pageCount)} pageCount={pageCount} onChange={setPage} />` on the right. `pageCount = Math.max(1, Math.ceil(total / size))`; always clamp `page` into range when computing rows so a filter change that shrinks the list can't strand the view on an empty page. A short list that can never exceed one page may omit pagination entirely, but if it's shown, this exact footer layout and the shared component are required — no custom prev/next controls. Reference: `PropertyTable.tsx` (server-paginated, with page-size selector) and `PlansListPage.tsx` (client-side slicing, fixed page size).
 - **Charts:** inactive bars use `bar-stripes`, and the highlighted bar is solid `theme` with a `glass-blur` tooltip. The donut uses SVG `stroke-dasharray` with small gaps.
-- **Top bar:** sticky frosted band; breadcrumb on the left, circle `IconButton`s with red `CountBadge`s on the right. A page's create button sits in its card header from `sm` up (`max-sm:hidden`) and becomes a floating "+" on mobile (`<CreateFab>`). The profile menu appears **once**: at the bottom of the sidebar, or in the top bar when the bottom bar is shown.
+- **Top bar:** sticky frosted band; breadcrumb on the left, circle `IconButton`s with red `CountBadge`s on the right. A page's create button sits in its section heading (§4.3); pages not yet redesigned still use `<CreateFab>` on phones. The profile menu appears **once**: at the bottom of the sidebar, or in the top bar when the bottom bar is shown.
 
 ---
 
