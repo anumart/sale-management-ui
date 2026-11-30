@@ -105,21 +105,32 @@ Always use `CardHeader` for card titles so every title stays the same size.
 
 ## 4. Layout
 
-> The shell below is the **target** (approved mockup). The navigation is rebuilt in its own change; until it lands, the code still has the icon rail, the floating bottom bar and the title menu in the top bar.
-
 ### 4.1 App shell (`src/components/layout`)
-- **Sidebar:** dark Ink Coral, 312px, one accordion group per module with its pages as a tree; collapses to 92px. The profile menu sits at its bottom.
-- **Top bar:** breadcrumb on the left, circle action buttons on the right.
-- **Bottom bar:** full width, same dark background, current module marked in coral. A module opens a sheet with its pages as an equal-size bento grid.
-- Menu entries come from one place, the section definitions of each feature.
+```
+AppLayout   flex: [Sidebar | main]   (wider than 900px)
+            main + BottomBar         (900px and narrower)
+├── main
+│   ├── <Topbar />   sticky frosted bar: breadcrumb + circle action buttons
+│   └── page content
+├── <ConfirmHost />  (global confirm box)
+└── <Toaster />      (global toasts)
+```
+
+- **Menu definition:** `navigation.tsx` is the only list of modules. Sub pages come from each feature's `…Sections` array; add a page there and both navigations show it.
+- **Sidebar:** dark Ink Coral (`bg-nav bg-[image:var(--nav-bg)]`), 312px, one accordion group per module with its pages as a tree; collapses to 92px. The profile menu sits at its bottom.
+- **Bottom bar:** full width, same dark background (`--nav-bg-bar`), current module marked in coral. A module opens a bottom sheet (`Sheet tone="nav"`) with its pages as equal-size tiles (`BentoMenu`), in menu order, the last row centred.
+- **Top bar:** breadcrumb `module / page`, plus `/ record` on pages below. `PageHeading` supplies the record name and parent. On phones a lower page shows only a back button to its parent. With the bottom bar, the top bar also holds the logo and the profile menu.
+- Only one navigation is mounted at a time (`useCompactNav()`).
 
 ### 4.2 Breakpoints
 | Width | Navigation |
 |---|---|
 | ≥ 1280px | Sidebar, expanded |
 | 901–1279px | Sidebar, collapsed by default |
-| 641–900px | Bottom bar |
-| ≤ 640px | Bottom bar with four modules plus "more" |
+| 640–900px | Bottom bar with every module |
+| < 640px (phone) | Bottom bar with four modules plus "เพิ่มเติม" |
+
+Use the `nav:` / `max-nav:` variants for styles that depend on which navigation is shown. `AppLayout` pads `main` so the bottom bar doesn't cover content; anything fixed or sticky at the bottom uses `max-nav:bottom-28`.
 
 ### 4.3 Grids
 - **Gap:** `gap-4` between cards (rows and columns).
@@ -166,7 +177,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
 | `Progress`, `Slider` | Progress fills with the tone's `grad-*`; slider track fills with `primary` |
 | `Tooltip` | CSS-only ink label on hover/focus, `side` top · bottom · left · right |
 | `Popover` | Self-contained `glass-blur` panel (not tied to `useUiStore`), closes on outside click / Esc |
-| `Sheet` | Side panel (`side` left · right) in a portal with backdrop, Esc and scroll lock |
+| `Sheet` | Panel in a portal (`side` left · right · bottom) with backdrop, Esc and scroll lock; `tone="nav"` is the dark navigation surface |
 | `InputOTP` | Digit boxes with auto-advance, backspace, arrow keys and paste; `separatorAfter`, `invalid` |
 | `Breadcrumb`, `Separator`, `Kbd` | Path trail (last item = current page); hairline divider; keyboard key hint |
 
@@ -191,8 +202,7 @@ Import from the barrel: `import { Button, Card, TextField } from '@/components/u
   - **Sorting (mandatory on every table, both variants — every data column must be sortable, not just some):** the `<th>` has no visible border/background — the whole header cell is a `<button type="button">` wrapping the label and a 16×16 `IconSort dir={dir} className="size-4"`. `IconSort` draws two chevrons (up + down) and fades the *inactive* direction to `opacity: 0.2` via its `dir` prop — never swap in a different icon per direction. Header text/icon color: `text-muted` when the column isn't the active sort, `text-ink` when it is; both use `inline-flex items-center gap-1.5 text-base`. The `<th>` itself sets `aria-sort` to `"ascending" | "descending" | "none"` from the same state. Clicking cycles a single shared `{ key, dir }` state: a new column → `asc`; the already-active column toggles `asc ↔ desc`; only one column is ever sorted at a time. A trailing actions-only column has a header `<th>` with no button/label. Reference: `features/properties/components/PropertyTable.tsx` (`toggleSort`) and `features/procurement/PlansListPage.tsx`/`PurchaseOrdersPage.tsx` — all four implement the identical pattern, copy it exactly rather than inventing a new one.
   - **Pagination (mandatory whenever a list can exceed one page):** always the shared `Pagination` component (`‹ 1 … 4 5 6 … 12 ›`, `src/components/ui/Pagination.tsx`) — never hand-build page-number buttons. It renders in a `<footer className="mt-5 flex flex-wrap items-center justify-between gap-4 text-control text-muted">` below the table: a left-aligned `"Showing {start+1}–{end} of {total}"` summary (plus an optional `"Rows per page"` native `<select>` when page size is user-adjustable, styled `h-9 rounded-lg border border-line bg-surface px-2 text-ink`) paired with `<Pagination page={Math.min(page, pageCount)} pageCount={pageCount} onChange={setPage} />` on the right. `pageCount = Math.max(1, Math.ceil(total / size))`; always clamp `page` into range when computing rows so a filter change that shrinks the list can't strand the view on an empty page. A short list that can never exceed one page may omit pagination entirely, but if it's shown, this exact footer layout and the shared component are required — no custom prev/next controls. Reference: `PropertyTable.tsx` (server-paginated, with page-size selector) and `PlansListPage.tsx` (client-side slicing, fixed page size).
 - **Charts:** inactive bars use `bar-stripes`, and the highlighted bar is solid `theme` with a `glass-blur` tooltip. The donut uses SVG `stroke-dasharray` with small gaps.
-- **Mobile bottom bar:** below `sm` it spans the screen, the main nav buttons share the width (max 46px each) and the secondary group (settings) moves into the avatar menu.
-- **Top bar:** sticky full-width band. Right side: circle `IconButton`s with red `CountBadge`s. A page's create button sits in its card header from `sm` up (`max-sm:hidden`) and becomes a floating "+" on mobile (`<CreateFab>`). The profile menu lives **only** in the navigation.
+- **Top bar:** sticky frosted band; breadcrumb on the left, circle `IconButton`s with red `CountBadge`s on the right. A page's create button sits in its card header from `sm` up (`max-sm:hidden`) and becomes a floating "+" on mobile (`<CreateFab>`). The profile menu appears **once**: at the bottom of the sidebar, or in the top bar when the bottom bar is shown.
 
 ---
 

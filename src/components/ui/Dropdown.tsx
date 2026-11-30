@@ -17,17 +17,15 @@ export interface DropdownProps {
   /** Render the trigger; spread `triggerProps` onto the button */
   trigger: (triggerProps: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': true }) => ReactNode
   children: ReactNode
-  /** Where the panel opens below the xl breakpoint */
+  /** Where the panel opens */
   placement?: DropdownPlacement
-  /** Override from xl up: sidebar rail avatar menu opens beside the bottom of the rail */
-  xlPlacement?: 'right-end'
   /** Below sm the panel spans the screen, anchored under the nearest positioned ancestor (the top bar) */
   fullWidthOnMobile?: boolean
   className?: string
 }
 
 /** Popover panel (profile menu, notifications). Closes on outside click / Esc. */
-export function Dropdown({ id, trigger, children, placement = 'bottom-end', xlPlacement, fullWidthOnMobile, className }: DropdownProps) {
+export function Dropdown({ id, trigger, children, placement = 'bottom-end', fullWidthOnMobile, className }: DropdownProps) {
   const ref = useRef<HTMLDivElement>(null)
   const open = useUiStore((s) => s.openMenu === id)
   const toggleMenu = useUiStore((s) => s.toggleMenu)
@@ -40,9 +38,8 @@ export function Dropdown({ id, trigger, children, placement = 'bottom-end', xlPl
       {open && (
         <div
           className={cn(
-            'absolute z-50 animate-pop-in overflow-hidden rounded-[1.25rem] glass-blur shadow-pop',
+            'absolute z-50 animate-pop-in overflow-hidden rounded-[1.25rem] glass-blur text-ink shadow-pop',
             placements[placement],
-            xlPlacement === 'right-end' && 'xl:top-auto xl:right-auto xl:bottom-0 xl:left-[calc(100%+14px)]',
             className,
             fullWidthOnMobile && 'max-sm:inset-x-3 max-sm:top-full max-sm:mt-2 max-sm:w-auto max-sm:max-w-none',
           )}

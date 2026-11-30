@@ -151,6 +151,12 @@ export const IconEye = decorative(Eye)
 export const IconInbox = decorative(DirectInbox)
 
 /** Hand-drawn — see file header for why. */
+export const IconFlower = (p: IconProps) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
+    <path d="M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 9.5C9 7 9.5 3 12 3s3 4 0 6.5M14.4 11.2C16 7.7 20 7.5 20.7 9.9s-2.8 4.5-6.3 2.1M13.5 14c3.8.8 5.5 4.4 3.5 5.9s-4.9-1.2-3.5-5.9M10.5 14c1.4 4.7-1.5 7.4-3.5 5.9s-.3-5.1 3.5-5.9M9.6 12c-3.5 2.4-7 .3-6.3-2.1S8 7.7 9.6 11.2" />
+  </svg>
+)
+
 export const IconClose = (p: IconProps) => (
   <Icon strokeWidth={2} {...p}>
     <path d="M6 6l12 12M18 6 6 18" />

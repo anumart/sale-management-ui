@@ -219,7 +219,7 @@ export function PurchaseOrderDetailPage({ poId }: PurchaseOrderDetailPageProps) 
       </Card>
 
       {canChange && (
-        <div className="sticky bottom-5 z-10 flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] grad-dark px-6 py-4 text-on-dark shadow-pop">
+        <div className="sticky bottom-5 z-10 max-nav:bottom-28 flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] grad-dark px-6 py-4 text-on-dark shadow-pop">
           <div>
             <p className="text-xs text-ink-2">{po.lines.length} รายการ · {supplierName}</p>
             <p className="text-display font-semibold tabular-nums">{formatCurrency(po.totalAmount)}</p>

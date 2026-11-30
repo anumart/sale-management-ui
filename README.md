@@ -61,8 +61,10 @@ src/
 │   │   └── index.ts        #   barrel export
 │   ├── layout/             # App shell
 │   │   ├── AppLayout.tsx   #   [sidebar | main] + global hosts
-│   │   ├── Sidebar.tsx     #   left rail (desktop) / bottom bar (tablet)
-│   │   ├── Topbar.tsx      #   page title + action buttons
+│   │   ├── navigation.tsx  #   the one menu definition
+│   │   ├── Sidebar.tsx     #   dark sidebar (wider than 900px)
+│   │   ├── BottomBar.tsx   #   bottom bar + bento sheet (900px and narrower)
+│   │   ├── Topbar.tsx      #   breadcrumb / page title + action buttons
 │   │   └── PlaceholderPage.tsx
 │   └── icons/              # Inline SVG icon components
 │
@@ -111,5 +113,5 @@ src/
    ```tsx
    export const Route = createFileRoute('/<path>')({ component: NamePage })
    ```
-3. Add the nav item in `src/components/layout/Sidebar.tsx`.
+3. Add the page to its feature's `…Sections` array (or a new module in `src/components/layout/navigation.tsx`).
 4. Add API calls and hooks in `src/features/<name>/api.ts`. While there's no backend, add a mock handler in `src/mocks/handlers.ts`.
