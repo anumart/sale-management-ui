@@ -9,13 +9,16 @@ export interface SheetProps {
   title: ReactNode
   description?: ReactNode
   side?: 'right' | 'left' | 'bottom'
+  /** `nav`: the dark navigation surface, for menus opened from the bottom bar */
+  tone?: 'default' | 'nav'
   footer?: ReactNode
   children?: ReactNode
   className?: string
 }
 
 /** Side (or bottom) panel that slides over the page; closes on backdrop click / Esc (shadcn Sheet). */
-export function Sheet({ open, onClose, title, description, side = 'right', footer, children, className }: SheetProps) {
+export function Sheet({ open, onClose, title, description, side = 'right', tone = 'default', footer, children, className }: SheetProps) {
+  const dark = tone === 'nav'
   const titleId = useId()
   const panelRef = useRef<HTMLElement>(null)
   const onCloseRef = useRef(onClose)
@@ -53,10 +56,11 @@ export function Sheet({ open, onClose, title, description, side = 'right', foote
           side === 'right' && 'inset-y-0 right-0 max-w-md animate-sheet-in-right border-l',
           side === 'left' && 'inset-y-0 left-0 max-w-md animate-sheet-in-left border-r',
           side === 'bottom' && 'inset-x-0 bottom-0 max-h-[85dvh] animate-sheet-in-bottom rounded-t-[28px] border-t',
+          dark && 'border-white/18 bg-nav bg-[image:var(--nav-bg-bar)] pb-[env(safe-area-inset-bottom,0px)] text-nav-ink',
           className,
         )}
       >
-        <header className={cn('flex justify-between gap-4 border-b border-line', side === 'bottom' ? 'items-center px-5 py-3' : 'items-start p-6')}>
+        <header className={cn('flex justify-between gap-4 border-b', dark ? 'border-nav-line' : 'border-line', side === 'bottom' ? 'items-center px-5 py-3' : 'items-start p-6')}>
           <div className="min-w-0">
             <h2 id={titleId} className="text-title font-semibold tracking-tight">
               {title}
@@ -67,7 +71,10 @@ export function Sheet({ open, onClose, title, description, side = 'right', foote
             type="button"
             aria-label="ปิด"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-fill text-ink-2 transition-colors hover:bg-fill-strong [&>svg]:size-4"
+            className={cn(
+              'grid size-11 shrink-0 place-items-center rounded-full transition-colors [&>svg]:size-4',
+              dark ? 'bg-white/8 text-nav-ink hover:bg-white/16 focus-visible:outline-theme' : 'bg-fill text-ink-2 hover:bg-fill-strong',
+            )}
           >
             <IconClose />
           </button>

@@ -1,202 +1,150 @@
-import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { type PointerEvent, type ReactNode, useRef } from 'react'
-import { IconBox, IconCart, IconDashboard, IconEdit, IconFactory, IconMoneyBag, IconSettings, IconTruck } from '@/components/icons'
-import { DropdownItem } from '@/components/ui'
-import { useMe } from '@/features/auth/api'
+import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { IconChevronDown, IconChevronLeft, IconChevronRight, IconFlower } from '@/components/icons'
 import { ProfileMenu } from '@/features/auth/components/ProfileMenu'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/cn'
-import { useUiStore } from '@/stores/uiStore'
+import { useNavigation, type NavModule } from './navigation'
 
-interface NavItem {
-  to: string
-  label: string
-  icon: ReactNode
-  /** Path prefix that should light this item up; defaults to `to`. Use it to cover a whole route subtree (e.g. every /procurement/* page). */
-  activeMatch?: string
-}
+const moduleClass = (lit: boolean, collapsed: boolean) =>
+  cn(
+    'relative flex h-14 w-full shrink-0 items-center gap-3 rounded-[1.125rem] border pr-3 pl-2 text-left text-base font-medium transition-colors duration-200',
+    lit
+      ? 'border-white/25 bg-nav-pill font-semibold text-nav-ink shadow-[0_12px_24px_-14px_rgb(0_0_0/0.7)]'
+      : 'border-transparent text-nav-muted hover:bg-white/7 hover:text-nav-ink',
+    // Coral marker on the sidebar's edge
+    lit && 'before:absolute before:inset-y-3.5 before:-left-2 before:w-1.5 before:rounded-r-md before:bg-theme before:shadow-[0_0_12px_rgb(255_107_107/0.55)]',
+    collapsed && 'w-[3.875rem] justify-center px-0',
+  )
 
-const mainNav: NavItem[] = [
-  { to: '/', label: 'แดชบอร์ด', icon: <IconDashboard /> },
-  { to: '/procurement/plans', label: 'จัดซื้อ', icon: <IconCart />, activeMatch: '/procurement' },
-  { to: '/logistics/run-sheets', label: 'ขนส่ง', icon: <IconTruck />, activeMatch: '/logistics' },
-  { to: '/production/planning', label: 'ผลิต', icon: <IconFactory />, activeMatch: '/production' },
-  { to: '/sales/orders', label: 'ขาย', icon: <IconMoneyBag />, activeMatch: '/sales' },
-  { to: '/catalog/finished-goods', label: 'ข้อมูลหลัก', icon: <IconBox />, activeMatch: '/catalog' },
-]
-
-const settingsNav: NavItem = { to: '/settings', label: 'ตั้งค่าระบบ', icon: <IconSettings /> }
-// Component showcase for developers — kept out of the production menu (the route still exists)
-const devNav: NavItem[] = import.meta.env.DEV ? [{ to: '/ui-kit', label: 'UI Kit', icon: <IconEdit /> }] : []
-
-/** Peak magnification of the item under the cursor, and how far (in item sizes) the effect reaches. */
-const DOCK_MAX_SCALE = 1.6
-const DOCK_REACH = 2.5
-
-/**
- * macOS Dock-style magnification: items near the pointer grow (cosine falloff) and the column spreads
- * around the pointer so the hovered item stays under it. Transforms only, no layout change.
- * Pointer position and item offsets are read from the untransformed layout so nothing feeds back.
- */
-function useDockMagnify() {
-  const navRef = useRef<HTMLElement>(null)
-  const tipRef = useRef<HTMLSpanElement>(null)
-  const frame = useRef(0)
-
-  const update = (clientX: number, clientY: number) => {
-    const nav = navRef.current
-    const tip = tipRef.current
-    if (!nav || !tip) return
-    // Items hidden at this width (the secondary group on mobile) take no part
-    const items = Array.from(nav.querySelectorAll<HTMLElement>('[data-dock-item]')).filter((el) => el.offsetWidth > 0)
-    const vertical = getComputedStyle(nav).flexDirection === 'column'
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const navRect = nav.getBoundingClientRect()
-    const p = vertical ? clientY - navRect.top : clientX - navRect.left
-
-    const base = items.map((el) =>
-      vertical ? { start: el.offsetTop, size: el.offsetHeight } : { start: el.offsetLeft, size: el.offsetWidth },
-    )
-    const scales = base.map(({ start, size }) => {
-      if (reduceMotion) return 1
-      const t = Math.min(Math.abs(p - (start + size / 2)) / (size * DOCK_REACH), 1)
-      return 1 + ((DOCK_MAX_SCALE - 1) * (1 + Math.cos(Math.PI * t))) / 2
-    })
-    const extra = base.map(({ size }, i) => (scales[i] - 1) * size)
-    // How far the pointer's spot would drift if every item grew in place; subtract it to keep that spot fixed.
-    const drift = base.reduce((sum, { start, size }, i) => {
-      if (p >= start + size) return sum + extra[i]
-      if (p > start) return sum + (extra[i] * (p - start)) / size
-      return sum
-    }, 0)
-
-    let before = 0
-    const moves = extra.map((e) => {
-      const move = before + e / 2 - drift
-      before += e
-      return move
-    })
-    let peak = 0
-    items.forEach((el, i) => {
-      el.style.transform = `${vertical ? 'translateY' : 'translateX'}(${moves[i]}px) scale(${scales[i]})`
-      if (scales[i] > scales[peak]) peak = i
-    })
-
-    // Label bubble next to the most magnified item: to the right on the rail, above on the bottom bar.
-    const el = items[peak]
-    const { start, size } = base[peak]
-    const center = start + size / 2 + moves[peak]
-    tip.textContent = el.getAttribute('aria-label')
-    tip.style.opacity = '1'
-    tip.style.transform = vertical
-      ? `translate(${el.offsetLeft + el.offsetWidth * scales[peak] + 12}px, ${center}px) translateY(-50%)`
-      : `translate(${center}px, ${el.offsetTop - el.offsetHeight * (scales[peak] - 1) - 12}px) translate(-50%, -100%)`
-  }
-
-  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== 'mouse') return
-    const { clientX, clientY } = e
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => update(clientX, clientY))
-  }
-
-  const onPointerLeave = () => {
-    cancelAnimationFrame(frame.current)
-    navRef.current?.querySelectorAll<HTMLElement>('[data-dock-item]').forEach((el) => {
-      el.style.transform = ''
-    })
-    if (tipRef.current) tipRef.current.style.opacity = '0'
-  }
-
-  return { navRef, tipRef, onPointerMove, onPointerLeave }
-}
-
-function NavButton({ item, className }: { item: NavItem; className?: string }) {
-  const { pathname } = useLocation()
-  const matchPath = item.activeMatch ?? item.to
-  const active = matchPath === '/' ? pathname === '/' : pathname === matchPath || pathname.startsWith(`${matchPath}/`)
-
+function ModuleLabel({ module, lit, collapsed }: { module: NavModule; lit: boolean; collapsed: boolean }) {
   return (
-    <Link
-      to={item.to}
-      aria-label={item.label}
-      data-dock-item
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'grid size-12 shrink-0 origin-bottom place-items-center rounded-full transition-[background-color,color,transform] duration-200 ease-out will-change-transform sm:size-14 xl:origin-left [&>svg]:size-6 xl:size-[calc(var(--mk)*84)] xl:[&>svg]:size-[calc(var(--mk)*36)]',
-        // Mobile: the buttons share the bar's width (up to 46px each) so the bar never runs off the screen
-        'max-sm:aspect-square max-sm:size-auto max-sm:max-w-[46px] max-sm:min-w-0 max-sm:flex-1 max-sm:shrink',
-        active ? 'grad-theme text-on-theme shadow-theme' : 'bg-fill text-ink hover:bg-theme-soft hover:text-theme-fg',
-        className,
-      )}
-    >
-      {item.icon}
-    </Link>
+    <>
+      <span
+        className={cn('grid size-[2.625rem] shrink-0 place-items-center rounded-[0.8125rem] [&>svg]:size-[1.375rem]', lit && 'bg-theme text-on-theme')}
+      >
+        {module.icon}
+      </span>
+      {!collapsed && <span className="min-w-0 flex-1 truncate">{module.label}</span>}
+    </>
   )
 }
 
 /**
- * Desktop (xl+): sticky vertical rail on the left with avatar (the brand logo lives in the Topbar). The rail starts below the
- * header band (`--header-h`, index.css), level with the page title; the avatar is pinned to the bottom.
- * xl sizes are in mockup px (--mk), so the rail scales with the viewport exactly like index4.html.
- * Tablet (< xl): floating bottom bar, avatar at the end (DESIGN.md §5.5).
- * Mobile (< sm): the bar spans the screen with the main items only; the secondary group moves into the avatar menu.
+ * Desktop navigation (wider than 900px, DESIGN.md §4): the dark "Ink Coral" sidebar with one accordion group per module.
+ * It starts collapsed below 1280px.
  */
 export function Sidebar() {
-  const dock = useDockMagnify()
-  const { data: me } = useMe()
-  const secondaryNav = [...(me?.isAdmin ? [settingsNav] : []), ...devNav]
-  const navigate = useNavigate()
-  const closeMenu = useUiStore((s) => s.closeMenu)
+  const { modules, currentId, currentPath } = useNavigation()
+  const narrow = useMediaQuery('(max-width: 1279.98px)')
+  const [collapsedChoice, setCollapsed] = useState<boolean | null>(null)
+  const collapsed = collapsedChoice ?? narrow
+
+  // The group of the current module is open; moving to another module opens that one instead.
+  const [accordion, setAccordion] = useState({ module: currentId, open: currentId ?? null })
+  if (accordion.module !== currentId) setAccordion({ module: currentId, open: currentId ?? null })
+  const openId = accordion.open
+  const setOpen = (open: string | null) => setAccordion({ module: currentId, open })
+
   return (
     <aside
-      className={
-        'fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 max-sm:inset-x-2 max-sm:translate-x-0 max-sm:justify-center max-sm:gap-1.5 ' +
-        'xl:sticky xl:top-[calc(var(--mk)*36)] xl:bottom-auto xl:left-auto xl:h-[calc(100vh-var(--mk)*64)] xl:translate-x-0 xl:flex-col xl:gap-0 xl:self-start xl:pt-[var(--header-h)] xl:pb-[calc(var(--mk)*96)]'
-      }
+      className={cn(
+        'sticky top-0 z-[46] flex h-dvh shrink-0 flex-col bg-nav bg-[image:var(--nav-bg)] py-4 text-nav-muted transition-[width] duration-300 ease-smooth',
+        collapsed ? 'w-[5.75rem]' : 'w-[19.5rem]',
+      )}
     >
-      <nav
-        ref={dock.navRef}
-        aria-label="เมนูหลัก"
-        onPointerMove={dock.onPointerMove}
-        onPointerLeave={dock.onPointerLeave}
-        className={
-          'relative flex items-center gap-1.5 rounded-full glass-blur p-2 shadow-pop max-sm:min-w-0 max-sm:flex-1 max-sm:justify-between max-sm:gap-0.5 max-sm:p-1 ' +
-          'xl:min-h-0 xl:w-[calc(var(--mk)*106)] xl:flex-[0_1_calc(var(--mk)*770)] xl:flex-col xl:gap-[calc(var(--mk)*6)] xl:overflow-visible xl:px-0 xl:pt-[calc(var(--mk)*10)] xl:pb-[calc(var(--mk)*20)] xl:shadow-card'
-        }
-      >
-        {mainNav.map((item) => (
-          <NavButton key={item.to} item={item} />
-        ))}
-        {/* spacer on desktop, vertical divider on the bottom bar — only when there is a secondary group to set apart */}
-        {secondaryNav.length > 0 && (
-          <span aria-hidden="true" className="mx-1 h-8 w-0.5 shrink-0 bg-line max-sm:hidden xl:mx-0 xl:h-auto xl:w-auto xl:flex-1 xl:bg-transparent" />
-        )}
-        {secondaryNav.map((item) => (
-          <NavButton key={item.to} item={item} className="max-sm:hidden" />
-        ))}
+      <div className={cn('flex items-center gap-3 px-3 pb-2', collapsed && 'flex-col')}>
         <span
-          ref={dock.tipRef}
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-0 z-50 rounded-lg bg-black/80 px-3 py-1.5 text-sm whitespace-nowrap text-white opacity-0 shadow-pop backdrop-blur-sm transition-opacity duration-150"
-        />
+          className="relative grid size-[3.375rem] shrink-0 place-items-center rounded-full border-[1.5px] border-theme/65 bg-white/6 text-nav-ink after:absolute after:bottom-px after:left-px after:size-2.5 after:rounded-full after:bg-theme after:shadow-[0_0_10px_2px_rgb(255_107_107/0.55)]"
+        >
+          <IconFlower className="size-7" />
+        </span>
+        {!collapsed && (
+          <span className="min-w-0 flex-1 leading-snug">
+            <b className="block truncate text-lg text-nav-ink">Bangkok Flower</b>
+            <small className="block truncate text-sm">ระบบบริหารการขาย</small>
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={collapsed ? 'ขยายเมนู' : 'ย่อเมนู'}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed(!collapsed)}
+          className="grid size-11 shrink-0 place-items-center rounded-xl border border-nav-line bg-white/5 transition-colors hover:bg-white/12 hover:text-nav-ink focus-visible:outline-theme [&>svg]:size-5"
+        >
+          {collapsed ? <IconChevronRight /> : <IconChevronLeft />}
+        </button>
+      </div>
+
+      <nav aria-label="เมนูหลัก" className="no-scrollbar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-2 *:shrink-0 [&_:focus-visible]:outline-theme">
+        {!collapsed && <p className="px-3 py-1 text-xs font-semibold text-nav-caption">เมนู</p>}
+        {modules.map((m) => {
+          const current = m.id === currentId
+          const open = !collapsed && !!m.sections && openId === m.id
+          // Lit: the open group, or the current module when its group is not showing
+          const lit = open || (current && (collapsed || openId === null || !m.sections))
+          return (
+            <div key={m.id} className={cn('flex flex-col gap-1', collapsed && 'items-center')}>
+              {m.sections ? (
+                <button
+                  type="button"
+                  title={collapsed ? m.label : undefined}
+                  aria-label={m.label}
+                  aria-expanded={open}
+                  aria-current={current ? 'true' : undefined}
+                  onClick={() => {
+                    if (collapsed) {
+                      setCollapsed(false)
+                      setOpen(m.id)
+                    } else setOpen(open ? null : m.id)
+                  }}
+                  className={moduleClass(lit, collapsed)}
+                >
+                  <ModuleLabel module={m} lit={lit} collapsed={collapsed} />
+                  {!collapsed && (open ? <IconChevronDown className="size-4 opacity-75" /> : <IconChevronRight className="size-4 opacity-75" />)}
+                </button>
+              ) : (
+                <Link to={m.to} title={collapsed ? m.label : undefined} aria-label={m.label} onClick={() => setOpen(null)} className={moduleClass(lit, collapsed)}>
+                  <ModuleLabel module={m} lit={lit} collapsed={collapsed} />
+                </Link>
+              )}
+              {open && (
+                <ul className="relative flex animate-fade-in flex-col gap-1 pt-0.5 pb-1.5 pl-[3.375rem] before:absolute before:top-1.5 before:bottom-3.5 before:left-[1.8125rem] before:w-px before:bg-nav-line">
+                  {m.sections!.map((s) => {
+                    const active = s.path === currentPath
+                    return (
+                      <li key={s.path} className="relative">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute top-1/2 -left-[1.875rem] size-[0.5625rem] -translate-y-1/2 rounded-full border-[1.5px]',
+                            active ? 'border-theme bg-theme shadow-[0_0_10px_3px_rgb(255_107_107/0.55)]' : 'border-nav-line bg-nav',
+                          )}
+                        />
+                        <Link
+                          to={s.path}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn(
+                            'flex h-11 items-center gap-3 rounded-[0.8125rem] px-3 text-[0.9375rem] transition-colors duration-200 [&>svg]:size-[1.125rem] [&>svg]:shrink-0',
+                            active ? 'bg-white font-semibold text-nav' : 'text-nav-muted hover:bg-white/7 hover:text-nav-ink',
+                          )}
+                        >
+                          {s.icon}
+                          <span className="truncate">{s.label}</span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          )
+        })}
       </nav>
 
-      {/* desktop: pinned to the bottom, outside the flow so the rail stays centered on the screen */}
-      <div className="shrink-0 xl:absolute xl:bottom-0 xl:left-1/2 xl:-translate-x-1/2">
-        <ProfileMenu
-          mobileItems={secondaryNav.map((item) => (
-            <DropdownItem
-              key={item.to}
-              icon={item.icon}
-              onClick={() => {
-                closeMenu()
-                navigate({ to: item.to })
-              }}
-            >
-              {item.label}
-            </DropdownItem>
-          ))}
-        />
+      <div className="px-3 pt-3">
+        <ProfileMenu variant="sidebar" collapsed={collapsed} />
       </div>
     </aside>
   )

@@ -245,7 +245,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
         })}
       </Timeline>
 
-      <div className="sticky bottom-5 z-10 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] grad-dark px-6 py-4 text-on-dark shadow-pop">
+      <div className="sticky bottom-5 z-10 max-nav:bottom-28 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] grad-dark px-6 py-4 text-on-dark shadow-pop">
         <div>
           <p className="text-xs text-ink-2">
             {showReceipt ? `จากยอดสั่ง ${formatCurrency(orderedTotal)}` : `${stops.length} จุดจอด · ${allLineItems.length} รายการ`}

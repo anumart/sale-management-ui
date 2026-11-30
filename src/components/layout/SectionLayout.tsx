@@ -1,13 +1,12 @@
-import { Outlet, useLocation, useNavigate } from '@tanstack/react-router'
+import { Outlet, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { SectionMenu } from './SectionMenu'
 import { SectionRootContext } from './sectionContext'
 import { Topbar } from './Topbar'
 
 export interface Section<V extends string> {
   value: V
   label: string
-  /** One line under the label in the title menu */
+  /** One line describing the page */
   description: string
   icon: ReactNode
   /** Landing path of the page; also the prefix that marks it active (e.g. a run-sheet detail page under run sheets) */
@@ -23,7 +22,7 @@ export function sectionFromPath<V extends string>(sections: Section<V>[], pathna
 }
 
 export interface SectionLayoutProps<V extends string> {
-  /** Section name shown above the page title in the top bar */
+  /** Section name, the first crumb of the top bar */
   title: string
   sections: Section<V>[]
 }
@@ -33,20 +32,14 @@ export interface SectionLayoutProps<V extends string> {
  * The top bar lives here instead of in each page, so it stays mounted while the sub pages swap.
  */
 export function SectionLayout<V extends string>({ title, sections }: SectionLayoutProps<V>) {
-  const navigate = useNavigate()
   const pathname = useLocation({ select: (l) => l.pathname })
   const active = sectionFromPath(sections, pathname)
 
   const isRoot = sections.some((s) => s.path === pathname)
 
-  const select = (value: V) => {
-    const target = sections.find((s) => s.value === value)!
-    if (pathname !== target.path) navigate({ to: target.path })
-  }
-
   return (
     <>
-      <Topbar menu={<SectionMenu title={title} sections={sections} value={active} onSelect={select} isHeading={isRoot} />} />
+      <Topbar section={{ title, page: sections.find((s) => s.value === active)!, isRoot }} />
       <SectionRootContext value={isRoot}>
         {/* Only the page under the bar replays the entrance animation */}
         <div key={pathname} className="animate-fade-in-up">

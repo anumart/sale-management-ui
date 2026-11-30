@@ -1,15 +1,23 @@
-import type { ReactNode } from 'react'
 import { IconLogout } from '@/components/icons'
 import { Avatar, Dropdown, DropdownItem } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { useUiStore } from '@/stores/uiStore'
 import { useMe } from '../api'
 
-/** Avatar button + profile menu. Lives in the sidebar (desktop) / bottom bar (tablet). */
-export function ProfileMenu({ mobileItems }: { mobileItems?: ReactNode }) {
+export interface ProfileMenuProps {
+  /** `sidebar`: row at the bottom of the dark sidebar. `topbar`: avatar button, used with the bottom bar. */
+  variant: 'sidebar' | 'topbar'
+  /** Sidebar only: show the avatar alone */
+  collapsed?: boolean
+}
+
+/** Avatar button + profile menu. Mounted once: in the sidebar, or in the top bar when there is no sidebar. */
+export function ProfileMenu({ variant, collapsed }: ProfileMenuProps) {
   const { data: me } = useMe()
   const closeMenu = useUiStore((s) => s.closeMenu)
+  const inSidebar = variant === 'sidebar'
 
   const logout = async () => {
     closeMenu()
@@ -22,17 +30,37 @@ export function ProfileMenu({ mobileItems }: { mobileItems?: ReactNode }) {
   return (
     <Dropdown
       id="profile"
-      placement="top-end"
-      xlPlacement="right-end"
+      placement={inSidebar ? 'right-end' : 'bottom-end'}
       className="w-72 p-2"
       trigger={(props) => (
         <button
           type="button"
           aria-label="เปิดเมนูโปรไฟล์"
           {...props}
-          className="block size-14 shrink-0 overflow-hidden max-sm:size-[44px] rounded-full border-[3px] border-white grad-accent shadow-card transition-shadow hover:shadow-[0_0_0_4px_var(--color-theme-soft)] aria-expanded:shadow-[0_0_0_4px_var(--color-theme-soft)] xl:size-[calc(var(--mk)*68)] xl:border-[calc(var(--mk)*3)]"
+          className={
+            inSidebar
+              ? cn(
+                  'flex w-full items-center gap-3 rounded-3xl border border-white/16 bg-white/6 p-2 text-left transition-colors hover:bg-white/12 focus-visible:outline-theme',
+                  collapsed && 'justify-center border-transparent bg-transparent',
+                )
+              : 'block size-11 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-card'
+          }
         >
-          {me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />}
+          {inSidebar ? (
+            <>
+              <span className="size-12 shrink-0 overflow-hidden rounded-full border-2 border-white/70">
+                {me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />}
+              </span>
+              {!collapsed && me && (
+                <span className="min-w-0 flex-1 leading-snug">
+                  <b className="block truncate text-sm text-nav-ink">{me.name}</b>
+                  <small className="block truncate text-xs text-nav-muted">{me.role}</small>
+                </span>
+              )}
+            </>
+          ) : (
+            me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />
+          )}
         </button>
       )}
     >
@@ -46,8 +74,6 @@ export function ProfileMenu({ mobileItems }: { mobileItems?: ReactNode }) {
             </div>
           </div>
         )}
-        {/* Menu entries that do not fit on the mobile bottom bar */}
-        <div className="sm:hidden">{mobileItems}</div>
         <DropdownItem icon={<IconLogout />} danger onClick={logout}>
           ออกจากระบบ
         </DropdownItem>

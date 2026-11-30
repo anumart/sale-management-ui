@@ -14,7 +14,7 @@ export interface CreateFabProps {
 export function CreateFab({ label, onClick }: CreateFabProps) {
   // Portalled to the body: the page wrapper animates with a transform, which would re-anchor a fixed element
   return createPortal(
-    <Button iconOnly round size="lg" aria-label={label} title={label} onClick={onClick} className="fixed right-4 bottom-24 z-40 sm:hidden">
+    <Button iconOnly round size="lg" aria-label={label} title={label} onClick={onClick} className="fixed right-4 bottom-[calc(6.75rem+env(safe-area-inset-bottom,0px))] z-30 sm:hidden">
       <IconPlus />
     </Button>,
     document.body,
