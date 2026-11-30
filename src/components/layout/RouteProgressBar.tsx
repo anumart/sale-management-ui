@@ -46,7 +46,7 @@ export function RouteProgressBar() {
       style={{ opacity: visible ? 1 : 0, transition: 'opacity 280ms ease' }}
     >
       <div
-        className="h-full bg-gradient-to-r from-theme to-accent"
+        className="h-full bg-theme"
         style={{ width: `${width}%`, transition: `width ${duration}ms cubic-bezier(0.3,0,0.2,1)` }}
       />
     </div>

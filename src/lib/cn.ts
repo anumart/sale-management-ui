@@ -3,7 +3,7 @@ import { extendTailwindMerge } from 'tailwind-merge'
 
 /** Teach tailwind-merge the custom font sizes from index.css so `text-title` isn't read as a text color. */
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: ['stat', 'display', 'title', 'body', 'control'] } },
+  extend: { theme: { text: ['hero', 'stat', 'page', 'display', 'title', 'body', 'control'] } },
 })
 
 /**

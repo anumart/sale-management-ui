@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react'
 import { IconMessage } from '@/components/icons'
 import { IconButton } from '@/components/ui'
-import { AppearanceMenu } from '@/features/appearance/components/AppearanceMenu'
 import { useMe } from '@/features/auth/api'
 import { NotificationMenu } from '@/features/notifications/components/NotificationMenu'
-import { TopbarMoreMenu } from './TopbarMoreMenu'
 
 /** Placeholder until messaging has an API */
 const UNREAD_MESSAGES = 2
@@ -20,7 +18,6 @@ export interface TopbarProps {
 /**
  * Page header (DESIGN.md §6.2): a sticky frosted bar with the brand logo, the section's title menu and the actions.
  * Pages without a menu get their title/subtitle on its own row below, scrolling with the content.
- * Mobile (< sm) keeps the bell and moves messages + appearance into the "⋯" menu.
  */
 export function Topbar({ title, subtitle = 'ภาพรวมข้อมูลและความเคลื่อนไหวของธุรกิจ', menu }: TopbarProps) {
   const { data: me } = useMe()
@@ -59,14 +56,8 @@ export function Topbar({ title, subtitle = 'ภาพรวมข้อมูล
           <div className="flex-1" />
         )}
         <div className="flex shrink-0 items-center gap-2">
-          <div className="max-sm:hidden">
-            <AppearanceMenu />
-          </div>
-          <IconButton icon={<IconMessage />} count={UNREAD_MESSAGES} aria-label={`ข้อความ ยังไม่อ่าน ${UNREAD_MESSAGES} รายการ`} className="max-sm:hidden" />
+          <IconButton icon={<IconMessage />} count={UNREAD_MESSAGES} aria-label={`ข้อความ ยังไม่อ่าน ${UNREAD_MESSAGES} รายการ`} />
           <NotificationMenu />
-          <div className="sm:hidden">
-            <TopbarMoreMenu unreadMessages={UNREAD_MESSAGES} />
-          </div>
         </div>
       </header>
       {!menu && (

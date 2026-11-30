@@ -89,7 +89,7 @@ export function SectionTabs<V extends string>({
         {rect && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center gap-1 rounded-full grad-theme p-1.5 text-white motion-reduce:transition-none"
+            className="pointer-events-none absolute inset-0 flex items-center gap-1 rounded-full grad-theme p-1.5 text-on-theme motion-reduce:transition-none"
             style={{
               clipPath: `inset(6px ${rect.right}px 6px ${rect.left}px round 999px)`,
               transition: ready ? `clip-path 560ms ${spring}` : 'none',
@@ -124,7 +124,7 @@ export function SectionTabs<V extends string>({
             <span
               key={moves}
               className={cn(
-                'block size-2 rounded-full grad-theme shadow-[0_0_10px_3px_rgb(232_69_122/0.5)]',
+                'block size-2 rounded-full grad-theme shadow-[0_0_10px_3px_rgb(255_107_107/0.55)]',
                 moves > 0 && 'animate-tab-hop motion-reduce:animate-none',
               )}
             />
@@ -139,7 +139,7 @@ export function SectionTabs<V extends string>({
               className={cn(
                 labelClass,
                 'transition-[color,opacity,transform] duration-300 ease-smooth active:scale-95',
-                active ? 'font-semibold [&>svg]:text-theme' : 'text-muted hover:text-ink',
+                active ? 'font-semibold [&>svg]:text-theme-fg' : 'text-muted hover:text-ink',
               )}
             >
               {o.icon}
@@ -180,7 +180,7 @@ export function SectionTabs<V extends string>({
             className={cn(
               labelClass,
               'relative z-10 transition-colors duration-300 ease-smooth active:scale-95',
-              active ? 'text-ink [&>svg]:text-theme' : 'text-muted hover:text-ink',
+              active ? 'text-ink [&>svg]:text-theme-fg' : 'text-muted hover:text-ink',
             )}
           >
             {o.icon}

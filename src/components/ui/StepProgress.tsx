@@ -54,8 +54,8 @@ export function StepProgress({ steps, current, className }: StepProgressProps) {
             last ? 'rounded-r-[0.875rem] pr-5' : 'pr-8',
             // Finished and pending segments are frosted like the cards, so the page background never shows through unreadably
             active
-              ? 'grad-theme text-white'
-              : cn('bg-glass-strong [backdrop-filter:var(--glass-filter)]', done ? 'bg-[linear-gradient(var(--color-theme-soft),var(--color-theme-soft))] text-ink [&_svg]:text-theme' : 'text-muted'),
+              ? 'grad-theme text-on-theme'
+              : cn('bg-glass-strong [backdrop-filter:var(--glass-filter)]', done ? 'bg-[linear-gradient(var(--color-theme-soft),var(--color-theme-soft))] text-ink [&_svg]:text-theme-fg' : 'text-muted'),
           )
           return (
             <li key={step.label} aria-current={active ? 'step' : undefined} className={cn('min-w-0 flex-1', !first && '-ml-2.5')} style={chevron(first, last)}>

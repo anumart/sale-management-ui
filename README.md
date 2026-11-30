@@ -1,6 +1,6 @@
 # sale-management-ui
 
-Front-end for the Sale Management system (property sales dashboard).
+Front-end for the Sale Management system (flower sales and operations).
 
 | Technology | Purpose |
 |------------|---------|

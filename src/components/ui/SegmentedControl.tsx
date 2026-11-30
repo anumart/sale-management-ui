@@ -98,7 +98,7 @@ function MaskSegmentedControl<V extends string>({ value, options, onChange, size
       {rect && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex gap-0.5 rounded-full grad-success p-1 text-on-success motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-0 flex gap-0.5 rounded-full grad-primary p-1 text-on-primary motion-reduce:transition-none"
           style={{
             clipPath: `inset(4px ${rect.right}px 4px ${rect.left}px round 999px)`,
             transition: ready ? `clip-path 560ms ${spring}` : 'none',

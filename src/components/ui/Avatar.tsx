@@ -19,7 +19,7 @@ export function InitialsAvatar({ name, src, tint = 'grad-primary', className }: 
   if (src && !failed)
     return <img src={src} alt={name} onError={() => setFailed(true)} className={cn('size-10 shrink-0 rounded-full bg-fill object-cover', className)} />
   return (
-    <span role="img" aria-label={name} className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white', tint, className)}>
+    <span role="img" aria-label={name} className={cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold text-white', tint, tint === 'grad-theme' && 'text-on-theme', className)}>
       {initialsOf(name)}
     </span>
   )

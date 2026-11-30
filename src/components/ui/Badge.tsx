@@ -51,6 +51,6 @@ const tones: Record<PillTone, string> = {
 /** Rectangular status label with a border (DESIGN.md §6.7). */
 export function StatusPill({ tone, children }: { tone: PillTone; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center rounded-full border border-transparent px-3 py-0.5 text-sm font-semibold', tones[tone])}>{children}</span>
+    <span className={cn('inline-flex items-center rounded-full border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap', tones[tone])}>{children}</span>
   )
 }

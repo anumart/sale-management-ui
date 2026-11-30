@@ -21,7 +21,7 @@ function Stat({ icon, label, value }: { icon: ReactNode; label: string; value: R
       <span className="grid size-10 shrink-0 place-items-center rounded-[0.85rem] bg-fill text-dark [&>svg]:size-[1.15rem]">{icon}</span>
       <div className="min-w-0">
         <p className="text-xs text-muted">{label}</p>
-        <p className="truncate text-base font-semibold tabular-nums">{value}</p>
+        <p className="text-base font-semibold tabular-nums">{value}</p>
       </div>
     </div>
   )
@@ -171,10 +171,10 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
         subtitle={`จุดรับสินค้า ${routes.length} จุด · ใช้งาน ${activeRouteCount} จุด`}
       />
 
-      <div className="mb-6 grid overflow-hidden rounded-card glass shadow-card lg:grid-cols-[1.1fr_1.4fr]">
-        <div className="flex flex-col gap-5 border-b border-line p-6 lg:border-r lg:border-b-0 xl:p-7">
+      <div className="mb-6 grid grid-cols-1 overflow-hidden rounded-card glass shadow-card lg:grid-cols-[1.1fr_1.4fr]">
+        <div className="flex min-w-0 flex-col gap-5 border-b border-line p-6 lg:border-r lg:border-b-0 xl:p-7">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <span className="grid size-14 shrink-0 place-items-center rounded-[1.1rem] bg-primary-soft text-primary-fg [&>svg]:size-6">
                 <IconFactory />
               </span>
