@@ -1,7 +1,7 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye, IconPlus } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { IconPlus } from '@/components/icons'
+import { Button, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText } from '@/lib/criteria'
 import { formatDateTime } from '@/lib/format'
@@ -11,6 +11,9 @@ import type { RunSheet, RunSheetStatus } from './types'
 import { runSheetStatusLabel, runSheetStatusTone } from './utils'
 
 const statusOrder: RunSheetStatus[] = ['draft', 'printed', 'in_progress', 'completed']
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -22,7 +25,6 @@ interface Criteria {
 }
 
 const emptyCriteria: Criteria = { query: '', status: 'all', vehicleIds: [], routeIds: [], runFrom: '', runTo: '' }
-const pageSize = 10
 
 export function RunSheetsListPage() {
   const navigate = useNavigate()
@@ -84,18 +86,22 @@ export function RunSheetsListPage() {
   const inProgressCount = runSheets.filter((rs) => rs.status === 'in_progress').length
 
   const columns: DataTableColumn<RunSheet>[] = [
-    { key: 'runSheetNumber', label: 'เลขที่ใบวิ่งรถ', sortValue: (rs) => rs.runSheetNumber, render: (rs) => <span className="font-medium">{rs.runSheetNumber}</span> },
+    {
+      key: 'runSheetNumber',
+      label: 'ใบวิ่งรถ',
+      sortValue: (rs) => rs.runSheetNumber,
+      render: (rs) => (
+        <>
+          <p><Link to="/logistics/run-sheets/$runSheetId" params={{ runSheetId: rs.id }} className="font-semibold hover:underline">{rs.runSheetNumber}</Link></p>
+          <p className="text-sm text-muted">{vehicleRouteById(rs.vehicleRouteId)?.routeName}</p>
+        </>
+      ),
+    },
     {
       key: 'vehicle',
       label: 'รถ',
       sortValue: (rs) => (vehicleById(rs.vehicleId)?.code ?? '').toLowerCase(),
       render: (rs) => <span className="whitespace-nowrap">{vehicleById(rs.vehicleId)?.code}</span>,
-    },
-    {
-      key: 'route',
-      label: 'เส้นทาง',
-      sortValue: (rs) => (vehicleRouteById(rs.vehicleRouteId)?.routeName ?? '').toLowerCase(),
-      render: (rs) => vehicleRouteById(rs.vehicleRouteId)?.routeName,
     },
     {
       key: 'runDate',
@@ -104,7 +110,7 @@ export function RunSheetsListPage() {
       render: (rs) => <span className="whitespace-nowrap">{formatDateTime(rs.runDate)}</span>,
     },
     {
-      key: 'stops',
+      key: 'stops', headerClassName: wideOnly, cellClassName: wideOnly,
       label: 'จุดจอด',
       sortValue: (rs) => rs.stops.length,
       render: (rs) => (
@@ -125,8 +131,8 @@ export function RunSheetsListPage() {
   return (
     <>
       <PageHeading section="ขนส่ง" title="ใบวิ่งรถ" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="ใบวิ่งรถทั้งหมด"
           subtitle="จับคู่ใบกระดาษที่คนขับนำกลับมาด้วยเลขที่ใบวิ่งรถ (พิมพ์อยู่ด้านบน) แล้วบันทึกจำนวนที่รับจริง"
           action={
@@ -176,32 +182,17 @@ export function RunSheetsListPage() {
           </div>
         )}
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={filtered}
           rowKey={(rs) => rs.id}
           defaultSort={{ key: 'runDate', dir: 'desc' }}
-          pageSize={pageSize}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบใบวิ่งรถ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'สร้างใบวิ่งรถเพื่อรวมการรับของสำหรับรถแต่ละคัน'}
-          renderActions={(rs) => (
-            <Button
-              size="sm"
-              variant="soft"
-              iconOnly
-              outlined
-              aria-label="ดู"
-              tooltip="ดู"
-              onClick={() => navigate({ to: '/logistics/run-sheets/$runSheetId', params: { runSheetId: rs.id } })}
-            >
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

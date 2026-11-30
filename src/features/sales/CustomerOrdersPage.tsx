@@ -1,8 +1,8 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEdit, IconEye, IconInbox, IconPlus } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, Modal, MultiSelectList, Select, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { IconEdit, IconInbox, IconPlus } from '@/components/icons'
+import { Button, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, Modal, MultiSelectList, Select, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { useProductionStore } from '@/features/production/store'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText, sumCounts } from '@/lib/criteria'
@@ -23,6 +23,9 @@ const filterStages: Record<StageFilter, CustomerOrderStage[] | null> = {
   ready: ['ready'],
   done: ['delivered', 'cancelled'],
 }
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -99,7 +102,6 @@ const importStatusOrder: EmailImportStatus[] = ['parsed', 'needs_review', 'faile
 const linkedLabel: Record<string, string> = { yes: 'สร้างคำสั่งซื้อแล้ว', no: 'ยังไม่มีคำสั่งซื้อ' }
 
 function ImportInbox() {
-  const navigate = useNavigate()
   const imports = useSalesStore((s) => s.imports)
   const orders = useSalesStore((s) => s.orders)
   const runEmailImport = useSalesStore((s) => s.runEmailImport)
@@ -137,7 +139,6 @@ function ImportInbox() {
   }
 
   const columns: DataTableColumn<EmailImport>[] = [
-    { key: 'received', label: 'รับเมื่อ', sortValue: (i) => i.receivedAt, render: (i) => formatDateTime(i.receivedAt) },
     {
       key: 'from',
       label: 'ผู้ส่ง',
@@ -149,15 +150,26 @@ function ImportInbox() {
         </div>
       ),
     },
+    { key: 'received', label: 'รับเมื่อ', sortValue: (i) => i.receivedAt, render: (i) => formatDateTime(i.receivedAt) },
     { key: 'file', label: 'ไฟล์แนบ', sortValue: (i) => i.attachmentName, render: (i) => <span className="text-sm">{i.attachmentName}</span> },
-    { key: 'order', label: 'คำสั่งซื้อ', sortValue: (i) => orders.find((o) => o.id === i.orderId)?.orderNumber ?? '', render: (i) => orders.find((o) => o.id === i.orderId)?.orderNumber ?? '—' },
+    {
+      key: 'order',
+      label: 'คำสั่งซื้อ',
+      sortValue: (i) => orders.find((o) => o.id === i.orderId)?.orderNumber ?? '',
+      render: (i) =>
+        i.orderId ? (
+          <Link to="/sales/orders/$orderId" params={{ orderId: i.orderId }} className="font-semibold hover:underline">{orders.find((o) => o.id === i.orderId)?.orderNumber}</Link>
+        ) : (
+          '—'
+        ),
+    },
     { key: 'status', label: 'สถานะ', sortValue: (i) => i.status, render: (i) => <StatusPill tone={importStatusTone[i.status]}>{importStatusLabel[i.status]}</StatusPill> },
     { key: 'issues', label: 'ปัญหา', sortable: false, render: (i) => <span className="text-sm text-muted">{i.issues.join(' · ') || '—'}</span> },
   ]
 
   return (
-    <Card className="mb-6">
-      <CardHeader
+    <section className="mb-8">
+      <SectionHeading
         title="นำเข้าจากอีเมล"
         subtitle="ระบบอ่านกล่องอีเมลคำสั่งซื้อทุกเช้าเวลา 06:00 และอ่านไฟล์แนบตาม format ของลูกค้าแต่ละราย"
         action={
@@ -183,7 +195,7 @@ function ImportInbox() {
         onClear={clear}
       />
 
-      <DataTable
+      <RecordTable
         columns={columns}
         rows={rows}
         rowKey={(i) => i.id}
@@ -191,16 +203,11 @@ function ImportInbox() {
         pageSize={5}
         page={page}
         onPageChange={setPage}
-        paginationVariant="jump"
         emptyTitle="ไม่พบอีเมลที่นำเข้า"
         emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'กด "นำเข้าตอนนี้" เพื่ออ่านกล่องอีเมลคำสั่งซื้อ'}
         renderActions={(i) =>
-          i.orderId ? (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="เปิดคำสั่งซื้อ" tooltip="เปิดคำสั่งซื้อ" onClick={() => navigate({ to: '/sales/orders/$orderId', params: { orderId: i.orderId! } })}>
-              <IconEye />
-            </Button>
-          ) : (
-            <Button size="sm" variant="warning" iconOnly outlined aria-label="กรอกคำสั่งซื้อเอง" tooltip="กรอกคำสั่งซื้อเอง" onClick={() => setAssigning(i)}>
+          !i.orderId && (
+            <Button size="sm" variant="warning" iconOnly round outlined aria-label="กรอกคำสั่งซื้อเอง" tooltip="กรอกคำสั่งซื้อเอง" onClick={() => setAssigning(i)}>
               <IconEdit />
             </Button>
           )
@@ -222,12 +229,11 @@ function ImportInbox() {
         <DateRangePicker label="รับเมื่อ" from={criteria.receivedFrom} to={criteria.receivedTo} onChange={(receivedFrom, receivedTo) => update({ receivedFrom, receivedTo })} />
       </FilterSheet>
       <AssignCustomerModal imp={assigning} onClose={() => setAssigning(null)} />
-    </Card>
+    </section>
   )
 }
 
 export function CustomerOrdersPage() {
-  const navigate = useNavigate()
   const orders = useSalesStore((s) => s.orders)
   const productionOrders = useProductionStore((s) => s.orders)
   const customers = useSalesStore((s) => s.customers)
@@ -284,8 +290,17 @@ export function CustomerOrdersPage() {
   const reviewCount = withStage.filter((r) => r.stage === 'needs_review' || r.stage === 'to_confirm').length
 
   const columns: DataTableColumn<{ order: CustomerOrder; stage: CustomerOrderStage }>[] = [
-    { key: 'number', label: 'เลขที่', sortValue: (r) => r.order.orderNumber, render: (r) => <span className="font-medium">{r.order.orderNumber}</span> },
-    { key: 'customer', label: 'ลูกค้า', sortValue: (r) => customerById(r.order.customerId)?.name ?? '', render: (r) => customerById(r.order.customerId)?.name },
+    {
+      key: 'number',
+      label: 'คำสั่งซื้อ',
+      sortValue: (r) => r.order.orderNumber,
+      render: (r) => (
+        <>
+          <p><Link to="/sales/orders/$orderId" params={{ orderId: r.order.id }} className="font-semibold hover:underline">{r.order.orderNumber}</Link></p>
+          <p className="text-sm text-muted">{customerById(r.order.customerId)?.name}</p>
+        </>
+      ),
+    },
     { key: 'channel', label: 'ช่องทาง', sortValue: (r) => r.order.channel, render: (r) => (
       <div>
         <StatusPill tone={channelTone[r.order.channel]}>{channelLabel[r.order.channel]}</StatusPill>
@@ -294,9 +309,9 @@ export function CustomerOrdersPage() {
     ) },
     { key: 'received', label: 'รับเมื่อ', sortValue: (r) => r.order.receivedAt, render: (r) => formatDateTime(r.order.receivedAt) },
     { key: 'delivery', label: 'ส่งภายใน', sortValue: (r) => r.order.requestedDeliveryDate, render: (r) => formatDate(r.order.requestedDeliveryDate) },
-    { key: 'items', label: 'รายการ', sortValue: (r) => r.order.lines.length, render: (r) => <span className="tabular-nums">{r.order.lines.length}</span> },
+    { key: 'items', headerClassName: wideOnly, cellClassName: wideOnly, label: 'รายการ', sortValue: (r) => r.order.lines.length, render: (r) => <span className="tabular-nums">{r.order.lines.length}</span> },
     { key: 'stage', label: 'สถานะ', sortValue: (r) => r.stage, render: (r) => <StatusPill tone={orderStageTone[r.stage]}>{orderStageLabel[r.stage]}</StatusPill> },
-    { key: 'invoice', label: 'ใบแจ้งหนี้', sortValue: (r) => (r.order.invoiceId ? 1 : 0), render: (r) => (r.order.invoiceId ? <StatusPill tone="success">ออกแล้ว</StatusPill> : '—') },
+    { key: 'invoice', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ใบแจ้งหนี้', sortValue: (r) => (r.order.invoiceId ? 1 : 0), render: (r) => (r.order.invoiceId ? <StatusPill tone="success">ออกแล้ว</StatusPill> : '—') },
   ]
 
   return (
@@ -305,8 +320,8 @@ export function CustomerOrdersPage() {
 
       <ImportInbox />
 
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="คำสั่งซื้อทั้งหมด"
           subtitle={reviewCount > 0 ? `มี ${reviewCount} คำสั่งซื้อรอพนักงานตรวจและยืนยัน` : 'ไม่มีคำสั่งซื้อรอตรวจ'}
           action={
@@ -333,24 +348,17 @@ export function CustomerOrdersPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.order.id}
           defaultSort={{ key: 'received', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบคำสั่งซื้อ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'กดนำเข้าจากอีเมลเพื่อดึงคำสั่งซื้อของวันนี้'}
-          renderActions={(r) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดู" tooltip="ดู" onClick={() => navigate({ to: '/sales/orders/$orderId', params: { orderId: r.order.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

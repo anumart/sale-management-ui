@@ -1,8 +1,8 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye, IconPlus } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { IconPlus } from '@/components/icons'
+import { Button, DateRangePicker, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText, sumCounts } from '@/lib/criteria'
 import { NewVisitModal } from './NewVisitModal'
@@ -11,6 +11,9 @@ import type { ConsignmentVisit, VisitStatus } from './types'
 import { formatDate, visitSoldByProduct, visitStatusLabel, visitStatusTone } from './utils'
 
 const statusOrder: VisitStatus[] = ['draft', 'signed', 'cancelled']
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -26,7 +29,6 @@ const emptyCriteria: Criteria = { query: '', status: 'all', customerIds: [], dri
 const units = (lines: { quantity: number }[]) => lines.reduce((sum, l) => sum + l.quantity, 0)
 
 export function VisitsPage() {
-  const navigate = useNavigate()
   const visits = useSalesStore((s) => s.visits)
   const [open, setOpen] = useState(false)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
@@ -69,21 +71,30 @@ export function VisitsPage() {
   const drafts = visits.filter((v) => v.status === 'draft').length
 
   const columns: DataTableColumn<ConsignmentVisit>[] = [
-    { key: 'number', label: 'เลขที่', sortValue: (v) => v.visitNumber, render: (v) => <span className="font-medium">{v.visitNumber}</span> },
+    {
+      key: 'number',
+      label: 'การเข้าร้าน',
+      sortValue: (v) => v.visitNumber,
+      render: (v) => (
+        <>
+          <p><Link to="/sales/visits/$visitId" params={{ visitId: v.id }} className="font-semibold hover:underline">{v.visitNumber}</Link></p>
+          <p className="text-sm text-muted">{customerById(v.customerId)?.name}</p>
+        </>
+      ),
+    },
     { key: 'date', label: 'วันที่', sortValue: (v) => v.visitDate, render: (v) => formatDate(v.visitDate) },
-    { key: 'shop', label: 'ร้าน', sortValue: (v) => customerById(v.customerId)?.name ?? '', render: (v) => customerById(v.customerId)?.name },
     { key: 'driver', label: 'คนขับ', sortValue: (v) => v.driverName, render: (v) => v.driverName },
     { key: 'sold', label: 'ขายได้', sortValue: (v) => units([...visitSoldByProduct(v).values()].map((q) => ({ quantity: q }))), render: (v) => <span className="tabular-nums">{v.status === 'signed' ? units([...visitSoldByProduct(v).values()].map((q) => ({ quantity: q }))) : '—'}</span> },
-    { key: 'spoiled', label: 'ของเสีย', sortValue: (v) => units(v.spoiled), render: (v) => <span className="tabular-nums">{units(v.spoiled) || '—'}</span> },
-    { key: 'delivered', label: 'ส่งเข้าใหม่', sortValue: (v) => units(v.delivered), render: (v) => <span className="tabular-nums">{units(v.delivered) || '—'}</span> },
+    { key: 'spoiled', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ของเสีย', sortValue: (v) => units(v.spoiled), render: (v) => <span className="tabular-nums">{units(v.spoiled) || '—'}</span> },
+    { key: 'delivered', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ส่งเข้าใหม่', sortValue: (v) => units(v.delivered), render: (v) => <span className="tabular-nums">{units(v.delivered) || '—'}</span> },
     { key: 'status', label: 'สถานะ', sortValue: (v) => v.status, render: (v) => <StatusPill tone={visitStatusTone[v.status]}>{visitStatusLabel[v.status]}</StatusPill> },
   ]
 
   return (
     <>
       <PageHeading section="ขาย" title="เข้าร้าน" subtitle="โจทย์ 2 — คนขับตรวจของที่เหลือ เก็บของเสียกลับ และสแกน LOT ใหม่เข้าร้าน" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="การเข้าร้านทั้งหมด"
           subtitle={drafts > 0 ? `มี ${drafts} ใบที่ร้านยังไม่ได้ลงชื่อ` : undefined}
           action={
@@ -100,7 +111,14 @@ export function VisitsPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect label="สถานะ" value={criteria.status} options={statusOptions} neutralValue="all" onChange={(status) => update({ status })} className="w-full sm:w-64" />
+            <SegmentedControl
+              variant="ink"
+              aria-label="สถานะ"
+              value={criteria.status}
+              options={statusOptions}
+              onChange={(status) => update({ status })}
+              className={listFilterClass}
+            />
           }
           sheetCount={criteria.customerIds.length + criteria.drivers.length + (criteria.dateFrom || criteria.dateTo ? 1 : 0)}
           onOpenSheet={sheet.openSheet}
@@ -110,24 +128,17 @@ export function VisitsPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(v) => v.id}
           defaultSort={{ key: 'date', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบการเข้าร้าน"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
-          renderActions={(v) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="เปิด" tooltip="เปิด" onClick={() => navigate({ to: '/sales/visits/$visitId', params: { visitId: v.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

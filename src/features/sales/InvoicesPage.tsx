@@ -1,7 +1,6 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, DateRangePicker, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { DateRangePicker, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, dateRangeText, inDateRange, matchesText, sumCounts } from '@/lib/criteria'
 import { customerById, useSalesStore } from './store'
@@ -25,7 +24,6 @@ interface Criteria {
 const emptyCriteria: Criteria = { query: '', status: 'all', customerIds: [], sources: [], issuedFrom: '', issuedTo: '', dueFrom: '', dueTo: '' }
 
 export function InvoicesPage() {
-  const navigate = useNavigate()
   const invoices = useSalesStore((s) => s.invoices)
   const orders = useSalesStore((s) => s.orders)
   const reports = useSalesStore((s) => s.reports)
@@ -81,19 +79,18 @@ export function InvoicesPage() {
   const sheetCount = criteria.customerIds.length + criteria.sources.length + (criteria.issuedFrom || criteria.issuedTo ? 1 : 0) + (criteria.dueFrom || criteria.dueTo ? 1 : 0)
 
   const columns: DataTableColumn<Invoice>[] = [
-    { key: 'number', label: 'เลขที่', sortValue: (i) => i.invoiceNumber, render: (i) => <span className="font-medium">{i.invoiceNumber}</span> },
-    { key: 'customer', label: 'ลูกค้า', sortValue: (i) => customerById(i.customerId)?.name ?? '', render: (i) => customerById(i.customerId)?.name },
     {
-      key: 'source',
-      label: 'อ้างอิง',
-      sortValue: (i) => sourceNumber(i) ?? '',
+      key: 'number',
+      label: 'ใบแจ้งหนี้',
+      sortValue: (i) => i.invoiceNumber,
       render: (i) => (
-        <div>
-          <p>{sourceNumber(i)}</p>
-          <p className="text-sm text-muted">{sourceLabel[i.source]}</p>
-        </div>
+        <>
+          <p><Link to="/sales/invoices/$invoiceId" params={{ invoiceId: i.id }} className="font-semibold hover:underline">{i.invoiceNumber}</Link></p>
+          <p className="text-sm text-muted">{sourceLabel[i.source]} {sourceNumber(i)}</p>
+        </>
       ),
     },
+    { key: 'customer', label: 'ลูกค้า', sortValue: (i) => customerById(i.customerId)?.name ?? '', render: (i) => customerById(i.customerId)?.name },
     { key: 'issued', label: 'ออกเมื่อ', sortValue: (i) => i.issuedAt, render: (i) => formatDate(i.issuedAt) },
     { key: 'due', label: 'ครบกำหนด', sortValue: (i) => i.dueDate, render: (i) => formatDate(i.dueDate) },
     { key: 'total', label: 'ยอดรวม', sortValue: (i) => invoiceTotal(i), render: (i) => <span className="tabular-nums">{formatBaht(invoiceTotal(i))}</span> },
@@ -103,8 +100,8 @@ export function InvoicesPage() {
   return (
     <>
       <PageHeading section="ขาย" title="ใบแจ้งหนี้" subtitle="ขายขาดคิดเงินจากคำสั่งซื้อ ส่วนร้านฝากขายคิดเงินหลังยืนยันรายงานยอดขายแล้ว" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="ใบแจ้งหนี้ทั้งหมด"
           subtitle={`ค้างชำระ ${formatBaht(outstanding)}`}
         />
@@ -115,7 +112,14 @@ export function InvoicesPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect label="สถานะ" value={criteria.status} options={statusOptions} neutralValue="all" onChange={(status) => update({ status })} className="w-full sm:w-64" />
+            <SegmentedControl
+              variant="ink"
+              aria-label="สถานะ"
+              value={criteria.status}
+              options={statusOptions}
+              onChange={(status) => update({ status })}
+              className={listFilterClass}
+            />
           }
           sheetCount={sheetCount}
           onOpenSheet={sheet.openSheet}
@@ -125,24 +129,17 @@ export function InvoicesPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(i) => i.id}
           defaultSort={{ key: 'issued', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบใบแจ้งหนี้"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
-          renderActions={(i) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดู" tooltip="ดู" onClick={() => navigate({ to: '/sales/invoices/$invoiceId', params: { invoiceId: i.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

@@ -1,19 +1,22 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye, IconPlus } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, FilterSelect, ListToolbar, StatusPill, type DataTableColumn } from '@/components/ui'
+import { IconPlus } from '@/components/icons'
+import { Button, FilterSelect, ListToolbar, StatusPill, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
 import { formatDateTime } from '@/lib/format'
 import { useSalesStore } from '@/features/sales/store'
 import { formatDate } from '@/features/sales/utils'
 import { useDeliveryStore } from './deliveryStore'
-import { sheetStatus, sheetStatusLabel, sheetStatusTone, sheetTypeLabel, sheetTypeTone } from './deliveryUtils'
+import { sheetStatus, sheetStatusLabel, sheetStatusTone, sheetTypeLabel } from './deliveryUtils'
 import { vehicleById } from './store'
 import type { DeliverySheet, DeliverySheetStatus, DeliverySheetType } from './types'
 
 const statusOrder: DeliverySheetStatus[] = ['draft', 'printed', 'completed', 'cancelled']
 const typeOrder: DeliverySheetType[] = ['consignment_route', 'direct']
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -46,8 +49,17 @@ export function DeliverySheetsListPage() {
   const hasCriteria = !!criteria.query || criteria.status !== 'all' || criteria.type !== 'all'
 
   const columns: DataTableColumn<Row>[] = [
-    { key: 'number', label: 'เลขที่', sortValue: (r) => r.sheet.sheetNumber, render: (r) => <span className="font-medium">{r.sheet.sheetNumber}</span> },
-    { key: 'type', label: 'แบบ', sortValue: (r) => r.sheet.sheetType, render: (r) => <StatusPill tone={sheetTypeTone[r.sheet.sheetType]}>{sheetTypeLabel[r.sheet.sheetType]}</StatusPill> },
+    {
+      key: 'number',
+      label: 'ใบส่งของ',
+      sortValue: (r) => r.sheet.sheetNumber,
+      render: (r) => (
+        <>
+          <p><Link to="/logistics/delivery-sheets/$sheetId" params={{ sheetId: r.sheet.id }} className="font-semibold hover:underline">{r.sheet.sheetNumber}</Link></p>
+          <p className="text-sm text-muted">{sheetTypeLabel[r.sheet.sheetType]}</p>
+        </>
+      ),
+    },
     { key: 'date', label: 'วันส่ง', sortValue: (r) => r.sheet.deliveryDate, render: (r) => formatDate(r.sheet.deliveryDate) },
     { key: 'vehicle', label: 'รถ / คนขับ', sortValue: (r) => vehicleById(r.sheet.vehicleId)?.code ?? '', render: (r) => (
       <div>
@@ -56,15 +68,15 @@ export function DeliverySheetsListPage() {
       </div>
     ) },
     { key: 'stops', label: 'จุดส่ง', sortValue: (r) => r.sheet.stops.length, render: (r) => <span className="tabular-nums">{r.sheet.stops.length}</span> },
-    { key: 'printed', label: 'พิมพ์เมื่อ', sortValue: (r) => r.sheet.printedAt ?? '', render: (r) => (r.sheet.printedAt ? formatDateTime(r.sheet.printedAt) : '—') },
+    { key: 'printed', headerClassName: wideOnly, cellClassName: wideOnly, label: 'พิมพ์เมื่อ', sortValue: (r) => r.sheet.printedAt ?? '', render: (r) => (r.sheet.printedAt ? formatDateTime(r.sheet.printedAt) : '—') },
     { key: 'status', label: 'สถานะ', sortValue: (r) => r.status, render: (r) => <StatusPill tone={sheetStatusTone[r.status]}>{sheetStatusLabel[r.status]}</StatusPill> },
   ]
 
   return (
     <>
       <PageHeading section="ขนส่ง" title="ใบส่งของ" subtitle="เอกสารเที่ยวส่งของ (ขาส่ง) เลือกรถ คนขับ และจุดส่ง แยก 2 แบบ: สายฝากขาย กับส่งตรง" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="ใบส่งของทั้งหมด"
           action={
             <Button onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })}>
@@ -80,16 +92,16 @@ export function DeliverySheetsListPage() {
           onQueryChange={(query) => update({ query })}
           filters={
             <>
-              <FilterSelect
-                label="แบบ"
+              <SegmentedControl
+              variant="ink"
+                aria-label="แบบ"
                 value={criteria.type}
-                neutralValue="all"
                 onChange={(type) => update({ type })}
                 options={[
                   { value: 'all' as const, label: 'ทั้งหมด', count: sumCounts(typeCounts) },
-                  ...typeOrder.map((t) => ({ value: t, label: sheetTypeLabel[t], tone: sheetTypeTone[t], count: typeCounts.get(t) ?? 0 })),
+                  ...typeOrder.map((t) => ({ value: t, label: sheetTypeLabel[t], count: typeCounts.get(t) ?? 0 })),
                 ]}
-                className="w-full sm:w-56"
+                className={listFilterClass}
               />
               <FilterSelect
                 label="สถานะ"
@@ -108,24 +120,17 @@ export function DeliverySheetsListPage() {
           hasCriteria={hasCriteria}
           onClear={clear}
         />
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.sheet.id}
           defaultSort={{ key: 'date', dir: 'desc' }}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ยังไม่มีใบส่งของ"
           emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'กด "ออกใบส่งของ" เพื่อสร้างเที่ยวส่งของ'}
-          renderActions={(r) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดู" tooltip="ดู" onClick={() => navigate({ to: '/logistics/delivery-sheets/$sheetId', params: { sheetId: r.sheet.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
     </>
   )
 }

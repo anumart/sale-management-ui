@@ -1,7 +1,6 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, StatusPill, type DataTableColumn } from '@/components/ui'
+import { StatusPill, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { getFinishedGoods } from '@/features/catalog/store'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import type { FinishedGood } from '@/features/procurement/types'
@@ -31,21 +30,32 @@ function InventoryTable() {
   ]
 
   return (
-    <Card className="mb-6">
-      <CardHeader title="สต็อกสินค้าสำเร็จรูป" subtitle="จองให้คำสั่งซื้อ = LOT ที่ผลิตให้คำสั่งซื้อของลูกค้า (โจทย์ 1) ส่วนสต็อกว่างส่งไปร้านฝากขายได้ (โจทย์ 2)" />
-      <DataTable columns={columns} rows={getFinishedGoods()} rowKey={(fg) => fg.id} emptyTitle="ยังไม่มีสินค้าสำเร็จรูป" />
-    </Card>
+    <section className="mb-8">
+      <SectionHeading title="สต็อกสินค้าสำเร็จรูป" subtitle="จองให้คำสั่งซื้อ = LOT ที่ผลิตให้คำสั่งซื้อของลูกค้า (โจทย์ 1) ส่วนสต็อกว่างส่งไปร้านฝากขายได้ (โจทย์ 2)" />
+      <RecordTable columns={columns} rows={getFinishedGoods()} rowKey={(fg) => fg.id} emptyTitle="ยังไม่มีสินค้าสำเร็จรูป" />
+    </section>
   )
 }
 
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
+
 export function FinishedGoodsPage() {
-  const navigate = useNavigate()
   const batches = useProductionStore((s) => s.batches)
   const orders = useSalesStore((s) => s.orders)
 
   const columns: DataTableColumn<FinishedGoodsBatch>[] = [
-    { key: 'batchNumber', label: 'LOT', sortValue: (b) => b.batchNumber, render: (b) => <span className="font-medium">{b.batchNumber}</span> },
-    { key: 'fg', label: 'สินค้าสำเร็จรูป', sortValue: (b) => (finishedGoodById(b.finishedGoodId)?.name ?? '').toLowerCase(), render: (b) => finishedGoodById(b.finishedGoodId)?.name },
+    {
+      key: 'batchNumber',
+      label: 'LOT',
+      sortValue: (b) => b.batchNumber,
+      render: (b) => (
+        <>
+          <p><Link to="/production/orders/$orderId" params={{ orderId: b.productionOrderId }} className="font-semibold hover:underline">{b.batchNumber}</Link></p>
+          <p className="text-sm text-muted">{finishedGoodById(b.finishedGoodId)?.name}</p>
+        </>
+      ),
+    },
     {
       key: 'qty',
       label: 'คงเหลือ / ผลิตได้',
@@ -57,8 +67,8 @@ export function FinishedGoodsPage() {
       ),
     },
     { key: 'for', label: 'จองให้', sortValue: (b) => b.reservedForOrderId ?? '', render: (b) => (b.reservedForOrderId ? orders.find((o) => o.id === b.reservedForOrderId)?.orderNumber : '—') },
-    { key: 'yield', label: 'อัตราผลผลิต', sortValue: (b) => b.yieldRate, render: (b) => <span className="tabular-nums">{b.yieldRate}%</span> },
-    { key: 'barcode', label: 'บาร์โค้ด', sortValue: (b) => b.barcode, render: (b) => <span className="tabular-nums">{b.barcode}</span> },
+    { key: 'yield', headerClassName: wideOnly, cellClassName: wideOnly, label: 'อัตราผลผลิต', sortValue: (b) => b.yieldRate, render: (b) => <span className="tabular-nums">{b.yieldRate}%</span> },
+    { key: 'barcode', headerClassName: wideOnly, cellClassName: wideOnly, label: 'บาร์โค้ด', sortValue: (b) => b.barcode, render: (b) => <span className="tabular-nums">{b.barcode}</span> },
     { key: 'expiration', label: 'หมดอายุ', sortValue: (b) => b.expirationDate, render: (b) => formatDateTime(b.expirationDate) },
     { key: 'status', label: 'สถานะ', sortValue: (b) => b.status, render: (b) => <StatusPill tone={batchStatusTone[b.status]}>{batchStatusLabel[b.status]}</StatusPill> },
   ]
@@ -69,22 +79,17 @@ export function FinishedGoodsPage() {
 
       <InventoryTable />
 
-      <Card>
-        <CardHeader title="LOT สินค้าสำเร็จรูป" subtitle="ลงทะเบียนเมื่อปิดใบสั่งผลิต ราคาคิดต่อสินค้า LOT จึงใช้เพื่อการติดตามและ FIFO เท่านั้น" />
-        <DataTable
+      <section>
+        <SectionHeading title="LOT สินค้าสำเร็จรูป" subtitle="ลงทะเบียนเมื่อปิดใบสั่งผลิต ราคาคิดต่อสินค้า LOT จึงใช้เพื่อการติดตามและ FIFO เท่านั้น" />
+        <RecordTable
           columns={columns}
           rows={batches}
           rowKey={(b) => b.id}
           defaultSort={{ key: 'expiration', dir: 'asc' }}
           emptyTitle="ยังไม่มี LOT"
           emptyDescription="ปิดใบสั่งผลิตเพื่อลงทะเบียน LOT แรก"
-          renderActions={(b) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดูใบสั่งผลิต" tooltip="ดูใบสั่งผลิต" onClick={() => navigate({ to: '/production/orders/$orderId', params: { orderId: b.productionOrderId } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
     </>
   )
 }

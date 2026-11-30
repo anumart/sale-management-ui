@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { IconChevronLeft, IconChevronRight } from '@/components/icons'
 import { cn } from '@/lib/cn'
 
@@ -24,6 +24,7 @@ const btn =
 
 function JumpPagination({ page, pageCount, onChange, className }: Omit<PaginationProps, 'variant'>) {
   const [draft, setDraft] = useState(String(page))
+  const inputId = useId()
   useEffect(() => setDraft(String(page)), [page])
 
   const commit = () => {
@@ -54,11 +55,11 @@ function JumpPagination({ page, pageCount, onChange, className }: Omit<Paginatio
           commit()
         }}
       >
-        <label htmlFor="pagination-jump" className="text-muted">
+        <label htmlFor={inputId} className="text-muted">
           หน้า
         </label>
         <input
-          id="pagination-jump"
+          id={inputId}
           type="text"
           inputMode="numeric"
           value={draft}

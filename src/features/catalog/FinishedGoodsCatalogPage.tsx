@@ -1,8 +1,8 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEdit, IconEye, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
+import { Button, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import type { FinishedGood } from '@/features/procurement/types'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
@@ -12,6 +12,9 @@ import { toast } from '@/stores/toastStore'
 import { FinishedGoodFormModal } from './FinishedGoodFormModal'
 import { useCatalogStore } from './store'
 import { finishedGoodUsage, categoryPath } from './utils'
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -24,7 +27,6 @@ const emptyCriteria: Criteria = { query: '', active: 'all', categoryIds: [], rec
 const recipeLabel: Record<string, string> = { has: 'มีสูตร', none: 'ยังไม่มีสูตร' }
 
 export function FinishedGoodsCatalogPage() {
-  const navigate = useNavigate()
   const finishedGoods = useCatalogStore((s) => s.finishedGoods)
   const categories = useCatalogStore((s) => s.categories)
   const bomVersions = useCatalogStore((s) => s.bomVersions)
@@ -107,14 +109,16 @@ export function FinishedGoodsCatalogPage() {
             <span className="size-10 shrink-0 rounded-[0.65rem] bg-fill" aria-hidden="true" />
           )}
           <div className="min-w-0">
-            <p className="font-medium">{f.name}</p>
+            <p>
+              <Link to="/catalog/finished-goods/$finishedGoodId" params={{ finishedGoodId: f.id }} className="font-semibold hover:underline">{f.name}</Link>
+            </p>
             <p className="text-sm text-muted tabular-nums">{f.sku}</p>
           </div>
         </div>
       ),
     },
     { key: 'category', label: 'หมวดหมู่', sortValue: (f) => categoryName(f.categoryId), render: (f) => categoryName(f.categoryId) },
-    { key: 'unit', label: 'หน่วยขาย', sortValue: (f) => f.unit, render: (f) => f.unit },
+    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยขาย', sortValue: (f) => f.unit, render: (f) => f.unit },
     { key: 'price', label: 'ราคามาตรฐาน', sortValue: (f) => f.standardPrice, render: (f) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(f.standardPrice)}</span> },
     {
       key: 'bom',
@@ -136,8 +140,8 @@ export function FinishedGoodsCatalogPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="สินค้าสำเร็จรูป" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="สินค้าสำเร็จรูปทั้งหมด"
           subtitle="จัดการข้อมูลสินค้า ราคามาตรฐาน และสูตร (BOM) แบบมีเวอร์ชัน สต็อกและ LOT ดูที่เมนูผลิต"
           action={
@@ -153,17 +157,17 @@ export function FinishedGoodsCatalogPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect
-              label="สถานะ"
+            <SegmentedControl
+              variant="ink"
+              aria-label="สถานะ"
               value={criteria.active}
-              neutralValue="all"
               onChange={(active) => update({ active })}
               options={[
                 { value: 'all', label: 'ทั้งหมด', count: sumCounts(activeCounts) },
-                { value: 'active', label: 'ใช้งาน', tone: 'success', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', tone: 'neutral', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
+                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
               ]}
-              className="w-full sm:w-64"
+              className={listFilterClass}
             />
           }
           sheetCount={criteria.categoryIds.length + criteria.recipe.length}
@@ -174,36 +178,24 @@ export function FinishedGoodsCatalogPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(f) => f.id}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบสินค้าสำเร็จรูป"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มสินค้าเพื่อเริ่มต้น'}
           renderActions={(f) => (
             <>
-              <Button
-                size="sm"
-                variant="soft"
-                iconOnly
-                outlined
-                aria-label="ดูรายละเอียดและสูตร"
-                tooltip="ดูรายละเอียดและสูตร"
-                onClick={() => navigate({ to: '/catalog/finished-goods/$finishedGoodId', params: { finishedGoodId: f.id } })}
-              >
-                <IconEye />
-              </Button>
-              <Button size="sm" variant="soft" iconOnly outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
                 <IconEdit />
               </Button>
               <Button
                 size="sm"
-                variant={f.isActive ? 'warning' : 'accent'}
+                variant={f.isActive ? 'danger' : 'accent'}
                 iconOnly
+                round
                 outlined
                 aria-label={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
                 tooltip={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
@@ -211,13 +203,13 @@ export function FinishedGoodsCatalogPage() {
               >
                 <IconPower />
               </Button>
-              <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(f)}>
+              <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(f)}>
                 <IconTrash />
               </Button>
             </>
           )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}

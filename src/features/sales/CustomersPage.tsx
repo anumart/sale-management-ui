@@ -1,7 +1,6 @@
-import { useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconEye } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, FilterSelect, ListToolbar, StatusPill, type DataTableColumn } from '@/components/ui'
+import { ListToolbar, StatusPill, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
 import { useSalesStore } from './store'
@@ -16,7 +15,6 @@ interface Criteria {
 const emptyCriteria: Criteria = { query: '', type: 'all' }
 
 export function CustomersPage() {
-  const navigate = useNavigate()
   const customers = useSalesStore((s) => s.customers)
   const shopStock = useSalesStore((s) => s.shopStock)
   const orders = useSalesStore((s) => s.orders)
@@ -35,19 +33,20 @@ export function CustomersPage() {
   const unpaid = (c: Customer) => invoices.filter((i) => i.customerId === c.id && i.status === 'issued').reduce((sum, i) => sum + invoiceTotal(i), 0)
 
   const columns: DataTableColumn<Customer>[] = [
-    { key: 'code', label: 'รหัส', sortValue: (c) => c.code, render: (c) => <span className="font-medium">{c.code}</span> },
     {
       key: 'name',
       label: 'ลูกค้า',
       sortValue: (c) => c.name.toLowerCase(),
       render: (c) => (
-        <div>
-          <p className="flex flex-wrap items-center gap-2 font-medium">
-            {c.name}
+        <>
+          <p className="flex flex-wrap items-center gap-2">
+            <Link to="/sales/customers/$customerId" params={{ customerId: c.id }} className="font-semibold hover:underline">{c.name}</Link>
             {c.country && <StatusPill tone="accent">ส่งออก · {c.country}</StatusPill>}
           </p>
-          <p className="text-sm text-muted">{c.contactPerson}</p>
-        </div>
+          <p className="text-sm text-muted">
+            {c.code} · {c.contactPerson}
+          </p>
+        </>
       ),
     },
     { key: 'type', label: 'ประเภท', sortValue: (c) => c.type, render: (c) => <StatusPill tone={customerTypeTone[c.type]}>{customerTypeLabel[c.type]}</StatusPill> },
@@ -64,10 +63,8 @@ export function CustomersPage() {
   return (
     <>
       <PageHeading section="ขาย" title="ลูกค้า" subtitle="ลูกค้าขายขาดสั่งซื้อทางอีเมล ส่วนร้านฝากขายวางสินค้าของเราและจ่ายตามยอดที่ขายได้" />
-      <Card>
-        <CardHeader
-          title="ลูกค้าทั้งหมด"
-        />
+      <section>
+        <SectionHeading title="ลูกค้าทั้งหมด" />
 
         <ListToolbar
           searchLabel="ค้นหาลูกค้า"
@@ -75,17 +72,17 @@ export function CustomersPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect
-              label="ประเภท"
+            <SegmentedControl
+              variant="ink"
+              aria-label="ประเภท"
               value={criteria.type}
-              neutralValue="all"
               onChange={(type) => update({ type })}
               options={[
                 { value: 'all', label: 'ทั้งหมด', count: sumCounts(typeCounts) },
-                { value: 'direct', label: customerTypeLabel.direct, tone: customerTypeTone.direct, count: typeCounts.get('direct') ?? 0 },
-                { value: 'consignment', label: customerTypeLabel.consignment, tone: customerTypeTone.consignment, count: typeCounts.get('consignment') ?? 0 },
+                { value: 'direct', label: customerTypeLabel.direct, count: typeCounts.get('direct') ?? 0 },
+                { value: 'consignment', label: customerTypeLabel.consignment, count: typeCounts.get('consignment') ?? 0 },
               ]}
-              className="w-full sm:w-64"
+              className={listFilterClass}
             />
           }
           resultText={`พบ ${rows.length} จาก ${customers.length} ราย`}
@@ -93,24 +90,17 @@ export function CustomersPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(c) => c.id}
-          defaultSort={{ key: 'code', dir: 'asc' }}
-          pageSize={10}
+          defaultSort={{ key: 'name', dir: 'asc' }}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบลูกค้า"
           emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
-          renderActions={(c) => (
-            <Button size="sm" variant="soft" iconOnly outlined aria-label="ดู" tooltip="ดู" onClick={() => navigate({ to: '/sales/customers/$customerId', params: { customerId: c.id } })}>
-              <IconEye />
-            </Button>
-          )}
         />
-      </Card>
+      </section>
     </>
   )
 }

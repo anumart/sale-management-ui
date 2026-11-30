@@ -1,6 +1,6 @@
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPower, IconWrench } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, StatusPill, type DataTableColumn } from '@/components/ui'
+import { Button, StatusPill, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
@@ -30,8 +30,17 @@ export function LinesPage() {
   }
 
   const columns: DataTableColumn<ProductionLine>[] = [
-    { key: 'code', label: 'รหัส', sortValue: (l) => l.code, render: (l) => <span className="font-medium">{l.code}</span> },
-    { key: 'name', label: 'ชื่อ', sortValue: (l) => l.name, render: (l) => l.name },
+    {
+      key: 'code',
+      label: 'ไลน์ผลิต',
+      sortValue: (l) => l.name,
+      render: (l) => (
+        <>
+          <p><span className="font-semibold">{l.name}</span></p>
+          <p className="text-sm text-muted">{l.code}</p>
+        </>
+      ),
+    },
     { key: 'capacity', label: 'กำลังผลิต / ชั่วโมง', sortValue: (l) => l.capacityPerHour, render: (l) => <span className="tabular-nums">{l.capacityPerHour}</span> },
     {
       key: 'products',
@@ -45,9 +54,9 @@ export function LinesPage() {
   return (
     <>
       <PageHeading section="ผลิต" title="ไลน์ผลิต" />
-      <Card>
-        <CardHeader title="ไลน์ผลิต" subtitle="โรงงานมีไลน์เดียว ระหว่างส่งซ่อมบำรุงจะสร้างใบสั่งผลิตใหม่ไม่ได้" />
-        <DataTable
+      <section>
+        <SectionHeading title="ไลน์ผลิต" subtitle="โรงงานมีไลน์เดียว ระหว่างส่งซ่อมบำรุงจะสร้างใบสั่งผลิตใหม่ไม่ได้" />
+        <RecordTable
           columns={columns}
           rows={lines}
           rowKey={(l) => l.id}
@@ -56,7 +65,7 @@ export function LinesPage() {
             <Button
               size="sm"
               variant={l.status === 'available' ? 'danger' : 'accent'}
-              iconOnly
+              iconOnly round
               outlined
               aria-label={l.status === 'available' ? 'ส่งซ่อมบำรุง' : 'กลับมาใช้งาน'}
               tooltip={l.status === 'available' ? 'ส่งซ่อมบำรุง' : 'กลับมาใช้งาน'}
@@ -66,7 +75,7 @@ export function LinesPage() {
             </Button>
           )}
         />
-      </Card>
+      </section>
     </>
   )
 }

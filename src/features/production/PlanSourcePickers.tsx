@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { IconChevronLeft, IconChevronRight, IconPlus } from '@/components/icons'
-import { Button, DataTable, DatePicker, DeltaBadge, Select, StatusPill, Tabs, TextField, type DataTableColumn } from '@/components/ui'
+import { Button, DatePicker, DeltaBadge, Select, StatusPill, Tabs, TextField, type DataTableColumn, RecordTable } from '@/components/ui'
 import { controlClass } from '@/components/ui/FormField'
 import { cn } from '@/lib/cn'
 import { getFinishedGoods } from '@/features/catalog/store'
@@ -128,7 +128,7 @@ function RouteEstimatePane({ date, routeId }: { date: string; routeId: string })
       <p className="mb-3 text-sm text-muted">
         {label} · {estimate.estimateNumber} · ปรับจำนวนที่จะผลิตได้ (เช่น หักของที่มีในสต็อก) ไม่กระทบยอดประเมิน
       </p>
-      <DataTable
+      <RecordTable
         columns={columns}
         rows={rows}
         rowKey={(r) => r.fgId}
@@ -236,7 +236,7 @@ export function OrderPicker() {
   return (
     <>
       <DateNav date={date} onChange={setDate} clearable />
-      <DataTable
+      <RecordTable
         columns={columns}
         rows={rows}
         rowKey={(o) => o.id}

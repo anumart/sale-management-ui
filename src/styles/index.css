@@ -29,8 +29,8 @@
   --text-control: 0.875rem; /* 14px — buttons, tabs, labels, links */
   --text-control--line-height: 1.45;
 
-  /* Surfaces & text ("Blush Orbit": flat warm gray page, white cards) */
-  --color-bg: #f1eeec;
+  /* Surfaces & text ("Blush Orbit": flat light gray page, white cards) */
+  --color-bg: #f0f0f1;
   --color-surface: #ffffff;
   --color-glass: rgb(255 255 255 / 0.84);
   --color-glass-strong: rgb(255 250 248 / 0.9);

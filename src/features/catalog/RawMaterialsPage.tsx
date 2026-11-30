@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, FilterSelect, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn } from '@/components/ui'
+import { Button, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import type { RawMaterial } from '@/features/procurement/types'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
@@ -10,6 +10,9 @@ import { toast } from '@/stores/toastStore'
 import { RawMaterialFormModal } from './RawMaterialFormModal'
 import { useCatalogStore } from './store'
 import { rawMaterialUsage, categoryPath } from './utils'
+
+/** Columns dropped first when the table gets narrow */
+const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
@@ -111,22 +114,21 @@ export function RawMaterialsPage() {
   }
 
   const columns: DataTableColumn<RawMaterial>[] = [
-    { key: 'sku', label: 'รหัส', sortValue: (r) => r.sku, render: (r) => <span className="whitespace-nowrap tabular-nums">{r.sku}</span> },
     {
       key: 'name',
       label: 'วัตถุดิบ',
       sortValue: (r) => r.nameTh.toLowerCase(),
       render: (r) => (
         <>
-          <p className="font-medium">{r.nameTh}</p>
-          {r.nameEn && <p className="text-sm text-muted">{r.nameEn}</p>}
+          <p className="font-semibold">{r.nameTh}</p>
+          <p className="text-sm text-muted tabular-nums">{[r.sku, r.nameEn].filter(Boolean).join(' · ')}</p>
           {(r.grade || r.size || r.color) && <p className="text-sm text-muted">{[r.grade && `เกรด ${r.grade}`, r.size, r.color].filter(Boolean).join(' · ')}</p>}
         </>
       ),
     },
     { key: 'category', label: 'หมวดหมู่', sortValue: (r) => categoryName(r.categoryId), render: (r) => categoryName(r.categoryId) },
-    { key: 'family', label: 'ตระกูล', sortValue: (r) => familyName(r.familyId), render: (r) => familyName(r.familyId) },
-    { key: 'unit', label: 'หน่วยฐาน', sortValue: (r) => r.unit, render: (r) => r.unit },
+    { key: 'family', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ตระกูล', sortValue: (r) => familyName(r.familyId), render: (r) => familyName(r.familyId) },
+    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยฐาน', sortValue: (r) => r.unit, render: (r) => r.unit },
     {
       key: 'sellable',
       label: 'ขายตรง',
@@ -145,8 +147,8 @@ export function RawMaterialsPage() {
   return (
     <>
       <PageHeading section="ข้อมูลหลัก" title="วัตถุดิบ" />
-      <Card>
-        <CardHeader
+      <section>
+        <SectionHeading
           title="วัตถุดิบทั้งหมด"
           subtitle="ระดับ SKU — เกรดหรือขนาดที่ต่างกันเป็นคนละรายการ ราคาและหน่วยที่ซื้ออยู่ที่ซัพพลายเออร์"
           action={
@@ -162,17 +164,17 @@ export function RawMaterialsPage() {
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
-            <FilterSelect
-              label="สถานะ"
+            <SegmentedControl
+              variant="ink"
+              aria-label="สถานะ"
               value={criteria.active}
-              neutralValue="all"
               onChange={(active) => update({ active })}
               options={[
                 { value: 'all', label: 'ทั้งหมด', count: sumCounts(activeCounts) },
-                { value: 'active', label: 'ใช้งาน', tone: 'success', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', tone: 'neutral', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
+                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
               ]}
-              className="w-full sm:w-64"
+              className={listFilterClass}
             />
           }
           sheetCount={criteria.categoryIds.length + criteria.familyIds.length + criteria.sellable.length + criteria.stock.length}
@@ -183,25 +185,24 @@ export function RawMaterialsPage() {
           onClear={clear}
         />
 
-        <DataTable
+        <RecordTable
           columns={columns}
           rows={rows}
           rowKey={(r) => r.id}
-          pageSize={10}
           page={page}
           onPageChange={setPage}
-          paginationVariant="jump"
           emptyTitle="ไม่พบวัตถุดิบ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มวัตถุดิบเพื่อเริ่มต้น'}
           renderActions={(r) => (
             <>
-              <Button size="sm" variant="soft" iconOnly outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(r)}>
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(r)}>
                 <IconEdit />
               </Button>
               <Button
                 size="sm"
-                variant={r.isActive ? 'warning' : 'accent'}
+                variant={r.isActive ? 'danger' : 'accent'}
                 iconOnly
+                round
                 outlined
                 aria-label={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
                 tooltip={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
@@ -209,13 +210,13 @@ export function RawMaterialsPage() {
               >
                 <IconPower />
               </Button>
-              <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(r)}>
+              <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(r)}>
                 <IconTrash />
               </Button>
             </>
           )}
         />
-      </Card>
+      </section>
 
       <FilterSheet
         open={sheet.open}
