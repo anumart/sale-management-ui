@@ -16,7 +16,9 @@
 ### 0.1 Base
 - **Base URL**: จาก `VITE_API_URL` **ไม่มี prefix `/api`** (ตัดสินแล้ว 2026-11-01) production = `https://api.ops.bangkokflower.com` เช่น `/suppliers`, `/auth/login` (ค่า default ใน UI `http://localhost:3000/api` ต้องตัด `/api` ออกตอนต่อ backend)
 - **ชื่อ field และ query parameter**: `camelCase` ทั้งหมด (ตัดสินแล้ว 2026-10-31) ค่า enum ยังเป็น `snake_case` ตามชนิดข้อมูลใน UI (เช่น `raw_material`, `in_use`)
-- **ขอบเขตการปรับ**: หัวข้อ 1, 2, 4, 5, 8.1, 9.2, 10, 15.1, 17, 18 ปรับเป็น camelCase และเทียบกับ UI types แล้ว (ดู `docs/master-reconciliation.md` ใน sale-management-api) หัวข้ออื่นยังเป็น `snake_case` เดิม ห้ามถือเป็น contract จนกว่าจะปรับ
+- **ขอบเขตการปรับ**: ทุกหัวข้อเป็น `camelCase` แล้ว (หัวข้อ master 2026-11-01, หัวข้อธุรกรรมและแจ้งเตือน 2026-12-01 ตามชนิดข้อมูลและกติกาใน mock UI)
+- **🆕** = endpoint ที่เพิ่ม/เปลี่ยนรูปแบบเพื่อรองรับสิ่งที่ UI ทำได้แล้ว (รอยืนยันใน D-19)
+- **⚠ D-xx** = ยังรอเจ้าของโปรเจกต์ตัดสิน ดู `sale-management-api/docs/decisions-needed.md` **ห้ามลงมือส่วนนั้นจนกว่าจะมีคำตอบ**
 - **HTTP client**: axios instance `src/lib/http` (ส่ง `Authorization: Bearer <accessToken>` ถ้ามี)
 - **Content type**: `application/json` (ยกเว้น email import ที่เป็น multipart/file)
 - **Mock mode**: requests ถูกตอบโดย Axios adapter ใน `src/mocks/` — ไม่ hit network
@@ -70,7 +72,8 @@ POST /auth/logout
 
 POST /auth/change-password
   Body: { currentPassword, newPassword }
-  200: clears mustChangePassword · 400 รหัส < 8 ตัว
+  200: clears mustChangePassword · 400 รหัส < 8 ตัว หรือรหัสปัจจุบันผิด
+  // ตอนบังคับตั้งรหัสครั้งแรก currentPassword = รหัสชั่วคราว (client ส่งให้)
 ```
 
 ### 1.2 Me & LINE link
@@ -91,7 +94,11 @@ DELETE /me/line
 ### 1.3 Users (admin only) 📝
 ```
 GET    /users?q=&role=&status=active|inactive|locked&page=&limit=
-  200: PaginatedList<User>
+  200: PaginatedList<User>                 // User มี lockedUntil (nullable)
+
+GET    /users/lookup?role=admin|staff|driver|production      // admin, staff
+  200: [{ id, firstName, lastName, phone }]   // เฉพาะบัญชีที่ไม่ inactive เรียงตามชื่อ ไม่แบ่งหน้า
+  400: ไม่ส่ง role หรือ role ผิด
 
 POST   /users
   Body: { firstName, lastName, phone, email?, role }
@@ -182,60 +189,76 @@ POST   /bom-versions/{id}/activate
 
 ## 3. Procurement (FR-PROC) ✅📝
 
+ชนิดข้อมูลอ้างอิง: `PurchasePlan`, `PlanOrderLine`, `PurchaseOrder`, `PurchaseOrderLine` ใน `src/features/procurement/types.ts`
+
 ### 3.1 Purchase Plans (แผนจัดซื้อ)
 ```
-GET    /purchase-plans?status=&source_month=&source_year=&page=&limit=
+GET    /purchase-plans?status=draft|ordered|archived&sourceMonth=&sourceYear=&page=&limit=
 GET    /purchase-plans/{id}
-  // + plan_lines[], plan_raw_materials[], order_lines[]  (saved supplier orders)
+  // PurchasePlan + lines[], rawMaterials[], orderLines[]
 
-POST   /purchase-plans                    // สร้างจาก wizard หน้า 2
-  Body: { name, source_month, source_year,
-          lines: [{ finished_good_id, planned_quantity }],
-          raw_materials: [{ raw_material_id, required_quantity, on_hand_snapshot }] }
+POST   /purchase-plans                    // สร้างจาก wizard
+  Body: { name, sourceMonth, sourceYear,
+          source?, sources?: [sales_history|customer_orders|finished_goods], customerOrderIds?,
+          lines: [{ finishedGoodId, baseSalesQty, adjustmentPct, plannedQuantity }],
+          rawMaterials: [{ rawMaterialId, requiredQuantity, onHandQuantitySnapshot, netRequiredQuantity }] }
+  // plannedQuantity = round(baseSalesQty * (1 + adjustmentPct/100)) · netRequiredQuantity = max(0, required - onHand)
+  // แผนใหม่ status=draft · customerOrderIds → ผูก customerOrder.purchasePlanId
   201: PurchasePlan
 
-PUT    /purchase-plans/{id}
-DELETE /purchase-plans/{id}
+PUT    /purchase-plans/{id}               // ⚠ D-09 กฎแก้ไข/ลบ/เก็บถาวรยังไม่ยืนยัน (SRS FR-PROC-20,21) ห้ามทำ
+DELETE /purchase-plans/{id}               // ⚠ D-09
 
-// ที่มาข้อมูล wizard หน้า 1
-GET    /sales-history?month=&year=&category_id=      // ✅ (mock)
-GET    /sales-history/summary?month=&year=           // totalSales, topProducts, trend
-GET    /purchase-plans/demand?channel=&month=&year=  // คำสั่งซื้อ confirmed ตามเกณฑ์
+// ที่มาข้อมูล wizard
+GET    /sales-history?month=&year=&categoryId=            // ✅ (mock) SalesHistoryRow[] { finishedGoodId, quantitySold, trendPct }
+GET    /sales-history/summary?month=&year=                // totalSales, topProducts, trend
+GET    /purchase-plans/demand?channel=&month=&year=       // คำสั่งซื้อ confirmed ตามเกณฑ์
 
 // ประมาณวัตถุดิบ
-GET    /purchase-plans/{id}/raw-materials?include_suppliers=true
-  // per RM: required_qty, on_hand_snapshot, net_required, suppliers[] ( SupplierRawMaterial + routes)
+GET    /purchase-plans/{id}/raw-materials?includeSuppliers=true
+  // ต่อ RM: requiredQuantity, onHandQuantitySnapshot, netRequiredQuantity, suppliers[] (SupplierRawMaterial + routes)
 
 // บันทึกการสั่งซื้อต่อซัพพลายเออร์ (หลังโทรหา 1 ครั้ง = บันทึก 1 ครั้ง)
 GET    /purchase-plans/{id}/suppliers      // ซัพพลายเออร์ที่ขายวัตถุดิบในแผน + สรุปรายการที่บันทึกแล้ว
 PUT    /purchase-plans/{id}/suppliers/{supplierId}/order-lines
-  Body: { delivery_date, lines: [{ raw_material_id, supplier_route_id, quantity, price_per_supplier_unit }] }
-  // แทนที่รายการทั้งหมดของซัพพลายเออร์รายนี้ในแผน: วัตถุดิบที่ไม่สั่ง (จำนวน 0) ไม่ต้องส่งมา = ไม่มีรายการ
-  // delivery_date = วันรับของที่ตกลงกับซัพพลายเออร์ (บังคับเมื่อมี lines) ใช้กับทุก line ของซัพพลายเออร์นี้ → expected_delivery_date ของ PO
-  // quantity = จำนวนเต็ม > 0 ในหน่วยซัพพลายเออร์ (เช่น มัด) · สั่งเกินยอดที่ต้องซื้อได้ (ไม่ error)
-  200: { order_lines: [...] }
-  400: ไม่มี supplier_route_id / จุดรับไม่ใช่ของซัพพลายเออร์นี้ / จุดรับไม่ active / quantity ไม่ใช่จำนวนเต็ม > 0
-  409: (raw_material + supplier_route) ซ้ำ หรือแผนไม่ใช่ draft
+  Body: { deliveryDate, lines: [{ rawMaterialId, supplierRouteId, quantity, pricePerSupplierUnit }] }
+  // แทนที่รายการทั้งหมดของซัพพลายเออร์รายนี้ในแผน: วัตถุดิบที่ไม่สั่งไม่ต้องส่งมา = ไม่มีรายการ
+  // deliveryDate = yyyy-mm-dd วันรับของที่ตกลงกัน (บังคับเมื่อมี lines) ใช้กับทุก line ของซัพพลายเออร์นี้
+  // quantity = จำนวนเต็ม > 0 ในหน่วยซัพพลายเออร์ · สั่งเกินยอดที่ต้องซื้อได้ (ห้าม error)
+  200: { orderLines: PlanOrderLine[] }     // PlanOrderLine มี id และ savedAt จาก server
+  400: ไม่มี supplierRouteId / จุดรับไม่ใช่ของซัพพลายเออร์นี้ / จุดรับไม่ active / quantity ไม่ใช่จำนวนเต็ม > 0
+  409: (rawMaterial + supplierRoute) ซ้ำ หรือแผนไม่ใช่ draft
 ```
 
 ### 3.2 Purchase Orders
+สถานะ: `ordered → received` หรือ `ordered → cancelled` เท่านั้น ไม่มีการส่ง PO ให้ซัพพลายเออร์
 ```
-GET    /purchase-orders?status=&supplier_id=&supplier_route_id=&plan_id=&page=&limit=
+GET    /purchase-orders?status=&supplierId=&supplierRouteId=&planId=&page=&limit=
 GET    /purchase-orders/{id}               // + lines[]
-PUT    /purchase-orders/{id}
-  Body: { expected_delivery_date, lines: [{ raw_material_id, quantity, price_per_unit }] }
-  // แก้ได้เฉพาะ status=ordered — รวมถึงหลังพิมพ์ใบวิ่งรถแล้ว จนกว่าจะยืนยันรับของ · 409 ถ้า received/cancelled
+
+// 🆕 D-19
+POST   /purchase-orders                    // 📝 PO ที่คีย์เอง ไม่ผูกแผน (planId ว่าง)
+  Body: { supplierId, expectedDeliveryDate, lines: [{ rawMaterialId, supplierRouteId, quantity, pricePerUnit }] }
+  201: PurchaseOrder
 
 POST   /purchase-orders/generate-from-template
-  Body: { plan_id }
-  201: { purchase_orders: [...], total_amount, message }
-  // ระบบ group order_lines ที่บันทึกแล้วโดย supplier_id สร้าง **1 PO ต่อซัพพลายเออร์** (หลายจุดรับก็ยังเป็นใบเดียว) · แต่ละ line มี supplier_route_id (จุดรับ) · status='ordered' · expected_delivery_date = delivery_date ของ order line · ไม่มีการส่ง PO ให้ซัพพลายเออร์
+  Body: { planId }
+  // group orderLines ที่บันทึกแล้วตาม supplierId → 1 PO ต่อซัพพลายเออร์ (หลายจุดรับก็ใบเดียว)
+  // line.supplierRouteId = จุดรับ · status=ordered · expectedDeliveryDate = deliveryDate ของ order line
+  // แผนเปลี่ยนเป็น ordered
+  201: { purchaseOrders: PurchaseOrder[] }
+  409: แผนไม่ใช่ draft หรือยังไม่มีรายการสั่งซื้อ
 
-// ไม่มี send-to-supplier / confirm-supplier — PO ไม่ถูกส่งให้ซัพพลายเออร์ (ตกลงทางโทรศัพท์แล้ว)
-// ordered → received เกิดตอนยืนยันรับของใน run sheet เท่านั้น (POST /run-sheets/{id}/receipt เขียน received_* ลง PO lines)
-POST   /purchase-orders/{id}/cancel                // ordered → cancelled (confirm dialog) · PO ที่อยู่ใน run sheet จะหลุดจากใบนั้น
-  Body: { reason }
+PUT    /purchase-orders/{id}
+  Body: { expectedDeliveryDate, lines: [{ id?, rawMaterialId, supplierRouteId, quantity, pricePerUnit }] }
+  // แก้ได้เมื่อ status=ordered และยังไม่มี line ใดถูกยืนยันรับ (receivedAt ว่างทุกบรรทัด) แม้พิมพ์ใบวิ่งรถแล้ว
+  // line ที่จุดรับเดิมอยู่บนใบวิ่งรถใดแล้ว ยังอยู่ใบเดิม (server คง runSheetId) · totalAmount คำนวณใหม่ที่ server
+  409: received / cancelled / มี line รับแล้ว
+
+POST   /purchase-orders/{id}/cancel        // ordered → cancelled · PO หลุดจากใบวิ่งรถ
+  Body: { reason? }
 ```
+ไม่มี endpoint เปลี่ยนเป็น `received` ตรงๆ เกิดจากการยืนยันรับของในใบวิ่งรถเท่านั้น (หัวข้อ 6.2)
 
 ---
 
@@ -280,8 +303,9 @@ DELETE /supplier-routes/{routeId}
 GET    /vehicles?search=&isActive=&page=&limit=
 GET    /vehicles/{id}
 POST   /vehicles
-  Body: { code, licensePlate, vehicleType, capacityKg, driverName?, driverPhone?, isActive }
-  // driverName/driverPhone ไม่บังคับ (UI Vehicle มีฟิลด์นี้)
+  Body: { code, licensePlate, vehicleType, capacityKg, isActive }
+  // รถไม่มีคนขับประจำ (D-04, 2026-12-01) คนขับเลือกจากบัญชีผู้ใช้ตอนออกใบ
+  // โค้ด API ตอนนี้ยังรับ driverName?/driverPhone? จะลบในรอบสลับข้อมูลหลัก
   // UI ใช้ status: 'active'|'inactive' เดิม -> API ใช้ isActive (UI ต้องปรับตอนต่อ backend)
   409: duplicate code
 PUT    /vehicles/{id}
@@ -309,112 +333,128 @@ PUT    /vehicle-routes/{routeId}/stops/reorder
 
 ---
 
-## 6. Logistics — Run Sheets (ขารับ) ✅📝 (Phase C ⏳)
+## 6. Logistics — Run Sheets (ขารับ) ✅📝
+
+ชนิดข้อมูลอ้างอิง: `RunSheet`, `RunSheetStop` ใน `src/features/logistics/types.ts` · JSON ใช้ `supplierRouteId` (UI เรียก `pickupPointId`)
 
 ### 6.1 Generate & list
 ```
 POST   /vehicle-run-sheets/generate
-  Body: { vehicle_id, vehicle_route_id, driver_user_id, run_date }
-  201: { run_sheet: RunSheetWithStopsAndPOs }
-  // ระบบ query PO status=ordered, วันรับของ ≤ run_date ที่มี line ยังไม่มี run_sheet_id และ line.supplier_route_id ตรงจุดใน route
-  // validate: vehicle active, route active, run_date ตรง run_days, ≥1 stop มี PO
+  Body: { vehicleId, vehicleRouteId, driverUserId, runDate }        // runDate = yyyy-mm-dd
+  201: RunSheet + stops[]
+  // PO ที่เก็บ: status=ordered, expectedDeliveryDate (เฉพาะวันที่) ≤ runDate,
+  //   มี line ที่ runSheetId ว่าง, receivedAt ว่าง และ supplierRouteId เป็นจุดแวะของเส้นทาง
+  // สร้างเฉพาะจุดจอดที่มี PO เรียงตาม sequence ของเส้นทาง · ผูก runSheetId ให้ line เหล่านั้น
+  // driverName/driverPhone = snapshot จากบัญชีผู้ใช้ role=driver ที่ active
+  // runSheetNumber = RS-yyyymmdd-{vehicle.code} ซ้ำในวันเดียวกันต่อท้าย -2, -3
+  // validate: รถ active, เส้นทาง active, runDate ตรง runDays, คนขับถูกต้อง, มีอย่างน้อย 1 จุดที่มี PO
   400: "ไม่มีใบสั่งซื้อสำหรับเส้นทางนี้ในวันที่เลือก" / "วันนี้ไม่ใช่วันที่เส้นทางนี้วิ่ง"
 
-GET    /vehicle-run-sheets?vehicle_id=&driver_user_id=&status=&run_date=&page=&limit=
-GET    /vehicle-run-sheets/{id}           // + stops[] (each + purchase_orders[] + receipt_lines[])
-PUT    /vehicle-run-sheets/{id}           // Draft: notes only
-DELETE /vehicle-run-sheets/{id}
+GET    /vehicle-run-sheets?vehicleId=&driverUserId=&status=&runDate=&page=&limit=
+  // driver เห็นเฉพาะใบของตัวเองที่ไม่ใช่ draft และ response ไม่มีราคา
+GET    /vehicle-run-sheets/{id}
+  // + stops[] { id, sequence, supplierRouteId, receivedNotes, checkedAt, purchaseOrders[] (lines เฉพาะจุดรับนั้น) }
+  // จุดที่ PO ถูกยกเลิกหมดแล้วไม่แสดง
 ```
+UI ยังไม่มีการแก้ไขหรือลบใบวิ่งรถ จึงยังไม่ต้องทำ `PUT`/`DELETE`
 
 ### 6.2 Print & receipt (FLOW 3a/3b)
 ```
-POST   /vehicle-run-sheets/{id}/print
-  // draft → printed (printed_at, printed_by)
-  // 409 ถ้าไม่ใช่ draft
-  200: { run_sheet }
+POST   /vehicle-run-sheets/{id}/print          // draft → printed (printedAt) · แจ้งเตือน runsheet.ready
+  409: ไม่ใช่ draft
 
-POST   /vehicle-run-sheets/{id}/start-receipt
-  // printed → in_progress (returned_at) — explicit เท่านั้น ห้าม auto
-  // 409 ถ้าไม่ใช่ printed
+POST   /vehicle-run-sheets/{id}/start-receipt  // printed → in_progress (returnedAt) explicit เท่านั้น
+  409: ไม่ใช่ printed
 
-POST   /vehicle-run-sheets/{id}/stops/{stop_id}/save-receipt
-  Body: { received_notes?,
-          receipt_lines: [{ receipt_line_id, received_raw_material_id, actual_received_quantity, received_price_per_unit }] }
-  // เฉพาะ in_progress · ต้องกรอกครบทุกบรรทัดของจุดนี้ · ตั้ง stop.checked_at · ไม่เปลี่ยน status ของใบวิ่งรถ
-  // ยืนยันใบวิ่งรถ (record-receipt) ได้เมื่อทุกจุดที่ยังมี PO มี checked_at (409 ถ้ายังเหลือจุดที่ยังไม่ตรวจ)
-  200: { run_sheet }
+POST   /vehicle-run-sheets/{id}/stops/{stopId}/save-receipt       // เฉพาะ in_progress
+  Body: { receivedNotes,
+          lines: [{ purchaseOrderId, purchaseOrderLineId,         // purchaseOrderLineId = null คือบรรทัดที่เพิ่มตอนรับ
+                    receivedRawMaterialId, receivedQuantity, receivedPricePerUnit }] }
+  // ต้องกรอกครบทุกบรรทัดของจุดนี้ · receivedQuantity ≥ 0 (0 = ไม่ได้ของ)
+  // เขียนลง PO line (ค่าที่สั่งไม่ถูกทับ) · วัตถุดิบแทน/เพิ่ม จำกัดเฉพาะที่ซัพพลายเออร์ของ PO ขาย
+  // บรรทัดเพิ่ม: addedAtReceipt=true, quantity=0, ผูก PO แรกของจุด · บันทึกซ้ำ = แทนบรรทัดที่เพิ่มของจุดนั้นทั้งชุด
+  // ตั้ง stop.checkedAt · ไม่เปลี่ยน status ใบวิ่งรถ
+  200: RunSheet
 
-POST   /vehicle-run-sheets/{id}/record-receipt
-  Body: { completed_date,
-          stops: [{ stop_id, received_notes?,
-                   receipt_lines: [{ receipt_line_id, actual_received_quantity }] }] }
-  // validate: ทุก line ต้องมี actual ≥ 0 · ห้ามใบวันหน้า · ทุก stop มี ≥1 line
-  200: { run_sheet, total_ordered, total_received, variance, variance_pct,
-         updated_purchase_orders }        // ⏳ Phase C ค่อยมี updated POs
-  409: "รันชีตไม่พบหรือไม่อยู่ในสถานะ printed/in_progress"
+POST   /vehicle-run-sheets/{id}/record-receipt                    // in_progress → completed
+  // ใช้ค่าที่บันทึกไว้ราย stop · ทุกจุดที่ยังมี PO ต้องมี checkedAt
+  // ตั้ง receivedAt ให้ line บนใบนี้ · PO เป็น received เมื่อ line สุดท้ายของ PO ถูกรับ · ตั้ง completedAt
+  200: RunSheet
+  409: สถานะไม่ใช่ in_progress / ยังมีจุดที่ไม่ได้ตรวจ
 ```
+⚠ D-10 โครงสร้างตารางผลรับของ (PO line กับ `run_sheet_receipt_line` ใน ERD)
 
 ---
 
 ## 7. Logistics — Delivery Sheets (ขาส่ง) ✅📝
 
+ชนิดข้อมูลอ้างอิง: `DeliverySheet`, `DeliveryStop`, `DeliveryLoadLine` · สถานะที่เก็บ `draft | printed | cancelled` ส่วน `completed` คำนวณ:
+ใบ printed ที่ทุกจุดเป็น done หรือ failed (ใบสายฝากขายต้องบันทึกของคืนแล้วด้วย) · จุด done เมื่อคำสั่งซื้อเป็น delivered หรือใบเข้าร้าน signed
+
 ### 7.1 List & candidates
 ```
-GET    /delivery-sheets?delivery_date=&vehicle_id=&driver_user_id=&status=&sheet_type=&page=&limit=
+GET    /delivery-sheets?deliveryDate=&vehicleId=&driverUserId=&status=draft|printed|completed|cancelled&sheetType=&page=&limit=
+GET    /delivery-sheets/{id}              // + loadLines[], stops[] (stop มี status ที่คำนวณแล้ว)
 
-GET    /delivery-sheets/candidates?delivery_date=&sheet_type=consignment_route|direct
-  // direct → { customer_orders: confirmed, ยังไม่ส่ง, ไม่อยู่ในใบเปิดอื่น }
-  // consignment_route → { routes: active routes running วันนั้น + estimate (ถ้ามี) }
+GET    /delivery-sheets/candidates?deliveryDate=&sheetType=consignment_route|direct
+  // direct → { customerOrders: confirmed, ไม่อยู่ในใบเปิด (draft/printed) อื่น }
+  // consignment_route → { routes: สาย active ที่วิ่งวันนั้น + estimate (ถ้ามี) }
 ```
 
 ### 7.2 CRUD & workflow
 ```
 POST   /delivery-sheets
-  Body: { sheet_type, delivery_date, vehicle_id, driver_user_id,
-          consignment_route_id?,   // consignment_route
-          customer_order_ids?,     // direct
-          stops: [{ sequence, customer_id | customer_order_id }],
-          load_lines?: [{ finished_good_id, loaded_quantity, loaded_batch_numbers? }] }
-  // route sheet: stops default จากรoute + load_lines จาก estimate + สร้าง ConsignmentVisit ทุกจุด
+  Body: { sheetType, deliveryDate, vehicleId, driverUserId,
+          consignmentRouteId?,          // sheetType=consignment_route
+          customerOrderIds?: [] }       // sheetType=direct ลำดับใน array = ลำดับจุดส่ง
+  // sheetNumber = DS-yyyymmdd-NNN
+  // route sheet: จุดส่ง = ร้าน active ในสายตามลำดับ · loadLines จาก estimate ที่ไม่ cancelled ของสาย+วันนั้น
+  //   · สร้าง ConsignmentVisit (draft) ทุกจุด
+  // direct: ผูก customerOrder.deliverySheetId
   201: DeliverySheet
-  409: คำสั่งซื้ออยู่ในใบเปิดอื่น / ร้านซ้ำในใบนี้
+  400: ไม่มีจุดส่ง / รถหรือคนขับไม่ถูกต้อง
+  409: คำสั่งซื้ออยู่ในใบเปิดอื่น หรือไม่ใช่ confirmed
 
-GET    /delivery-sheets/{id}
-PUT    /delivery-sheets/{id}
-  // Draft: vehicle, driver, stops, load_lines (order = array order)
-  // Printed: driver_user_id เท่านั้น
-  409: พิมพ์แล้วแก้จุดส่งไม่ได้
+PUT    /delivery-sheets/{id}              // draft: { vehicleId?, driverUserId? } · printed: { driverUserId } เท่านั้น
+  // เปลี่ยนคนขับ → ใบเข้าร้าน draft ของใบนี้เปลี่ยนตาม และแจ้งเตือนคนขับใหม่ถ้าพิมพ์แล้ว
 
-POST   /delivery-sheets/{id}/print
-  // draft → printed · สร้าง notification deliverysheet.ready
-  // 409 ถ้าไม่ใช่ draft
+// 🆕 D-19
+POST   /delivery-sheets/{id}/stops        { customerOrderId } | { customerId }     // draft เท่านั้น
+  409: พิมพ์แล้ว / ร้านซ้ำ / คำสั่งซื้ออยู่ใบอื่น
+// 🆕 D-19
+DELETE /delivery-sheets/{id}/stops/{stopId}                                        // draft · ปล่อยคำสั่งซื้อ/ยกเลิก visit
+// 🆕 D-19
+PUT    /delivery-sheets/{id}/stops/reorder  { stops: [{ id, sequence }] }          // draft
 
-POST   /delivery-sheets/{id}/return
-  Body: { lines: [{ load_line_id, returned_quantity, returned_batch_numbers }] }
-  // consignment_route: บันทึกของคืน → FG stock · sheet completes เมื่อ stops resolved
-  // 409 ถ้าไม่ใช่ consignment_route
+// 🆕 D-19
+PUT    /delivery-sheets/{id}/load-lines   { lines: [{ finishedGoodId, loadedQuantity }] }
+  // route sheet · ⚠ D-11 UI ให้แก้ได้ทั้ง draft และ printed
 
-POST   /delivery-sheets/{id}/stops/{stopId}/complete
-  // pending → done (consignment_visit stop: ต้องมี visit signed)
-  // 409 ถ้า stop ไม่ใช่ pending
+POST   /delivery-sheets/{id}/print        // draft → printed · แจ้งเตือน deliverysheet.ready
+  400: ไม่มีจุดส่ง · 409: ไม่ใช่ draft
 
-POST   /delivery-sheets/{id}/stops/{stopId}/fail
-  Body: { reason }
-  // pending → failed · คืนคำสั่งซื้อเป็นรอส่ง + ยกเลิก unsigned visit
+POST   /delivery-sheets/{id}/return       { lines: [{ finishedGoodId, returnedQuantity }] }
+  // route sheet ที่ printed · ตั้ง returnRecordedAt · ผลต่าง loaded - ส่งร้าน - คืน เป็นคำเตือน ไม่บล็อก
+  409: ไม่ใช่ consignment_route หรือไม่ใช่ printed
 
-POST   /delivery-sheets/{id}/cancel
-  Body: { reason }
-  // เฉพาะยังไม่มี stop done · คืนคำสั่งซื้อ + ยกเลิก unsigned visit
-  // 409: "ยกเลิกไม่ได้ เพราะมีจุดที่ส่งสำเร็จแล้ว"
+POST   /delivery-sheets/{id}/stops/{stopId}/fail   { reason }
+  // เฉพาะใบ printed และจุด pending · คำสั่งซื้อกลับเป็นรอส่ง + ยกเลิก visit ที่ยังไม่ signed
+  400: ไม่มีเหตุผล · 409: สถานะไม่ให้ทำ
+
+POST   /delivery-sheets/{id}/cancel       { reason? }
+  // draft/printed และไม่มีจุด done · ปล่อยคำสั่งซื้อ + ยกเลิก visit
+  409: "ยกเลิกไม่ได้ เพราะมีจุดที่ส่งสำเร็จแล้ว"
 ```
+ไม่มี endpoint "ทำจุดส่งสำเร็จ" เพราะสถานะ done คำนวณจากคำสั่งซื้อ/ใบเข้าร้าน
 
 ### 7.3 Day load & driver jobs
 ```
-GET    /logistics/day-load?delivery_date=&vehicle_id=&driver_user_id=
-  // ใบวิ่งรถ/ใบส่งของอื่นของรถ/คนขับคนเดียวกันในวันนั้น (info ไม่บล็อก)
+GET    /logistics/day-load?deliveryDate=&vehicleId=&driverUserId=
+  // ใบวิ่งรถ/ใบส่งของอื่นของรถหรือคนขับเดียวกันในวันนั้น (ข้อมูลเตือน ไม่บล็อก)
 
-GET    /me/jobs?delivery_date=            // driver only
-  200: { run_sheets: [...], delivery_sheets: [...] }   // own, status∈{printed,completed}, เรียง printedAt, ไม่มีราคา
+GET    /me/jobs?date=                     // driver
+  200: { runSheets: [], deliverySheets: [] }
+  // ของตัวเอง ไม่รวม draft/cancelled เรียงตาม printedAt ใบที่จบแล้วอยู่ท้าย ไม่มีราคา
 ```
 
 ---
@@ -434,59 +474,62 @@ PUT    /consignment-routes/{id}
 
 ### 8.2 Consignment Estimates (ยอดประเมินลงร้าน)
 ```
-GET    /consignment-estimates?delivery_date=&consignment_route_id=&status=&page=&limit=
+GET    /consignment-estimates?deliveryDate=&consignmentRouteId=&status=draft|confirmed|cancelled&page=&limit=
+GET    /consignment-estimates/{id}        // + lines[] { customerId, finishedGoodId, suggestedQuantity, estimatedQuantity }
 
-GET    /consignment-estimates/suggest?delivery_date=&consignment_route_id=
-  200: { lines: [{ customer_id, finished_good_id,
-                   suggested_quantity,
-                   basis: { recent_sales, left_in_shop, last_spoiled } }],
-         other_routes_same_day: [{ customer_id, route_code }] }   // เตือน ไม่บล็อก
+POST   /consignment-estimates             { deliveryDate, consignmentRouteId }
+  // สร้างเป็น draft ไม่มี lines · estimateNumber = CE-yyyymmdd-NNN
+  400: สายปิดใช้งาน / ไม่มีร้าน / "สาย {code} ไม่วิ่งวัน{dayName}"
+  409: "สาย {code} มียอดประเมินวันที่นี้แล้ว" (สาย+วันซ้ำที่ไม่ cancelled)
 
-GET    /consignment-estimates/{id}        // + lines[]
-POST   /consignment-estimates
-  Body: { delivery_date, consignment_route_id,
-          lines: [{ customer_id, finished_good_id, estimated_quantity }] }
-  409: "สาย {routeCode} มียอดประเมินวันที่ {date} แล้ว" (unique route+date non-cancelled)
-  400: "สาย {routeCode} ไม่วิ่งวัน{dayName}" (delivery_date ไม่ตรง days_of_week)
+// 🆕 D-19
+GET    /consignment-estimates/suggest?consignmentRouteId=&customerId=&finishedGoodId=
+  200: { suggestedQuantity }
+  // ค่าเฉลี่ยยอดขายรายสัปดาห์ 4 สัปดาห์ล่าสุด / จำนวนวันที่สายวิ่งต่อสัปดาห์ - ของคงเหลือที่ร้าน ปัดขึ้น ไม่ต่ำกว่า 0
+  // ไม่มีประวัติขาย = 0
 
-PUT    /consignment-estimates/{id}
-  // แก้ได้จนกว่าใบส่งของของสายนั้นจะ printed
-  // 409: "แก้ไม่ได้ ใบส่งของของสายนี้พิมพ์แล้ว"
+// 🆕 D-19
+PUT    /consignment-estimates/{id}        { lines: [{ customerId, finishedGoodId, estimatedQuantity }] }
+  // แทนที่ทั้งชุด · server คำนวณ suggestedQuantity ของบรรทัดใหม่ คงค่าของบรรทัดเดิม
+  409: cancelled หรือ "แก้ไม่ได้ ใบส่งของของสายนี้พิมพ์แล้ว"
 
-POST   /consignment-estimates/{id}/confirm
+POST   /consignment-estimates/{id}/confirm   // draft → confirmed ต้องมีอย่างน้อย 1 บรรทัด > 0
 POST   /consignment-estimates/{id}/cancel
 ```
 
-### 8.3 Production demand & order creation (คู่กับ production)
+### 8.3 Production demand
 ```
-GET    /production/demand?delivery_date=
-  200: { routes: [{ consignment_route, estimate, products: [{ finished_good_id, estimated_total, production_orders: [...] }] }],
-         orders: [{ customer_order, channel, lines, production_orders: [...] }] }
-
-POST   /production-orders/from-estimate/{estimateId}
-  Body: { lines: [{ finished_good_id, planned_quantity, production_line_id }] }
-  // 1 production order ต่อ 1 product
+GET    /production/demand?deliveryDate=
+  200: { routes: [{ consignmentRoute, estimate, products: [{ finishedGoodId, estimatedTotal, productionOrders: [] }] }],
+         orders: [{ customerOrder, productionOrders: [] }] }
 ```
+การสร้างใบสั่งผลิตใช้ `POST /production-orders` (หัวข้อ 15.2) ครั้งละ 1 สินค้า
 
 ---
 
 ## 9. Sales — Customer Orders & Email Import ✅📝
 
 ### 9.1 Customer Orders (คำสั่งซื้อ)
+ชนิดข้อมูลอ้างอิง: `CustomerOrder` ใน `src/features/sales/types.ts`
 ```
-GET    /customer-orders?status=&channel=&customer_id=&requested_delivery_date=&page=&limit=
-GET    /customer-orders/{id}              // + lines[]
-POST   /customer-orders
-  Body: { customer_id, channel: email|phone|platform|manual,
-          platform_name?, platform_order_ref?,
-          requested_delivery_date, received_at?,
-          lines: [{ customer_sku, finished_good_id?, quantity }] }
-  // channel=email → draft (รอคัดกรอง) · อื่น → confirmed ทันที
-  409: duplicate (platform_name, platform_order_ref)
-PUT    /customer-orders/{id}
-POST   /customer-orders/{id}/confirm      // draft → confirmed
-POST   /customer-orders/{id}/deliver      // confirmed → delivered (ตอนส่งสำเร็จ)
-POST   /customer-orders/{id}/cancel       // → cancelled (ยังไม่ delivered)
+GET    /customer-orders?status=&channel=&customerId=&requestedDeliveryDate=&page=&limit=
+GET    /customer-orders/{id}              // + lines[], deliveredLines[]
+
+POST   /customer-orders                   // คีย์เอง/โทร/platform
+  Body: { customerId, channel: phone|platform|manual, platformName?, platformOrderRef?,
+          requestedDeliveryDate, lines: [{ finishedGoodId, quantity }] }
+  201: CustomerOrder status=confirmed     // channel=email สร้างจาก email import เท่านั้น (draft)
+  400: ไม่มีบรรทัด / quantity ≤ 0 / สินค้าซ้ำ / platform ไม่มีชื่อหรือเลขคำสั่งซื้อ
+  409: (platformName, platformOrderRef) ซ้ำ ไม่สนตัวพิมพ์
+
+PUT    /customer-orders/{id}              { requestedDeliveryDate?, lines: [{ id?, customerSku?, finishedGoodId?, quantity }] }
+  // draft เท่านั้น
+POST   /customer-orders/{id}/confirm      // draft → confirmed: มีบรรทัด, จับคู่สินค้าครบ, quantity > 0, สินค้าไม่ซ้ำ
+POST   /customer-orders/{id}/deliver      // confirmed → delivered
+  // ตัด LOT ที่ผลิตให้คำสั่งซื้อนี้ บันทึก deliveredLines { finishedGoodId, quantity, batchNumbers[] } ส่งได้น้อยกว่าที่สั่ง
+  409: ยังไม่มีสินค้าที่ผลิตให้คำสั่งซื้อนี้
+POST   /customer-orders/{id}/cancel       // ยังไม่ delivered
+POST   /customer-orders/{id}/invoice      // ดูหัวข้อ 13
 ```
 
 ### 9.2 SKU mapping (customer รหัสสินค้า → FG)
@@ -498,18 +541,19 @@ PUT    /customers/{id}/sku-maps/{customerSku}
 DELETE /customers/{id}/sku-maps/{customerSku}
 ```
 
-### 9.3 Email Import (นำเข้าจากอีเมล/ไฟล์)
+### 9.3 Email Import (นำเข้าจากอีเมล/ไฟล์) ⏳
 ```
-GET    /email-imports?status=&customer_id=&page=&limit=
+GET    /email-imports?status=parsed|needs_review|failed&customerId=&page=&limit=
 GET    /email-imports/{id}
-POST   /email-imports/upload              // multipart: file, customer_id?
-  Body: multipart/form-data { file, customer_id? }
-  201: EmailImport (status=parsed|needs_review|failed + issues[] + order_id)
+POST   /email-imports/upload              // multipart { file, customerId? }
+  201: EmailImport (status + issues[] + orderId)
+  // จับคู่ลูกค้าจาก sender / importProfile · รหัสที่ไม่มีใน skuMap → needs_review
 
-POST   /email-imports/{id}/create-order
-  // needs_review → map SKU ก่อน → สร้าง CustomerOrder (status=draft)
-  Body: { lines: [{ line_index, finished_good_id }] }   // แก้ mapping
+POST   /email-imports/{id}/create-order   { customerId }
+  // import ที่ยังไม่มี orderId → สร้างคำสั่งซื้อ draft บรรทัดว่าง 1 บรรทัดให้พนักงานกรอก · import เป็น needs_review
+  409: มีคำสั่งซื้อแล้ว
 ```
+การอ่านกล่องอีเมลอัตโนมัติและการอ่านไฟล์จริงยังไม่ได้ออกแบบ (UI จำลอง) ⚠ D-12
 
 ---
 
@@ -534,63 +578,69 @@ DELETE /customers/{id}
 ## 11. Sales — Consignment Visits (ใบเข้าร้าน) ✅📝
 
 ```
-GET    /consignment-visits?visit_date=&customer_id=&status=&delivery_sheet_id=&page=&limit=
-GET    /consignment-visits/{id}           // + lines[]
-POST   /consignment-visits
-  // โดยปกติสร้างจาก delivery sheet (auto) — create manual ได้แต่ควรใช้จาก sheet
-  Body: { customer_id, visit_date, driver_user_id, delivery_sheet_id? }
+GET    /consignment-visits?visitDate=&customerId=&status=draft|signed|cancelled&deliverySheetId=&driverUserId=&page=&limit=
+GET    /consignment-visits/{id}           // + previousBalance[], counted[], spoiled[], delivered[]
+POST   /consignment-visits                { customerId, visitDate, driverUserId }
+  // visitNumber = VIS-yyyy-NNNN · previousBalance = snapshot ยอดคงเหลือร้าน
+  409: ร้านมีใบ draft อยู่แล้ว (ไม่ใช้กฎนี้กับใบที่สร้างจากใบส่งของ)
 
-POST   /consignment-visits/{id}/sign
-  Body: { signed_by }
-  // draft → signed · บันทึก lines (previous_balance/counted/spoiled/delivered) ที่สแกน
-
-POST   /consignment-visits/{id}/cancel    // → cancelled (ส่งไม่ได้/ใบส่งของยกเลิก)
-
-// lines ถูกส่งตอน sign:
-// Body: { signed_by, lines: [{ kind: previous_balance|counted|spoiled|delivered,
-//                              finished_good_id, batch_number?, barcode?, quantity }] }
+// 🆕 D-19
+POST   /consignment-visits/{id}/scan      { mode: counted|spoiled|delivered, code, quantity }   // code = barcode หรือ batchNumber
+  // delivered: ต้องเป็น LOT สินค้า ที่ available ไม่ถูกจอง และไม่เกินคงเหลือ
+  // counted/spoiled: ต้องอยู่ใน previousBalance และ counted+spoiled ไม่เกินยอดเดิม
+  200: ConsignmentVisit
+// 🆕 D-19
+PUT    /consignment-visits/{id}/lines     { mode, batchNumber, quantity }       // แก้จำนวน, 0 = ลบ
+POST   /consignment-visits/{id}/sign      { signedBy }                          // draft → signed
+  // ตัดสต็อก LOT ตาม delivered · ยอดคงเหลือร้าน = counted + delivered
+  400: ไม่มีชื่อผู้ลงนาม · 409: ไม่ใช่ draft / สต็อก LOT ไม่พอ
+POST   /consignment-visits/{id}/cancel    // draft → cancelled
 ```
+driver ใช้ได้เฉพาะใบของตัวเอง ⚠ D-13 (บันทึกสแกนทีละรายการ หรือส่งทั้งใบตอนลงชื่อ)
 
 ---
 
 ## 12. Sales — Sales Reports (ยอดขายจากร้าน) ✅📝
 
 ```
-GET    /sales-reports?customer_id=&status=&period_from=&period_to=&page=&limit=
-GET    /sales-reports/{id}                // + lines[]
-POST   /sales-reports
-  Body: { customer_id, period_from, period_to, note?,
-          lines: [{ finished_good_id, reported_quantity }] }
-PUT    /sales-reports/{id}
-POST   /sales-reports/{id}/confirm        // pending → confirmed (confirmed_quantity ยืนยัน)
-POST   /sales-reports/{id}/invoice        // confirmed → invoiced (สร้าง Invoice)
+GET    /sales-reports?customerId=&status=pending|confirmed|invoiced&periodFrom=&periodTo=&page=&limit=
+GET    /sales-reports/{id}                // + lines[] { finishedGoodId, reportedQuantity, confirmedQuantity }
+POST   /sales-reports                     { customerId, periodFrom, periodTo, lines: [{ finishedGoodId, reportedQuantity }] }
+  // reportNumber = SR-yyyy-NNNN · status=pending
+PUT    /sales-reports/{id}                { note?, lines?: [{ finishedGoodId, confirmedQuantity }] }   // pending
+POST   /sales-reports/{id}/confirm        // confirmedQuantity ที่ว่าง = reportedQuantity
+POST   /sales-reports/{id}/invoice        // confirmed → invoiced (หัวข้อ 13)
 ```
+เกณฑ์ส่วนต่างระหว่างยอดคาดกับยอดรายงาน (UI `tolerancePct` = 5) ยังไม่ตกลง ⚠ D-14
 
 ---
 
 ## 13. Sales — Invoices (ใบแจ้งหนี้) ✅📝
 
 ```
-GET    /invoices?customer_id=&source=&status=&issued_from=&issued_to=&page=&limit=
-GET    /invoices/{id}                     // + lines[]
-POST   /invoices
-  Body: { customer_id, source: customer_order|sales_report, source_id,
-          issued_at, due_date, lines: [{ finished_good_id, quantity, unit_price }] }
-PUT    /invoices/{id}
-POST   /invoices/{id}/record-payment
-  Body: { paid_at }
-  // issued → paid
+GET    /invoices?customerId=&source=customer_order|sales_report&status=issued|paid&issuedFrom=&issuedTo=&page=&limit=
+GET    /invoices/{id}                     // + lines[] { finishedGoodId, quantity, unitPrice }
+// 🆕 D-19
+POST   /customer-orders/{id}/invoice      // confirmed|delivered และยังไม่มีใบ
+  // delivered: จำนวนตาม deliveredLines · confirmed: min(สั่ง, ของที่พร้อม) ตัดบรรทัด 0
+POST   /sales-reports/{id}/invoice        // จำนวนตาม confirmedQuantity ตัดบรรทัด 0
+  // invoiceNumber = INV-yyyy-NNNN · dueDate = issuedAt + 30 วัน · status=issued
+  201: Invoice · 409: ออกแล้ว / ไม่มีรายการให้ออก
+POST   /invoices/{id}/record-payment      { paidAt? }       // issued → paid
 ```
+ใบแจ้งหนี้สร้างจากคำสั่งซื้อหรือรายงานขายเท่านั้น · ⚠ D-15 ที่มาของ unitPrice และ GP ของฝากขาย **ห้ามเดา**
 
 ---
 
 ## 14. Sales — Consignment Performance (สรุปผลฝากขาย) ✅
 
 ```
-GET    /sales/performance?period_from=&period_to=&consignment_route_id=
-  200: { routes: [{ route, delivered, sold, spoiled, waste_pct, rank }],
-         settings_applied: { waste_warn_percent, waste_danger_percent, waste_min_delivered } }
+GET    /sales/performance?periodFrom=&periodTo=&consignmentRouteId=
+  200: { routes: [{ route, delivered, sold, spoiled, wastePct, rank }],
+         settingsApplied: { wasteWarnPercent, wasteDangerPercent, wasteMinDelivered } }
 ```
+คำนวณจากใบเข้าร้านที่ signed และรายงานขายที่ยืนยันแล้ว · กติกาคำนวณให้ยึด `src/features/sales/` ของ UI
+(หน้า ConsignmentPerformancePage) รูปแบบ response ต้องยืนยันตอนทำใบงาน
 
 ---
 
@@ -609,52 +659,39 @@ POST   /production-lines/{id}/end-maintenance
 ```
 
 ### 15.2 Production Orders (ใบสั่งผลิต)
+ชนิดข้อมูลอ้างอิง: `ProductionOrder`, `FinishedGoodsBatch` ใน `src/features/production/types.ts`
 ```
-GET    /production-orders?status=&production_line_id=&delivery_date=&source=&page=&limit=
-GET    /production-orders/{id}            // + rm_allocations[]
+GET    /production-orders?status=&productionLineId=&deliveryDate=&source=&page=&limit=
+GET    /production-orders/{id}            // + rmAllocations[], actualRmUsed[]
 POST   /production-orders
-  Body: { source: consignment_route|customer_order|manual,
-          consignment_route_id?, consignment_estimate_id?, customer_order_id?,
-          delivery_date, finished_good_id, planned_quantity,
-          production_line_id, batch_number }
-  // 1 ใบ = 1 สินค้า = 1 LOT · status=draft
-POST   /production-orders/{id}/confirm
-  // draft → confirmed · allocate RM (allocated += , available -=) · notification production_order.confirmed
-  409: allocation เกิน quantity_available
+  Body: { source: customer_order|consignment_route|manual, customerOrderId?, customerId?,
+          consignmentRouteId?, consignmentEstimateId?, deliveryDate?,
+          finishedGoodId, quantity, productionLineId }
+  // 1 ใบ = 1 สินค้า = 1 LOT · server ออก orderNumber PROD-yyyy-NNNN และ batchNumber BH-yyyy-NNNN
+  // rmAllocations จาก BOM version ที่ active x quantity · จองวัตถุดิบ (allocated +=) · status=confirmed ⚠ D-16
+  // แจ้งเตือน production_order.confirmed
+  400: quantity ≤ 0 / ไลน์ไม่ available หรือผลิตสินค้านี้ไม่ได้
+  409: วัตถุดิบไม่พอ details[] ต่อวัตถุดิบ (required, available)
 
-POST   /production-orders/{id}/start
-  Body: { operator_user_id }
-  // confirmed → in_production · issue RM (on_hand -= allocated, allocated -= allocated)
-  409: ถ้าไม่ใช่ confirmed
-
-POST   /production-orders/{id}/qc-check
-  Body: { result: passed|failed, notes? }
-  // in_production · qc_status
-
+POST   /production-orders/{id}/start      { operatorUserId }
+  // confirmed → in_production · เบิกวัตถุดิบ (onHand -=, allocated -=) · เก็บ operatorName snapshot · startDate
+// 🆕 D-19
+PUT    /production-orders/{id}/monitoring { qcStatus?, defectsFound? }     // in_production
 POST   /production-orders/{id}/complete
-  Body: { actual_quantity, actual_rm_used_quantity, defects_found }
-  // in_production → completed · yield_rate = actual/planned · reconcile RM (deduct/credit ส่วนต่าง)
-  // 409: ถ้าไม่ใช่ in_production · 400: actual_quantity < 0
-
-POST   /production-orders/{id}/register-finished-goods
-  // completed → สร้าง FinishedGoodsBatch (barcode unique, expiry, no grade) + FG on_hand +=
-  // ไม่แตะ RM inventory
-  200: { batch, inventory_updated: true }
-  409: ถ้าไม่ใช่ completed
+  Body: { actualQuantity, defectsFound, actualRmUsed: [{ rawMaterialId, quantity }] }
+  // in_production → completed · onHand ปรับตามส่วนต่าง actual - allocated
+  // yieldRate = round(actual/planned*100) · qcStatus ที่ยัง pending: defects > 0 → failed ไม่งั้น passed
+  // สร้าง FinishedGoodsBatch: remainingQuantity=actual, reservedForOrderId=customerOrderId,
+  //   barcode = batchNumber เปลี่ยน BH- เป็น FG-, status = depleted ถ้า 0, reserved ถ้าจอง, ไม่งั้น available
+  // อายุ LOT 7 วัน ⚠ D-14
+  200: { productionOrder, batch }
+  400: actualQuantity < 0 · 409: ไม่ใช่ in_production
 ```
 
-### 15.3 AI Production Planning (FLOW 4-5) ⏳ (target)
+### 15.3 AI Production Planning (FLOW 4-5) ⏳ (target ห้ามทำ)
 ```
-POST   /production-planning/run
-  Body: { triggered_by: manual|scheduled|event, run_sheet_id? }
-  // trigger เฉพาะหลัง run sheet completed (รับของจริงแล้ว)
-  200: { products_to_make: [{ finished_good_id, planned_quantity, production_line_id, rm_allocations }],
-         products_deferred: [{ finished_good_id, reason, bottleneck_raw_material_id }],
-         warnings: string[] }
-
-POST   /production-plans/{id}/approve
-  Body: { approved_line_ids: [line_id] }
-  // สร้าง ProductionOrder per line + allocate RM
+POST   /production-planning/run           { triggeredBy: manual|scheduled|event, runSheetId? }
+POST   /production-plans/{id}/approve     { approvedLineIds: [] }
 ```
 
 ---
@@ -662,23 +699,17 @@ POST   /production-plans/{id}/approve
 ## 16. Inventory (FR-INV) 📝⏳
 
 ```
-GET    /inventory/raw-materials?status=&page=&limit=
-GET    /inventory/raw-materials/{id}
-  200: { on_hand, allocated, available, on_order, details: movements[] }
+GET    /inventory/raw-materials?q=&stock=low|ok&page=&limit=
+  200: { items: [{ rawMaterialId, onHand, allocated, available }], total, page, limit }
+  // available = onHand - allocated · low = available ≤ rawMaterial.reorderPoint
+// 🆕 D-19
+GET    /inventory/raw-materials/{rawMaterialId}/movements
+  200: [{ at, productionOrderId, orderNumber, kind: reserve|issue|adjust, onHandChange, allocatedChange }]
 
-POST   /inventory/raw-materials/{id}/allocate
-  Body: { quantity, production_order_id }
-  200: { available_after }
-
-GET    /inventory/finished-goods?status=&page=&limit=
-GET    /inventory/finished-goods/{id}/batches
+GET    /inventory/finished-goods/{finishedGoodId}/batches
   200: FinishedGoodsBatch[]
-GET    /inventory/finished-goods/{id}/availability
-  200: { on_hand, reserved, available, expiring_batches: [...] }
-
-GET    /production/raw-materials          // หน้าสต็อกวัตถุดิบ (แท็บถัดจาก FG) — 📝
-  200: { items: [{ raw_material, on_hand, reserved, available }], movements: [...] }
 ```
+⚠ D-17 การรับวัตถุดิบจากใบวิ่งรถเข้าสต็อกยังไม่ได้ออกแบบ (หน่วยซัพพลายเออร์ → หน่วยฐาน, บรรทัดแทน)
 
 ---
 
@@ -722,35 +753,31 @@ GET    /audit-logs/export?...             // same filters → CSV · ตัว�
 
 ## 19. Notifications (FR-NTF) 📝
 
+ชนิดข้อมูลอ้างอิง: `src/features/notifications/types.ts` · เหตุการณ์: `runsheet.ready`, `deliverysheet.ready`,
+`production_order.confirmed`, `production_line.maintenance` · ผู้รับตาม SPEC §3.8 · `dedupeKey` unique
+
 ### 19.1 In-app (ทุก user — inbox ตัวเอง)
 ```
-GET    /notifications?unread=true&page=&limit=20
-  200: { items: [{ recipient_id, read_at,
-                   notification: { event_type, title, body, link_path, created_at } }],
-         total, unread_count }
-
-GET    /notifications/unread-count
-  200: { unread_count }
-
-POST   /notifications/{recipientId}/read
+GET    /notifications?tab=all|unread&page=&limit=20            // ⚠ D-18
+  200: { items: [{ id, eventType, title, body, linkPath, createdAt, read }], total, page, limit, unreadCount }
+  // id = id ของรายการในกล่อง (recipient) ใหม่สุดก่อน
+POST   /notifications/{id}/read
 POST   /notifications/read-all
 ```
 
 ### 19.2 LINE deliveries (admin only)
 ```
-GET    /line-deliveries?status=&event_type=&user_id=&from=&to=&page=&limit=
+GET    /line-deliveries?status=pending|sending|sent|failed|skipped&eventType=&userId=&from=&to=&page=&limit=
 GET    /line-deliveries/summary?from=&to=
   200: { sent, failed, skipped, pending }
-
-GET    /line-deliveries/{id}              // + notification + recipient user + attempts[]
-POST   /line-deliveries/{id}/resend
-  // เฉพาะ failed → สร้าง NotificationDelivery ใหม่ (retry_key ใหม่)
+GET    /line-deliveries/{id}              // + notification, ผู้รับ, attempts[]
+POST   /line-deliveries/{id}/resend       // เฉพาะ failed → delivery ใหม่ (resentFromDeliveryId, resentByUserId)
 ```
 
 ### 19.3 LINE webhook (เรียกโดย LINE)
 ```
 POST   /line/webhook                     // ตรวจ X-Line-Signature
-  // follow → line_status=linked · unfollow → blocked
+  // follow → lineStatus=linked · unfollow → blocked
 ```
 
 ---
