@@ -1,8 +1,12 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { ListToolbar, StatusPill, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
+import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
+import { Button, ListToolbar, StatusPill, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
 import { useListCriteria } from '@/hooks/useListCriteria'
 import { countBy, matchesText, sumCounts } from '@/lib/criteria'
+import { CustomerFormModal } from './CustomerFormModal'
+import { useCustomerActions } from './customerActions'
 import { useSalesStore } from './store'
 import type { Customer, CustomerType } from './types'
 import { customerTypeLabel, customerTypeTone, formatBaht, invoiceTotal } from './utils'
@@ -20,6 +24,9 @@ export function CustomersPage() {
   const orders = useSalesStore((s) => s.orders)
   const invoices = useSalesStore((s) => s.invoices)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
+  const { toggleCustomer, removeCustomer } = useCustomerActions()
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [form, setForm] = useState<{ item?: Customer } | null>(null)
 
   const needle = criteria.query.trim().toLowerCase()
   const rows = customers.filter(
@@ -58,13 +65,22 @@ export function CustomersPage() {
       render: (c) => <span className="tabular-nums">{c.type === 'direct' ? `${openOrders(c)} คำสั่งซื้อ` : `${atShop(c)} ชิ้นที่ร้าน`}</span>,
     },
     { key: 'unpaid', label: 'ค้างชำระ', sortValue: (c) => unpaid(c), render: (c) => <span className="tabular-nums">{unpaid(c) ? formatBaht(unpaid(c)) : '—'}</span> },
+    { key: 'status', label: 'สถานะ', sortValue: (c) => (c.isActive ? 1 : 0), render: (c) => <StatusPill tone={c.isActive ? 'success' : 'neutral'}>{c.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</StatusPill> },
   ]
 
   return (
     <>
       <PageHeading section="ขาย" title="ลูกค้า" subtitle="ลูกค้าขายขาดสั่งซื้อทางอีเมล ส่วนร้านฝากขายวางสินค้าของเราและจ่ายตามยอดที่ขายได้" />
       <section>
-        <SectionHeading title="ลูกค้าทั้งหมด" />
+        <SectionHeading
+          title="ลูกค้าทั้งหมด"
+          action={
+            <Button onClick={() => setForm({})}>
+              <IconPlus />
+              เพิ่มลูกค้า
+            </Button>
+          }
+        />
 
         <ListToolbar
           searchLabel="ค้นหาลูกค้า"
@@ -99,8 +115,31 @@ export function CustomersPage() {
           onPageChange={setPage}
           emptyTitle="ไม่พบลูกค้า"
           emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
+          renderActions={(c) => (
+            <>
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${c.name}`} tooltip="แก้ไข" onClick={() => setForm({ item: c })}>
+                <IconEdit />
+              </Button>
+              <Button
+                size="sm"
+                variant={c.isActive ? 'danger' : 'accent'}
+                iconOnly
+                round
+                outlined
+                aria-label={`${c.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'} ${c.name}`}
+                tooltip={c.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                onClick={() => toggleCustomer(c)}
+              >
+                <IconPower />
+              </Button>
+              <Button size="sm" variant="danger" iconOnly round outlined aria-label={`ลบ ${c.name}`} tooltip="ลบ" onClick={() => removeCustomer(c)}>
+                <IconTrash />
+              </Button>
+            </>
+          )}
         />
       </section>
+      <CustomerFormModal open={!!form} onClose={() => setForm(null)} customer={form?.item} />
     </>
   )
 }

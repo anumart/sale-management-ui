@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/lib/permissions'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
@@ -20,6 +21,7 @@ interface Criteria {
 const emptyCriteria: Criteria = { query: '', active: 'all', categoryIds: [] }
 
 export function FamiliesPage() {
+  const canEdit = useCanEdit()
   const families = useCatalogStore((s) => s.materialFamilies)
   const categories = useCatalogStore((s) => s.categories)
   const rawMaterials = useCatalogStore((s) => s.rawMaterials)
@@ -133,10 +135,12 @@ export function FamiliesPage() {
           title="ตระกูลวัตถุดิบทั้งหมด"
           subtitle="พันธุ์เดียวกันที่มีหลายขนาดหรือเกรด สต็อกและราคาอยู่ที่ SKU แต่ละตัว ตระกูลใช้รวมกลุ่มและดูสต็อกรวมเท่านั้น"
           action={
+            canEdit && (
             <Button onClick={() => openForm()}>
               <IconPlus />
               เพิ่มตระกูล
             </Button>
+            )
           }
         />
         <ListToolbar
@@ -174,7 +178,7 @@ export function FamiliesPage() {
           onPageChange={setPage}
           emptyTitle="ไม่พบตระกูลวัตถุดิบ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มตระกูลเพื่อรวม SKU ขนาดต่างๆ ของพันธุ์เดียวกัน'}
-          renderActions={(f) => (
+          renderActions={!canEdit ? undefined : (f) => (
             <>
               <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
                 <IconEdit />

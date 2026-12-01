@@ -1,3 +1,4 @@
+import { driverSnapshot } from '@/features/users/store'
 import { create } from 'zustand'
 import { useProductionStore } from '@/features/production/store'
 import { initialConsignmentWeeks, initialCustomerOrders, initialCustomers, initialImports, initialInvoices, initialSalesReports, initialShopStock, initialVisits, productPrices } from './mockData'
@@ -44,6 +45,10 @@ interface SalesState {
   invoices: Invoice[]
   /** Seeded weekly consignment history (read-only); live visits and reports are added on top in the performance report */
   consignmentWeeks: ConsignmentWeek[]
+  /** Adds the customer, or replaces the one with the same id */
+  saveCustomer: (customer: Customer) => void
+  /** Callers check usage first (see customerDeleteBlocker). The SKU map goes with the customer. */
+  deleteCustomer: (customerId: string) => void
   /** Allowed gap (%) between expected and reported sales before a report is flagged. Provisional — business rule not agreed yet. */
   tolerancePct: number
 
@@ -66,7 +71,7 @@ interface SalesState {
   setOrdersSheet: (orderIds: string[], sheetId: string | null) => void
 
   // Scenario 2 — consignment
-  createVisit: (input: { customerId: string; visitDate: string; driverName: string; deliverySheetId?: string }) => { ok: true; id: string } | { ok: false; message: string }
+  createVisit: (input: { customerId: string; visitDate: string; driverUserId: string; deliverySheetId?: string }) => { ok: true; id: string } | { ok: false; message: string }
   scanVisit: (visitId: string, mode: ScanMode, code: string, quantity: number) => Result
   cancelVisit: (visitId: string) => void
   setVisitLineQty: (visitId: string, mode: ScanMode, batchNumber: string, quantity: number) => void
@@ -123,6 +128,11 @@ export const useSalesStore = create<SalesState>((set, get) => {
 
   return {
     customers: initialCustomers,
+    saveCustomer: (customer) => {
+      const { customers } = get()
+      set({ customers: customers.some((c) => c.id === customer.id) ? customers.map((c) => (c.id === customer.id ? customer : c)) : [customer, ...customers] })
+    },
+    deleteCustomer: (customerId) => set({ customers: get().customers.filter((c) => c.id !== customerId) }),
     imports: initialImports,
     orders: initialCustomerOrders,
     shopStock: initialShopStock,
@@ -320,7 +330,9 @@ export const useSalesStore = create<SalesState>((set, get) => {
 
     setOrdersSheet: (orderIds, sheetId) => set({ orders: get().orders.map((o) => (orderIds.includes(o.id) ? { ...o, deliverySheetId: sheetId } : o)) }),
 
-    createVisit: ({ customerId, visitDate, driverName, deliverySheetId }) => {
+    createVisit: ({ customerId, visitDate, driverUserId, deliverySheetId }) => {
+      const driver = driverSnapshot(driverUserId)
+      if (!driver) return { ok: false, message: 'กรุณาเลือกคนขับ' }
       // A route sheet makes its visits up front, so one shop may sit on two sheets the same day
       if (!deliverySheetId && get().visits.some((v) => v.customerId === customerId && v.status === 'draft')) {
         return { ok: false, message: 'ร้านนี้มีใบเข้าร้านที่ยังเป็นร่างอยู่ กรุณาทำให้เสร็จหรือให้ร้านลงชื่อก่อน' }
@@ -333,7 +345,8 @@ export const useSalesStore = create<SalesState>((set, get) => {
         visitNumber: seq('VIS', get().visits.length + 1),
         customerId,
         visitDate,
-        driverName,
+        driverUserId,
+        driverName: driver.driverName,
         deliverySheetId: deliverySheetId ?? null,
         status: 'draft',
         previousBalance,

@@ -18,8 +18,8 @@ import { Button, Card, CardHeader, StageTracker, StatusPill } from '@/components
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { useLogisticsStore } from '@/features/logistics/store'
 import { EditPurchaseOrderModal } from './EditPurchaseOrderModal'
-import { rawMaterialById, supplierRawMaterials } from './mockData'
-import { planById, supplierById, useProcurementStore } from './store'
+import { rawMaterialById } from './mockData'
+import { planById, supplierById, useProcurementStore, getSupplierOffers } from './store'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { isPoEditable, poRunSheetIds, poStatusLabel, poStatusTone } from './utils'
@@ -182,9 +182,9 @@ export function PurchaseOrderDetailPage({ poId }: PurchaseOrderDetailPageProps) 
             <tbody>
               {po.lines.map((line, index) => {
                 const material = rawMaterialById(line.rawMaterialId)
-                const unit = supplierRawMaterials.find((o) => o.supplierId === po.supplierId && o.rawMaterialId === line.rawMaterialId)?.supplierUnit ?? material?.unit
+                const unit = getSupplierOffers().find((o) => o.supplierId === po.supplierId && o.rawMaterialId === line.rawMaterialId)?.supplierUnit ?? material?.unit
                 const receivedMaterial = rawMaterialById(line.receivedRawMaterialId ?? line.rawMaterialId)
-                const receivedUnit = supplierRawMaterials.find((o) => o.supplierId === po.supplierId && o.rawMaterialId === (line.receivedRawMaterialId ?? line.rawMaterialId))?.supplierUnit ?? receivedMaterial?.unit
+                const receivedUnit = getSupplierOffers().find((o) => o.supplierId === po.supplierId && o.rawMaterialId === (line.receivedRawMaterialId ?? line.rawMaterialId))?.supplierUnit ?? receivedMaterial?.unit
                 return (
                   <tr key={`${line.rawMaterialId}-${index}`}>
                     <td>

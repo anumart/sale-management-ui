@@ -6,8 +6,8 @@ import { Button, Card, CardHeader, DataTable, StatusPill, type DataTableColumn, 
 import { formatCurrency } from '@/lib/format'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
-import { rawMaterialById, supplierRawMaterials } from './mockData'
-import { useProcurementStore } from './store'
+import { rawMaterialById } from './mockData'
+import { useProcurementStore, getSupplierOffers } from './store'
 import { SupplierOrderModal } from './SupplierOrderModal'
 import type { PlanOrderLine, PlanRawMaterial, PlanStatus, PurchaseOrder, RawMaterial } from './types'
 import { monthName, roundQty, thaiYear, toBaseQty } from './utils'
@@ -55,7 +55,7 @@ export function PlanDetailPage({ planId }: PlanDetailPageProps) {
   }
 
   const locked = plan.status !== 'draft'
-  const unitsPer = (line: PlanOrderLine) => supplierRawMaterials.find((o) => o.supplierId === line.supplierId && o.rawMaterialId === line.rawMaterialId)?.unitsPerSupplierUnit ?? 1
+  const unitsPer = (line: PlanOrderLine) => getSupplierOffers().find((o) => o.supplierId === line.supplierId && o.rawMaterialId === line.rawMaterialId)?.unitsPerSupplierUnit ?? 1
   const orderedBaseQty = (rawMaterialId: string) =>
     plan.orderLines.filter((l) => l.rawMaterialId === rawMaterialId).reduce((sum, l) => sum + toBaseQty(l.quantity, unitsPer(l)), 0)
 
@@ -106,7 +106,7 @@ export function PlanDetailPage({ planId }: PlanDetailPageProps) {
 
   // Every supplier that sells at least one material of the plan (inactive ones only when they already have saved lines)
   const planMaterialIds = new Set(plan.rawMaterials.map((rm) => rm.rawMaterialId))
-  const supplierIds = [...new Set(supplierRawMaterials.filter((o) => planMaterialIds.has(o.rawMaterialId)).map((o) => o.supplierId))]
+  const supplierIds = [...new Set(getSupplierOffers().filter((o) => planMaterialIds.has(o.rawMaterialId)).map((o) => o.supplierId))]
   const supplierRows: SupplierRow[] = supplierIds.flatMap((supplierId) => {
     const supplier = suppliers.find((s) => s.id === supplierId)
     const lines = plan.orderLines.filter((l) => l.supplierId === supplierId)
@@ -116,7 +116,7 @@ export function PlanDetailPage({ planId }: PlanDetailPageProps) {
         supplierId,
         name: supplier.name,
         phone: supplier.phone,
-        materialCount: supplierRawMaterials.filter((o) => o.supplierId === supplierId && planMaterialIds.has(o.rawMaterialId)).length,
+        materialCount: getSupplierOffers().filter((o) => o.supplierId === supplierId && planMaterialIds.has(o.rawMaterialId)).length,
         orderedCount: lines.length,
         total: lines.reduce((sum, l) => sum + l.quantity * l.pricePerSupplierUnit, 0),
       },

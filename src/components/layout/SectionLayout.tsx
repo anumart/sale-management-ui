@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { accessFor, useRole } from '@/lib/permissions'
 import { SectionRootContext } from './sectionContext'
 import { Topbar } from './Topbar'
 
@@ -31,8 +32,12 @@ export interface SectionLayoutProps<V extends string> {
  * Shell for a group of sub pages (Procurement, Logistics, Production…), used as a pathless layout route.
  * The top bar lives here instead of in each page, so it stays mounted while the sub pages swap.
  */
-export function SectionLayout<V extends string>({ title, sections }: SectionLayoutProps<V>) {
+export function SectionLayout<V extends string>({ title, sections: all }: SectionLayoutProps<V>) {
   const pathname = useLocation({ select: (l) => l.pathname })
+  const role = useRole()
+  // Only the pages this role may open are listed
+  const allowed = role ? all.filter((s) => accessFor(role, s.path)) : all
+  const sections = allowed.length ? allowed : all
   const active = sectionFromPath(sections, pathname)
 
   const isRoot = sections.some((s) => s.path === pathname)

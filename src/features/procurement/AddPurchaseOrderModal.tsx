@@ -3,8 +3,8 @@ import { IconPlus, IconReceipt, IconTrash } from '@/components/icons'
 import { Button, DatePicker, Select, Sheet, TextField } from '@/components/ui'
 import { formatCurrency } from '@/lib/format'
 import { toast } from '@/stores/toastStore'
-import { rawMaterialById, supplierRawMaterials } from './mockData'
-import { useProcurementStore } from './store'
+import { rawMaterialById } from './mockData'
+import { useProcurementStore, getSupplierOffers } from './store'
 import type { PurchaseOrder } from './types'
 import { roundQty, toBaseQty } from './utils'
 
@@ -45,7 +45,7 @@ export function AddPurchaseOrderModal({ open, onClose }: AddPurchaseOrderModalPr
     value: r.id,
     label: r.routeName,
   }))
-  const offers = supplierRawMaterials.filter((o) => o.supplierId === supplierId)
+  const offers = getSupplierOffers().filter((o) => o.supplierId === supplierId)
   const offerFor = (rawMaterialId: string) => offers.find((o) => o.rawMaterialId === rawMaterialId)
   const total = lines.reduce((sum, l) => sum + (Number(l.quantity) || 0) * (Number(l.pricePerUnit) || 0), 0)
 

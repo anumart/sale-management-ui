@@ -1,3 +1,4 @@
+import { useDriverId } from '@/lib/permissions'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPlus } from '@/components/icons'
@@ -28,7 +29,9 @@ const emptyCriteria: Criteria = { query: '', status: 'all', vehicleIds: [], rout
 
 export function RunSheetsListPage() {
   const navigate = useNavigate()
-  const runSheets = useLogisticsStore((s) => s.runSheets)
+  const driverId = useDriverId()
+  const allRunSheets = useLogisticsStore((s) => s.runSheets)
+  const runSheets = driverId ? allRunSheets.filter((rs) => rs.driverUserId === driverId) : allRunSheets
   const vehicles = useLogisticsStore((s) => s.vehicles)
   const vehicleRoutes = useLogisticsStore((s) => s.vehicleRoutes)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
@@ -136,10 +139,12 @@ export function RunSheetsListPage() {
           title="ใบวิ่งรถทั้งหมด"
           subtitle="จับคู่ใบกระดาษที่คนขับนำกลับมาด้วยเลขที่ใบวิ่งรถ (พิมพ์อยู่ด้านบน) แล้วบันทึกจำนวนที่รับจริง"
           action={
-            <Button onClick={() => navigate({ to: '/logistics/run-sheets/generate' })}>
-              <IconPlus />
-              สร้างใบวิ่งรถ
-            </Button>
+            !driverId && (
+              <Button onClick={() => navigate({ to: '/logistics/run-sheets/generate' })}>
+                <IconPlus />
+                สร้างใบวิ่งรถ
+              </Button>
+            )
           }
         />
 

@@ -1,4 +1,4 @@
-import { IconMapPin, IconPower, IconTrash } from '@/components/icons'
+import { IconEdit, IconMapPin, IconPower, IconTrash } from '@/components/icons'
 import { Button, StatusPill } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import type { SupplierRoute } from './types'
@@ -9,10 +9,12 @@ export interface PickupPointCardProps {
   /** False when the supplier is inactive: the hours block loses its highlight */
   supplierActive: boolean
   onToggle: () => void
+  onEdit: () => void
+  onDelete: () => void
 }
 
 /** One pickup point of a supplier: opening hours as the hero block, then address, contact and map. */
-export function PickupPointCard({ route, supplierActive, onToggle }: PickupPointCardProps) {
+export function PickupPointCard({ route, supplierActive, onToggle, onEdit, onDelete }: PickupPointCardProps) {
   const hours = route.operatingHours ? splitOperatingHours(route.operatingHours) : undefined
   const mapUrl = routeMapUrl(route)
   const live = route.isActive && supplierActive
@@ -40,6 +42,13 @@ export function PickupPointCard({ route, supplierActive, onToggle }: PickupPoint
             </div>
             <p className="text-sm text-muted tabular-nums">{route.routeCode}</p>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${route.routeName}`} tooltip="แก้ไข" className="max-sm:size-11" onClick={onEdit}>
+            <IconEdit />
+          </Button>
+          <Button size="sm" variant="danger" iconOnly round outlined aria-label={`ลบ ${route.routeName}`} tooltip="ลบ" className="max-sm:size-11" onClick={onDelete}>
+            <IconTrash />
+          </Button>
           <Button
             size="sm"
             outlined
@@ -49,9 +58,10 @@ export function PickupPointCard({ route, supplierActive, onToggle }: PickupPoint
             className="max-sm:h-11"
             onClick={onToggle}
           >
-            {route.isActive ? <IconTrash /> : <IconPower />}
+            <IconPower />
             {route.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
           </Button>
+          </div>
         </div>
 
         <p className="mt-3 font-medium">{route.address}</p>

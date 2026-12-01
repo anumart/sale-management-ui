@@ -27,7 +27,7 @@ export function DashboardPage() {
     <>
       <Topbar hideTitle />
       <div className="flex flex-col gap-6">
-        <SectionHeading as="h1" className="mb-0" title={`สวัสดี คุณ${me?.name.split(' ')[0] ?? ''}`} subtitle={`ภาพรวมงาน${today}`} />
+        <SectionHeading as="h1" className="mb-0" title={`สวัสดี คุณ${me?.firstName ?? ''}`} subtitle={`ภาพรวมงาน${today}`} />
 
         <TodoHero todos={todos} />
 

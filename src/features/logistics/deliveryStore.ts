@@ -1,3 +1,4 @@
+import { driverSnapshot } from '@/features/users/store'
 import { create } from 'zustand'
 import { estimateTotals } from '@/features/sales/estimates'
 import { useConsignmentStore } from '@/features/sales/consignmentStore'
@@ -12,7 +13,7 @@ export interface CreateSheetInput {
   sheetType: DeliverySheetType
   deliveryDate: string
   vehicleId: string
-  driverName: string
+  driverUserId: string
   /** consignment_route */
   consignmentRouteId?: string
   /** direct */
@@ -25,7 +26,7 @@ interface DeliveryState {
   createSheet: (input: CreateSheetInput) => Result<{ id: string }>
   /** Draft: change vehicle or driver · Printed: driver only */
   setVehicle: (sheetId: string, vehicleId: string) => void
-  setDriver: (sheetId: string, driverName: string) => void
+  setDriver: (sheetId: string, driverUserId: string) => void
   /** Draft only. Direct sheets take an order, route sheets a consignment shop. */
   addStop: (sheetId: string, ref: { customerOrderId?: string; customerId?: string }) => Result
   removeStop: (sheetId: string, stopId: string) => void
@@ -56,7 +57,7 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => {
   }
 
   const newStopFor = (sheet: DeliverySheet, customerId: string, sequence: number): Result<{ stop: DeliveryStop }> => {
-    const res = sales().createVisit({ customerId, visitDate: new Date(`${sheet.deliveryDate}T12:00`).toISOString(), driverName: sheet.driverName, deliverySheetId: sheet.id })
+    const res = sales().createVisit({ customerId, visitDate: new Date(`${sheet.deliveryDate}T12:00`).toISOString(), driverUserId: sheet.driverUserId, deliverySheetId: sheet.id })
     if (!res.ok) return res
     return { ok: true, stop: { id: `${sheet.id}-st${sequence}-${Date.now()}`, sequence, customerId, customerOrderId: null, visitId: res.id, failReason: null } }
   }
@@ -67,7 +68,8 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => {
     createSheet: (input) => {
       const vehicle = useLogisticsStore.getState().vehicles.find((v) => v.id === input.vehicleId)
       if (!vehicle || vehicle.status !== 'active') return { ok: false, message: 'กรุณาเลือกรถ' }
-      if (!input.driverName.trim()) return { ok: false, message: 'กรุณาเลือกคนขับ' }
+      const driver = driverSnapshot(input.driverUserId)
+      if (!driver) return { ok: false, message: 'กรุณาเลือกคนขับ' }
 
       const sameDay = get().sheets.filter((s) => s.deliveryDate === input.deliveryDate).length
       const id = `ds-${Date.now()}`
@@ -77,7 +79,8 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => {
         sheetType: input.sheetType,
         deliveryDate: input.deliveryDate,
         vehicleId: input.vehicleId,
-        driverName: input.driverName.trim(),
+        driverUserId: driver.driverUserId,
+        driverName: driver.driverName,
         consignmentRouteId: null,
         consignmentEstimateId: null,
         status: 'draft',
@@ -137,12 +140,14 @@ export const useDeliveryStore = create<DeliveryState>((set, get) => {
 
     setVehicle: (sheetId, vehicleId) => patch(sheetId, (s) => (s.status === 'draft' ? { ...s, vehicleId } : s)),
 
-    setDriver: (sheetId, driverName) =>
+    setDriver: (sheetId, driverUserId) =>
       patch(sheetId, (s) => {
-        if (!isOpen(s)) return s
+        const driver = driverSnapshot(driverUserId)
+        if (!isOpen(s) || !driver) return s
+        const { driverName } = driver
         // The visits of a route sheet follow the sheet's driver
-        s.stops.forEach((st) => st.visitId && useSalesStore.setState({ visits: sales().visits.map((v) => (v.id === st.visitId && v.status === 'draft' ? { ...v, driverName } : v)) }))
-        return { ...s, driverName }
+        s.stops.forEach((st) => st.visitId && useSalesStore.setState({ visits: sales().visits.map((v) => (v.id === st.visitId && v.status === 'draft' ? { ...v, driverUserId, driverName } : v)) }))
+        return { ...s, driverUserId, driverName }
       }),
 
     addStop: (sheetId, ref) => {

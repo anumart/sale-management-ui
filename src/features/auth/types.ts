@@ -1,3 +1,5 @@
+import type { Role } from '@/features/users/types'
+
 export interface LoginRequest {
   phone: string
   password: string
@@ -9,12 +11,13 @@ export interface LoginResponse {
   mustChangePassword: boolean
 }
 
+/** The signed-in user (GET /me) */
 export interface User {
-  id: number
-  name: string
-  email: string
-  role: string
-  /** Temporary gate for /settings until system roles are designed */
-  isAdmin: boolean
-  avatarUrl: string
+  id: string
+  firstName: string
+  lastName: string
+  phone: string
+  email: string | null
+  role: Role
+  mustChangePassword: boolean
 }

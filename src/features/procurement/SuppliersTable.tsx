@@ -1,8 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { IconPower } from '@/components/icons'
 import { Button, RecordTable, StatusPill, type DataTableColumn } from '@/components/ui'
-import { supplierRawMaterials } from './mockData'
-import { useProcurementStore } from './store'
+import { useProcurementStore, getSupplierOffers } from './store'
 import type { Supplier } from './types'
 import { supplierTypeLabel } from './utils'
 
@@ -39,7 +38,7 @@ export function SuppliersTable({ suppliers, page, onPageChange, onToggle, emptyD
   const routesOf = (id: string) => routes.filter((r) => r.supplierId === id)
   /** A supplier has no province of its own: it comes from its pickup points */
   const provincesOf = (id: string) => [...new Set(routesOf(id).map((r) => r.province))].join(', ')
-  const materialCount = (id: string) => supplierRawMaterials.filter((o) => o.supplierId === id).length
+  const materialCount = (id: string) => getSupplierOffers().filter((o) => o.supplierId === id).length
 
   const nameLink = (s: Supplier) => (
     <Link to="/procurement/suppliers/$supplierId" params={{ supplierId: s.id }} className="font-semibold hover:underline">

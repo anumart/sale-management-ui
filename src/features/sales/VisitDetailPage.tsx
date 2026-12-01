@@ -1,3 +1,4 @@
+import { useDriverId } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState, type FormEvent } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -118,8 +119,9 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
   const setVisitLineQty = useSalesStore((s) => s.setVisitLineQty)
   const signVisit = useSalesStore((s) => s.signVisit)
   const [signedBy, setSignedBy] = useState('')
+  const driverId = useDriverId()
 
-  if (!visit) {
+  if (!visit || (driverId && visit.driverUserId !== driverId)) {
     return (
       <>
         <PageHeading section="ขาย" parent={{ label: 'เข้าร้าน', to: '/sales/visits' }} title="ใบเข้าร้าน" />
@@ -175,9 +177,13 @@ export function VisitDetailPage({ visitId }: { visitId: string }) {
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
           <div>
             <p className="text-sm text-muted">ร้าน</p>
-            <Link to="/sales/customers/$customerId" params={{ customerId: visit.customerId }} className="font-medium text-primary-fg hover:underline">
-              {customer?.name}
-            </Link>
+            {driverId ? (
+              <p className="font-medium">{customer?.name}</p>
+            ) : (
+              <Link to="/sales/customers/$customerId" params={{ customerId: visit.customerId }} className="font-medium text-primary-fg hover:underline">
+                {customer?.name}
+              </Link>
+            )}
           </div>
           <div>
             <p className="text-sm text-muted">วันที่</p>

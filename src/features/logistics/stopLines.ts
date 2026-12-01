@@ -1,4 +1,5 @@
-import { rawMaterialById, supplierRawMaterials } from '@/features/procurement/mockData'
+import { getSupplierOffers } from '@/features/procurement/store'
+import { rawMaterialById } from '@/features/procurement/mockData'
 import type { PurchaseOrder } from '@/features/procurement/types'
 import type { RunSheetStop } from './types'
 
@@ -30,7 +31,7 @@ export interface StopLine {
 
 /** The unit a supplier sells a material in; falls back to the material's base unit. */
 export const supplierUnitFor = (supplierId: string, rawMaterialId: string) =>
-  supplierRawMaterials.find((o) => o.supplierId === supplierId && o.rawMaterialId === rawMaterialId)?.supplierUnit ?? rawMaterialById(rawMaterialId)?.unit ?? ''
+  getSupplierOffers().find((o) => o.supplierId === supplierId && o.rawMaterialId === rawMaterialId)?.supplierUnit ?? rawMaterialById(rawMaterialId)?.unit ?? ''
 
 /** Lines of the (non-cancelled) POs that are collected at the stop's pickup point. */
 export function stopLines(stop: RunSheetStop, purchaseOrders: PurchaseOrder[]): StopLine[] {

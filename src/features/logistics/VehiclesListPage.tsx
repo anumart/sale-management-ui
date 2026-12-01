@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconPlus, IconPower } from '@/components/icons'
+import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, StatusPill, type DataTableColumn, type PillTone, RecordTable, SectionHeading } from '@/components/ui'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { AddVehicleModal } from './AddVehicleModal'
 import { useLogisticsStore } from './store'
+import { vehicleDeleteBlocker } from './usage'
 import type { Vehicle, VehicleStatus } from './types'
 
 const statusTone: Record<VehicleStatus, PillTone> = { active: 'success', inactive: 'neutral' }
@@ -14,7 +15,18 @@ const statusLabel: Record<VehicleStatus, string> = { active: 'ใช้งาน
 export function VehiclesListPage() {
   const vehicles = useLogisticsStore((s) => s.vehicles)
   const toggleVehicleStatus = useLogisticsStore((s) => s.toggleVehicleStatus)
-  const [modalOpen, setModalOpen] = useState(false)
+  const deleteVehicle = useLogisticsStore((s) => s.deleteVehicle)
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [form, setForm] = useState<{ item?: Vehicle } | null>(null)
+
+  const handleDelete = async (v: Vehicle) => {
+    const blocker = vehicleDeleteBlocker(v.id)
+    if (blocker) return toast.error(`ลบ ${v.code} ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
+    const ok = await confirm({ title: `ลบ ${v.code}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    if (!ok) return
+    deleteVehicle(v.id)
+    toast.success(`ลบ ${v.code} แล้ว`)
+  }
 
   const handleToggle = async (vehicleId: string, code: string, status: VehicleStatus) => {
     const goingInactive = status === 'active'
@@ -43,8 +55,6 @@ export function VehiclesListPage() {
         </>
       ),
     },
-    { key: 'driverName', label: 'คนขับ', sortValue: (v) => v.driverName.toLowerCase(), render: (v) => v.driverName },
-    { key: 'driverPhone', label: 'โทรศัพท์', sortValue: (v) => v.driverPhone, render: (v) => <span className="whitespace-nowrap">{v.driverPhone}</span> },
     {
       key: 'capacityKg',
       label: 'น้ำหนักบรรทุก',
@@ -67,7 +77,7 @@ export function VehiclesListPage() {
           title="รถทั้งหมด"
           subtitle="เลือกรถตอนสร้างใบวิ่งรถ รถไม่ผูกกับเส้นทางตายตัว"
           action={
-            <Button onClick={() => setModalOpen(true)}>
+            <Button onClick={() => setForm({})}>
               <IconPlus />
               เพิ่มรถ
             </Button>
@@ -82,6 +92,9 @@ export function VehiclesListPage() {
           emptyDescription="เพิ่มรถเพื่อเริ่มต้น"
           renderActions={(v) => (
             <>
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${v.code}`} tooltip="แก้ไข" onClick={() => setForm({ item: v })}>
+                <IconEdit />
+              </Button>
               <Button
                 size="sm"
                 variant={v.status === 'active' ? 'danger' : 'accent'}
@@ -94,12 +107,15 @@ export function VehiclesListPage() {
               >
                 <IconPower />
               </Button>
+              <Button size="sm" variant="danger" iconOnly round outlined aria-label={`ลบ ${v.code}`} tooltip="ลบ" onClick={() => handleDelete(v)}>
+                <IconTrash />
+              </Button>
             </>
           )}
         />
       </section>
 
-      <AddVehicleModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      <AddVehicleModal open={!!form} onClose={() => setForm(null)} vehicle={form?.item} />
     </>
   )
 }

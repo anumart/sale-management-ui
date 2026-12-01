@@ -1,8 +1,11 @@
+import { useMe } from '@/features/auth/api'
+import { useUsersStore } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconCheck, IconPower } from '@/components/icons'
-import { Alert, Button, Card, CardHeader, SegmentedControl, StatusPill, TextField } from '@/components/ui'
+import { Alert, Button, Card, CardHeader, SegmentedControl, Select, StatusPill, TextField } from '@/components/ui'
 import { finishedGoodById, rawMaterialById } from '@/features/procurement/mockData'
 import { useConsignmentStore } from '@/features/sales/consignmentStore'
 import { useCustomer, useSalesStore } from '@/features/sales/store'
@@ -30,7 +33,12 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
   const route = useConsignmentStore((s) => s.routes.find((r) => r.id === order?.consignmentRouteId))
   const estimate = useConsignmentStore((s) => s.estimates.find((e) => e.id === order?.consignmentEstimateId))
 
-  const [operatorName, setOperatorName] = useState('')
+  const { data: me } = useMe()
+  const users = useUsersStore((s) => s.users)
+  const operators = users.filter((u) => u.isActive && (u.role === 'production' || u.id === me?.id))
+  const [pickedOperator, setPickedOperator] = useState('')
+  // Production staff start orders under their own name unless they pick someone else
+  const operatorUserId = pickedOperator || (me?.role === 'production' ? me.id : '')
   const [actualQuantity, setActualQuantity] = useState('')
   const [completionDefects, setCompletionDefects] = useState('0')
   const [actualRmUsed, setActualRmUsed] = useState<Record<string, string>>({})
@@ -59,11 +67,11 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
   const orderedQty = customerOrder?.lines.find((l) => l.finishedGoodId === order.finishedGoodId)?.quantity ?? null
 
   const handleStart = () => {
-    if (!operatorName.trim()) {
-      toast.error('กรอกชื่อผู้ปฏิบัติงานก่อนเริ่มผลิต')
+    if (!operatorUserId) {
+      toast.error('เลือกผู้ปฏิบัติงานก่อนเริ่มผลิต')
       return
     }
-    startProduction(order.id, operatorName.trim())
+    startProduction(order.id, operatorUserId)
     toast.success(`เริ่มผลิต ${order.orderNumber} ที่ ${line?.name} แล้ว เบิกวัตถุดิบเข้าไลน์เรียบร้อย`)
   }
 
@@ -204,7 +212,7 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
         <Card className="mb-6">
           <CardHeader title="เริ่มผลิต" subtitle="เบิกวัตถุดิบที่จองเข้าไลน์และเริ่มจับเวลา (FLOW 6)" />
           <div className="flex flex-wrap items-end gap-3">
-            <TextField label="ชื่อผู้ปฏิบัติงาน" placeholder="เช่น สุนิสา ก." value={operatorName} onChange={(e) => setOperatorName(e.target.value)} containerClassName="mb-0 w-64" />
+            <Select label="ผู้ปฏิบัติงาน" placeholder="เลือกผู้ปฏิบัติงาน..." value={operatorUserId} onChange={setPickedOperator} options={operators.map((u) => ({ value: u.id, label: fullName(u) }))} containerClassName="mb-0 w-64" />
             <Button onClick={handleStart}>
               <IconPower />
               เริ่มผลิต

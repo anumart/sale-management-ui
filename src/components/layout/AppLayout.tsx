@@ -1,6 +1,8 @@
-import { Outlet, useMatches } from '@tanstack/react-router'
+import { Outlet, useLocation, useMatches } from '@tanstack/react-router'
 import { ConfirmHost, Toaster } from '@/components/ui'
 import { useCompactNav } from '@/hooks/useMediaQuery'
+import { accessFor, homePath, useRole } from '@/lib/permissions'
+import { NoPermission } from './NoPermission'
 import { BottomBar } from './BottomBar'
 import { RouteProgressBar } from './RouteProgressBar'
 import { Sidebar } from './Sidebar'
@@ -16,6 +18,9 @@ export function AppLayout() {
   // Id of the route directly under the root: the page itself (params included), or a shared section layout such as
   // procurement's tabbed list pages, which then stays mounted while its child pages swap.
   const pageKey = useMatches({ select: (matches) => matches[1]?.id ?? '' })
+  const role = useRole()
+  const pathname = useLocation({ select: (l) => l.pathname })
+  const denied = !!role && accessFor(role, pathname) === null
   return (
     <div className="flex min-h-dvh">
       <RouteProgressBar />
@@ -24,7 +29,7 @@ export function AppLayout() {
       <main className="min-w-0 flex-1 px-4 pb-8 max-nav:pb-32 sm:px-6 xl:px-8">
         {/* Keying by page remounts on navigation, replaying the entrance animation per page. */}
         <div key={pageKey} className="animate-fade-in-up">
-          <Outlet />
+          {denied ? <NoPermission home={homePath(role)} /> : <Outlet />}
         </div>
       </main>
       {compact && <BottomBar />}

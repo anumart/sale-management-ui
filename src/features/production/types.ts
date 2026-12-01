@@ -57,6 +57,7 @@ export interface ProductionOrder {
   yieldRate: number | null
   defectsFound: number | null
   qcStatus: QcStatus
+  operatorUserId: string | null
   operatorName: string | null
   createdAt: string
   startDate: string | null

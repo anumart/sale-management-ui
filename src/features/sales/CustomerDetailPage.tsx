@@ -1,13 +1,15 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconChart, IconCheck, IconEye, IconMapPin, IconPlus, IconTrash } from '@/components/icons'
+import { IconChart, IconCheck, IconEdit, IconEye, IconMapPin, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, DataTable, Select, StatusPill, TextField, type DataTableColumn } from '@/components/ui'
 import { getFinishedGoods } from '@/features/catalog/store'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { useProductionStore } from '@/features/production/store'
 import { formatDateTime } from '@/lib/format'
 import { toast } from '@/stores/toastStore'
+import { CustomerFormModal } from './CustomerFormModal'
+import { useCustomerActions } from './customerActions'
 import { NewSalesReportModal } from './NewSalesReportModal'
 import { NewVisitModal } from './NewVisitModal'
 import { useSalesStore } from './store'
@@ -305,6 +307,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const navigate = useNavigate()
   const customer = useSalesStore((s) => s.customers.find((c) => c.id === customerId))
   const invoices = useSalesStore((s) => s.invoices)
+  const { toggleCustomer, removeCustomer } = useCustomerActions()
+  const [editOpen, setEditOpen] = useState(false)
 
   if (!customer) {
     return (
@@ -330,7 +334,27 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       <PageHeading section="ขาย" parent={{ label: 'ลูกค้า', to: '/sales/customers' }} title={customer.name} subtitle={customer.code} />
 
       <Card className="mb-6">
-        <CardHeader title="ข้อมูลลูกค้า" action={<StatusPill tone={customerTypeTone[customer.type]}>{customerTypeLabel[customer.type]}</StatusPill>} />
+        <CardHeader
+          title="ข้อมูลลูกค้า"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill tone={customerTypeTone[customer.type]}>{customerTypeLabel[customer.type]}</StatusPill>
+              {!customer.isActive && <StatusPill tone="neutral">ปิดใช้งาน</StatusPill>}
+              <Button size="sm" variant="soft" outlined onClick={() => setEditOpen(true)}>
+                <IconEdit />
+                แก้ไข
+              </Button>
+              <Button size="sm" variant={customer.isActive ? 'danger' : 'accent'} outlined onClick={() => toggleCustomer(customer)}>
+                <IconPower />
+                {customer.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+              </Button>
+              <Button size="sm" variant="danger" outlined onClick={async () => { if (await removeCustomer(customer)) navigate({ to: '/sales/customers' }) }}>
+                <IconTrash />
+                ลบ
+              </Button>
+            </div>
+          }
+        />
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="ผู้ติดต่อ">{customer.contactPerson}</Field>
           <Field label="โทรศัพท์">{customer.phone}</Field>
@@ -340,6 +364,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
       </Card>
 
       {customer.type === 'direct' ? <DirectCustomerSections customer={customer} /> : <ConsignmentSections customer={customer} />}
+
+      <CustomerFormModal open={editOpen} onClose={() => setEditOpen(false)} customer={customer} />
 
       <Card>
         <CardHeader title="ใบแจ้งหนี้" />

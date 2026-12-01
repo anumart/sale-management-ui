@@ -306,10 +306,6 @@ export const salesHistory: SalesHistoryRow[] = [
   { finishedGoodId: 'fg-sunflower', quantitySold: 140, trendPct: -3 },
 ]
 
-export function suppliersFor(rawMaterialId: string): SupplierRawMaterial[] {
-  return supplierRawMaterials.filter((s) => s.rawMaterialId === rawMaterialId)
-}
-
 export function rawMaterialById(id: string) {
   return useCatalogStore.getState().rawMaterials.find((r) => r.id === id)
 }

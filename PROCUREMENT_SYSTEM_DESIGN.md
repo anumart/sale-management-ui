@@ -77,15 +77,15 @@ Purchase Planning Template/Master system ช่วยให้พนักงา
 - ✅ Automatic purchase order generation (one PO per Supplier; pickup point per line)
 - ✅ Vehicle & vehicle route management (master data)
 - ✅ Vehicle run sheet generation & printing (pickup trips — several per vehicle/driver per day allowed)
-- ✅ Delivery sheets (route / direct) built as mock UI 2026-10-26 · ⏳ driver's jobs today (`/my-jobs`) — designed, not yet built
+- ✅ Delivery sheets (route / direct) built as mock UI 2026-10-26 · ✅ driver's jobs today (`/my-jobs`) built as mock UI 2026-12-01
 - ✅ Inventory reservation & balance checking
 - ⏳ AI-based production planning (target design — FLOW 4-5, not yet implemented)
 - ⏳ Manufacturing execution & QC tracking (target design — FLOW 6, not yet implemented)
 - ⏳ Finished goods batch registration & traceability (target design — FLOW 7, not yet implemented)
 - ⏳ Sales & distribution — FLOW 8: consignment / fixed order / export designed 2026-10-26 (export details open), orders · visits · invoices partly built
 - ✅ System settings — admin-tunable warning thresholds with change history (`/admin/settings`; code currently at `/settings`)
-- ⏳ Users, roles (admin / staff / driver / production) & phone + password login — designed, not yet built
-- ⏳ LINE notifications via the company LINE OA — designed, not yet built
+- ✅ Users, roles (admin / staff / driver / production), phone + password login, profile — mock UI 2026-12-01; backend not built
+- ✅ Notifications, LINE OA settings, LINE delivery log and Audit Log — mock UI 2026-12-01; no real LINE calls
 
 ---
 

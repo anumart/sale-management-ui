@@ -1,3 +1,4 @@
+import { useDriverId } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -29,7 +30,9 @@ const emptyCriteria: Criteria = { query: '', status: 'all', customerIds: [], dri
 const units = (lines: { quantity: number }[]) => lines.reduce((sum, l) => sum + l.quantity, 0)
 
 export function VisitsPage() {
-  const visits = useSalesStore((s) => s.visits)
+  const driverId = useDriverId()
+  const allVisits = useSalesStore((s) => s.visits)
+  const visits = driverId ? allVisits.filter((v) => v.driverUserId === driverId) : allVisits
   const [open, setOpen] = useState(false)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
   const sheet = useFilterSheet()
@@ -98,10 +101,12 @@ export function VisitsPage() {
           title="การเข้าร้านทั้งหมด"
           subtitle={drafts > 0 ? `มี ${drafts} ใบที่ร้านยังไม่ได้ลงชื่อ` : undefined}
           action={
-            <Button onClick={() => setOpen(true)}>
-              <IconPlus />
-              เข้าร้านใหม่
-            </Button>
+            !driverId && (
+              <Button onClick={() => setOpen(true)}>
+                <IconPlus />
+                เข้าร้านใหม่
+              </Button>
+            )
           }
         />
 

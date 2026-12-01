@@ -1,3 +1,5 @@
+import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -28,12 +30,13 @@ export function NewDeliverySheetPage() {
   const [sheetType, setSheetType] = useState<DeliverySheetType>('consignment_route')
   const [deliveryDate, setDeliveryDate] = useState(ymdFromToday(1))
   const [vehicleId, setVehicleId] = useState('')
-  const [driverName, setDriverName] = useState('')
+  const [driverUserId, setDriverUserId] = useState('')
+  const users = useUsersStore((s) => s.users)
   const [routeId, setRouteId] = useState('')
   const [orderIds, setOrderIds] = useState<string[]>([])
 
   const activeVehicles = vehicles.filter((v) => v.status === 'active')
-  const driverNames = [...new Set(vehicles.filter((v) => v.status === 'active').map((v) => v.driverName))]
+  const drivers = activeDrivers(users)
   const runningRoutes = routes.filter((r) => r.isActive && routeRunsOn(r, deliveryDate))
   const route = runningRoutes.find((r) => r.id === routeId)
   const estimate = estimates.find((e) => e.consignmentRouteId === routeId && e.deliveryDate === deliveryDate && e.status !== 'cancelled')
@@ -45,11 +48,10 @@ export function NewDeliverySheetPage() {
   // Info only, never a block: a truck or driver can do several trips a day
   const sameVehicleToday = sheets.filter((s) => s.status !== 'cancelled' && s.deliveryDate === deliveryDate && s.vehicleId === vehicleId).length
   const runSheetsToday = runSheets.filter((r) => r.vehicleId === vehicleId && r.runDate.slice(0, 10) === deliveryDate).length
-  const sameDriverToday = sheets.filter((s) => s.status !== 'cancelled' && s.deliveryDate === deliveryDate && s.driverName === driverName).length
+  const sameDriverToday = sheets.filter((s) => s.status !== 'cancelled' && s.deliveryDate === deliveryDate && s.driverUserId === driverUserId).length
 
   const pickVehicle = (id: string) => {
     setVehicleId(id)
-    setDriverName(vehicles.find((v) => v.id === id)?.driverName ?? driverName)
   }
   const changeType = (type: DeliverySheetType) => {
     setSheetType(type)
@@ -58,10 +60,10 @@ export function NewDeliverySheetPage() {
   }
   const toggleOrder = (id: string) => setOrderIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
 
-  const canCreate = !!vehicleId && !!driverName && (sheetType === 'direct' ? orderIds.length > 0 : !!route)
+  const canCreate = !!vehicleId && !!driverUserId && (sheetType === 'direct' ? orderIds.length > 0 : !!route)
 
   const submit = () => {
-    const res = createSheet({ sheetType, deliveryDate, vehicleId, driverName, consignmentRouteId: routeId, customerOrderIds: orderIds })
+    const res = createSheet({ sheetType, deliveryDate, vehicleId, driverUserId, consignmentRouteId: routeId, customerOrderIds: orderIds })
     if (!res.ok) {
       toast.error(res.message)
       return
@@ -95,11 +97,11 @@ export function NewDeliverySheetPage() {
         <div className="grid gap-4 sm:grid-cols-3">
           <DatePicker label="วันส่ง" required value={deliveryDate} onChange={(d) => { setDeliveryDate(d); setRouteId('') }} />
           <Select label="รถ" required placeholder="เลือกรถ..." value={vehicleId} onChange={pickVehicle} options={activeVehicles.map((v) => ({ value: v.id, label: `${v.code} — ${v.licensePlate}` }))} />
-          <Select label="คนขับ" required placeholder="เลือกคนขับ..." value={driverName} onChange={setDriverName} options={driverNames.map((n) => ({ value: n, label: n }))} />
+          <Select label="คนขับ" required placeholder="เลือกคนขับ..." value={driverUserId} onChange={setDriverUserId} options={drivers.map((u) => ({ value: u.id, label: fullName(u) }))} />
         </div>
         {vehicleId && (sameVehicleToday > 0 || runSheetsToday > 0 || sameDriverToday > 0) && (
           <Alert tone="info" title="วันนี้รถหรือคนขับมีงานอื่นแล้ว" className="mt-1">
-            รถคันนี้มีใบส่งของอีก {sameVehicleToday} ใบ และใบวิ่งรถ {runSheetsToday} ใบ · คนขับ {driverName} มีใบส่งของอีก {sameDriverToday} ใบ (ข้อมูลประกอบ ไม่ได้ห้าม)
+            รถคันนี้มีใบส่งของอีก {sameVehicleToday} ใบ และใบวิ่งรถ {runSheetsToday} ใบ · คนขับคนนี้มีใบส่งของอีก {sameDriverToday} ใบ (ข้อมูลประกอบ ไม่ได้ห้าม)
           </Alert>
         )}
       </Card>

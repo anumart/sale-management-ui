@@ -1,5 +1,5 @@
 /**
- * Business rules the admin can tune on /settings. Every value only drives a warning (row tint, risk card, ranking) —
+ * Business rules the admin can tune on /admin/settings. Every value only drives a warning (row tint, risk card, ranking) —
  * none of them blocks work. Reports always use the current value, including for past periods.
  */
 

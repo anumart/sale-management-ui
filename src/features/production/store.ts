@@ -1,3 +1,5 @@
+import { userById } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
 import { create } from 'zustand'
 import { initialBatches, initialOrders, initialRmStock, productionLines } from './mockData'
 import type { CreateProductionOrderInput, FinishedGoodsBatch, ProductionLine, ProductionOrder, ProductionOrderStatus, QcStatus, RawMaterialStock, RmAllocation, RmShortage } from './types'
@@ -12,13 +14,15 @@ interface ProductionState {
   batches: FinishedGoodsBatch[]
 
   toggleLineStatus: (lineId: string) => void
+  /** Adds the line, or replaces the one with the same id. Lines are never deleted. */
+  saveLine: (line: ProductionLine) => void
   /**
    * FLOW 5: commit one production order and reserve its raw materials. Used for both scenarios — an order line from a
    * customer's email (source = customer_order) or a product staff picked from sales history (source = manual).
    */
   createProductionOrder: (input: CreateProductionOrderInput) => CreateResult
   /** FLOW 6 step 1: issue the allocated RM to the floor and start the clock. */
-  startProduction: (orderId: string, operatorName: string) => void
+  startProduction: (orderId: string, operatorUserId: string) => void
   /** FLOW 6 step 2: record QC/defect progress without closing the order. */
   updateMonitoring: (orderId: string, patch: { qcStatus?: QcStatus; defectsFound?: number }) => void
   /** FLOW 6 step 3 + FLOW 7: reconcile actual RM usage, compute yield, and register the finished-goods LOT. */
@@ -38,6 +42,11 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
     set({
       lines: get().lines.map((l) => (l.id === lineId ? { ...l, status: l.status === 'maintenance' ? 'available' : 'maintenance' } : l)),
     }),
+
+  saveLine: (line) => {
+    const { lines } = get()
+    set({ lines: lines.some((l) => l.id === line.id) ? lines.map((l) => (l.id === line.id ? line : l)) : [...lines, line] })
+  },
 
   createProductionOrder: (input) => {
     const { rmStock, lines, orders } = get()
@@ -76,6 +85,7 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
       yieldRate: null,
       defectsFound: null,
       qcStatus: 'pending',
+      operatorUserId: null,
       operatorName: null,
       createdAt: new Date().toISOString(),
       startDate: null,
@@ -92,7 +102,9 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
     return { ok: true, order }
   },
 
-  startProduction: (orderId, operatorName) => {
+  startProduction: (orderId, operatorUserId) => {
+    const operator = userById(operatorUserId)
+    if (!operator) return
     const order = get().orders.find((o) => o.id === orderId)
     if (!order || order.status !== 'confirmed') return
 
@@ -105,7 +117,7 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
     set({
       rmStock,
       orders: get().orders.map((o) =>
-        o.id === orderId ? { ...o, status: 'in_production' as ProductionOrderStatus, startDate: new Date().toISOString(), operatorName } : o,
+        o.id === orderId ? { ...o, status: 'in_production' as ProductionOrderStatus, startDate: new Date().toISOString(), operatorUserId, operatorName: fullName(operator) } : o,
       ),
     })
   },

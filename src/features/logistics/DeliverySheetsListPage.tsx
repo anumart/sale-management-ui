@@ -1,3 +1,4 @@
+import { useDriverId } from '@/lib/permissions'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPlus } from '@/components/icons'
@@ -28,7 +29,9 @@ const emptyCriteria: Criteria = { query: '', status: 'all', type: 'all' }
 
 export function DeliverySheetsListPage() {
   const navigate = useNavigate()
-  const sheets = useDeliveryStore((s) => s.sheets)
+  const driverId = useDriverId()
+  const allSheets = useDeliveryStore((s) => s.sheets)
+  const sheets = driverId ? allSheets.filter((s) => s.driverUserId === driverId) : allSheets
   const orders = useSalesStore((s) => s.orders)
   const visits = useSalesStore((s) => s.visits)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
@@ -79,10 +82,12 @@ export function DeliverySheetsListPage() {
         <SectionHeading
           title="ใบส่งของทั้งหมด"
           action={
-            <Button onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })}>
-              <IconPlus />
-              ออกใบส่งของ
-            </Button>
+            !driverId && (
+              <Button onClick={() => navigate({ to: '/logistics/delivery-sheets/new' })}>
+                <IconPlus />
+                ออกใบส่งของ
+              </Button>
+            )
           }
         />
         <ListToolbar

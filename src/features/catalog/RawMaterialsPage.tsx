@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/lib/permissions'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
@@ -29,6 +30,7 @@ const stockLabel: Record<string, string> = { low: 'ต่ำกว่าจุ�
 const NO_FAMILY = '__none'
 
 export function RawMaterialsPage() {
+  const canEdit = useCanEdit()
   const rawMaterials = useCatalogStore((s) => s.rawMaterials)
   const categories = useCatalogStore((s) => s.categories)
   const families = useCatalogStore((s) => s.materialFamilies)
@@ -152,10 +154,12 @@ export function RawMaterialsPage() {
           title="วัตถุดิบทั้งหมด"
           subtitle="ระดับ SKU — เกรดหรือขนาดที่ต่างกันเป็นคนละรายการ ราคาและหน่วยที่ซื้ออยู่ที่ซัพพลายเออร์"
           action={
+            canEdit && (
             <Button onClick={() => openForm()}>
               <IconPlus />
               เพิ่มวัตถุดิบ
             </Button>
+            )
           }
         />
         <ListToolbar
@@ -193,7 +197,7 @@ export function RawMaterialsPage() {
           onPageChange={setPage}
           emptyTitle="ไม่พบวัตถุดิบ"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มวัตถุดิบเพื่อเริ่มต้น'}
-          renderActions={(r) => (
+          renderActions={!canEdit ? undefined : (r) => (
             <>
               <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(r)}>
                 <IconEdit />

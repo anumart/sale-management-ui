@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -32,6 +33,7 @@ interface StockRow {
 const kindTone = { estimate: 'info', orders: 'accent', manual: 'neutral' } as const
 
 export function PlanningPage() {
+  const canEdit = useCanEdit()
   const orders = useSalesStore((s) => s.orders)
   const productionOrders = useProductionStore((s) => s.orders)
   const rmStock = useProductionStore((s) => s.rmStock)
@@ -227,7 +229,7 @@ export function PlanningPage() {
 
       </Timeline>
 
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={canEdit ? 'flex flex-wrap items-center justify-end gap-3' : 'hidden'}>
         {lines.length > 0 && blockedLines.length > 0 && readyLines.length > 0 && (
           <Button variant="soft" onClick={() => submit(readyLines)}>
             <IconFactory />

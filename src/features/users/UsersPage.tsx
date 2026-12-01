@@ -1,0 +1,187 @@
+import { useState } from 'react'
+import { IconCheck, IconClose, IconEdit, IconLock, IconPlus, IconPower } from '@/components/icons'
+import { PageHeading } from '@/components/layout/PageHeading'
+import { Button, FilterSelect, ListToolbar, Modal, RecordTable, SectionHeading, SegmentedControl, StatusPill, listFilterClass, type DataTableColumn } from '@/components/ui'
+import { useListCriteria } from '@/hooks/useListCriteria'
+import { countBy, matchesText, sumCounts } from '@/lib/criteria'
+import { formatDateTime } from '@/lib/format'
+import { session } from '@/lib/session'
+import { confirm } from '@/stores/confirmStore'
+import { toast } from '@/stores/toastStore'
+import { useUsersStore } from './store'
+import { roles, type AppUser, type Role } from './types'
+import { UserFormModal } from './UserFormModal'
+import { formatPhone, fullName, isLocked, lineStatusLabel, lineStatusTone, roleLabel, roleTone } from './utils'
+
+type State = 'active' | 'inactive' | 'locked'
+const stateOf = (u: AppUser): State => (!u.isActive ? 'inactive' : isLocked(u) ? 'locked' : 'active')
+const stateLabel: Record<State, string> = { active: 'ใช้งาน', inactive: 'ปิดบัญชี', locked: 'ล็อก' }
+const stateTone = { active: 'success', inactive: 'neutral', locked: 'danger' } as const
+
+interface Criteria {
+  query: string
+  state: State | 'all'
+  role: Role | 'all'
+}
+const emptyCriteria: Criteria = { query: '', state: 'all', role: 'all' }
+const wideOnly = 'max-[68.75rem]:hidden'
+
+export function UsersPage() {
+  const users = useUsersStore((s) => s.users)
+  const { resetPassword, unlockUser, setActive, unlinkLine } = useUsersStore.getState()
+  const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [form, setForm] = useState<{ item?: AppUser } | null>(null)
+  const [temp, setTemp] = useState<{ name: string; password: string } | null>(null)
+
+  const needle = criteria.query.trim().toLowerCase()
+  const matches = (u: AppUser, skip?: 'state' | 'role') => {
+    if (skip !== 'state' && criteria.state !== 'all' && stateOf(u) !== criteria.state) return false
+    if (skip !== 'role' && criteria.role !== 'all' && u.role !== criteria.role) return false
+    return matchesText(needle, fullName(u), u.phone, formatPhone(u.phone))
+  }
+  const rows = users.filter((u) => matches(u))
+  const stateCounts = countBy(users.filter((u) => matches(u, 'state')), stateOf)
+  const roleCounts = countBy(users.filter((u) => matches(u, 'role')), (u) => u.role)
+  const hasCriteria = !!criteria.query || criteria.state !== 'all' || criteria.role !== 'all'
+
+  const ask = (title: string, message: string, confirmLabel: string, tone: 'danger' | 'primary' = 'primary') => confirm({ title, message, confirmLabel, tone })
+
+  const handleReset = async (u: AppUser) => {
+    if (!(await ask(`รีเซ็ตรหัสของ ${fullName(u)}?`, 'รหัสเดิมใช้ไม่ได้ทันที และผู้ใช้ต้องตั้งรหัสใหม่เมื่อเข้าสู่ระบบ', 'รีเซ็ตรหัส'))) return
+    const res = resetPassword(u.id)
+    if (res.ok) setTemp({ name: fullName(u), password: res.password })
+    else toast.error(res.message)
+  }
+
+  const handleToggle = async (u: AppUser) => {
+    const label = u.isActive ? 'ปิดบัญชี' : 'เปิดบัญชี'
+    if (!(await ask(`${label} ${fullName(u)}?`, u.isActive ? 'ผู้ใช้จะออกจากระบบและเข้าใช้ไม่ได้ ชื่อยังอยู่ในเอกสารเดิม' : 'ผู้ใช้จะเข้าสู่ระบบได้อีกครั้ง', label, u.isActive ? 'danger' : 'primary'))) return
+    const res = setActive(u.id, !u.isActive)
+    if (res.ok) toast.success(`${label} ${fullName(u)} แล้ว`)
+    else toast.error(res.message)
+  }
+
+  const handleUnlink = async (u: AppUser) => {
+    if (!(await ask(`ยกเลิกการเชื่อม LINE ของ ${fullName(u)}?`, 'ผู้ใช้จะได้รับแจ้งเตือนในระบบเท่านั้น', 'ยกเลิกการเชื่อม', 'danger'))) return
+    unlinkLine(u.id)
+    toast.success('ยกเลิกการเชื่อม LINE แล้ว')
+  }
+
+  const columns: DataTableColumn<AppUser>[] = [
+    {
+      key: 'name',
+      label: 'ผู้ใช้',
+      sortValue: (u) => fullName(u),
+      render: (u) => (
+        <>
+          <p className="font-semibold">
+            {fullName(u)}
+            {u.id === session.userId() && <span className="font-normal text-muted"> (คุณ)</span>}
+          </p>
+          <p className="text-sm text-muted tabular-nums">{formatPhone(u.phone)}</p>
+        </>
+      ),
+    },
+    { key: 'role', label: 'Role', sortValue: (u) => u.role, render: (u) => <StatusPill tone={roleTone[u.role]}>{roleLabel[u.role]}</StatusPill> },
+    { key: 'line', label: 'LINE', headerClassName: wideOnly, cellClassName: wideOnly, sortValue: (u) => u.lineStatus, render: (u) => <StatusPill tone={lineStatusTone[u.lineStatus]}>{lineStatusLabel[u.lineStatus]}</StatusPill> },
+    { key: 'login', label: 'เข้าใช้ล่าสุด', headerClassName: wideOnly, cellClassName: wideOnly, sortValue: (u) => u.lastLoginAt ?? '', render: (u) => (u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '—') },
+    { key: 'status', label: 'สถานะ', sortValue: stateOf, render: (u) => <StatusPill tone={stateTone[stateOf(u)]}>{stateLabel[stateOf(u)]}</StatusPill> },
+  ]
+
+  const action = (label: string, u: AppUser, variant: 'soft' | 'danger' | 'accent' | 'primary', icon: React.ReactNode, onClick: () => void) => (
+    <Button size="sm" variant={variant} iconOnly round outlined aria-label={`${label} ${fullName(u)}`} tooltip={label} onClick={onClick}>
+      {icon}
+    </Button>
+  )
+
+  return (
+    <>
+      <PageHeading section="ผู้ดูแลระบบ" title="จัดการผู้ใช้" />
+      <section>
+        <SectionHeading
+          title="ผู้ใช้ทั้งหมด"
+          subtitle="ไม่มีการลบผู้ใช้ ให้ปิดบัญชีแทน"
+          action={
+            <Button onClick={() => setForm({})}>
+              <IconPlus />
+              เพิ่มผู้ใช้
+            </Button>
+          }
+        />
+        <ListToolbar
+          searchLabel="ค้นหาผู้ใช้"
+          searchPlaceholder="ค้นหาชื่อ, เบอร์โทร"
+          query={criteria.query}
+          onQueryChange={(query) => update({ query })}
+          filters={
+            <>
+              <SegmentedControl
+                variant="ink"
+                aria-label="สถานะ"
+                value={criteria.state}
+                onChange={(state) => update({ state })}
+                options={[
+                  { value: 'all' as const, label: 'ทั้งหมด', count: sumCounts(stateCounts) },
+                  ...(['active', 'locked', 'inactive'] as State[]).map((s) => ({ value: s, label: stateLabel[s], count: stateCounts.get(s) ?? 0 })),
+                ]}
+                className={listFilterClass}
+              />
+              <FilterSelect
+                label="Role"
+                value={criteria.role}
+                neutralValue="all"
+                onChange={(role) => update({ role })}
+                options={[{ value: 'all' as const, label: 'ทุก role', count: sumCounts(roleCounts) }, ...roles.map((r) => ({ value: r, label: roleLabel[r], count: roleCounts.get(r) ?? 0 }))]}
+                className="w-full sm:w-56"
+              />
+            </>
+          }
+          resultText={`พบ ${rows.length} จาก ${users.length} คน`}
+          hasCriteria={hasCriteria}
+          onClear={clear}
+        />
+        <RecordTable
+          columns={columns}
+          rows={rows}
+          rowKey={(u) => u.id}
+          page={page}
+          onPageChange={setPage}
+          emptyTitle="ไม่พบผู้ใช้"
+          emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : undefined}
+          renderActions={(u) => (
+            <>
+              {action('แก้ไข', u, 'soft', <IconEdit />, () => setForm({ item: u }))}
+              {action('รีเซ็ตรหัส', u, 'soft', <IconLock />, () => handleReset(u))}
+              {isLocked(u) &&
+                action('ปลดล็อก', u, 'primary', <IconCheck />, () => {
+                  unlockUser(u.id)
+                  toast.success(`ปลดล็อก ${fullName(u)} แล้ว`)
+                })}
+              {u.lineStatus !== 'unlinked' && action('ยกเลิกการเชื่อม LINE', u, 'danger', <IconClose />, () => handleUnlink(u))}
+              {u.id !== session.userId() && action(u.isActive ? 'ปิดบัญชี' : 'เปิดบัญชี', u, u.isActive ? 'danger' : 'accent', <IconPower />, () => handleToggle(u))}
+            </>
+          )}
+        />
+      </section>
+
+      <UserFormModal open={!!form} onClose={() => setForm(null)} user={form?.item} onCreated={(name, password) => setTemp({ name, password })} />
+
+      <Modal
+        open={!!temp}
+        onClose={() => setTemp(null)}
+        centered
+        tone="success"
+        icon={<IconCheck />}
+        title="รหัสชั่วคราว"
+        description={`ส่งให้ ${temp?.name ?? ''} รหัสนี้แสดงครั้งเดียว`}
+        detail={<code className="text-title font-semibold select-all">{temp?.password}</code>}
+        footer={
+          <Button variant="success" onClick={() => setTemp(null)}>
+            รับทราบ
+          </Button>
+        }
+      />
+    </>
+  )
+}

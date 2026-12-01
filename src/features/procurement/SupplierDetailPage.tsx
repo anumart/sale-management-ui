@@ -1,15 +1,19 @@
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconBuilding, IconClose, IconMessage, IconPhone, IconPlus, IconPower, IconUsers } from '@/components/icons'
+import { IconBuilding, IconClose, IconEdit, IconMessage, IconPhone, IconPlus, IconPower, IconTrash, IconUsers } from '@/components/icons'
 import { Alert, Button, Card, EmptyState, SectionHeading, StatusPill } from '@/components/ui'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { AddSupplierModal } from './AddSupplierModal'
 import { AddSupplierRouteModal } from './AddSupplierRouteModal'
-import { supplierRawMaterials } from './mockData'
+import { rawMaterialById } from './mockData'
 import { PickupPointCard } from './PickupPointCard'
 import { useProcurementStore } from './store'
+import { SupplierMaterialModal } from './SupplierMaterialModal'
 import { SupplierMaterials } from './SupplierMaterials'
-import type { Supplier, SupplierRoute } from './types'
+import type { Supplier, SupplierRawMaterial, SupplierRoute } from './types'
+import { pickupPointDeleteBlocker, supplierDeleteBlocker } from './usage'
 import { supplierTypeLabel } from './utils'
 
 export interface SupplierDetailPageProps {
@@ -67,7 +71,15 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
   const routes = allSupplierRoutes.filter((r) => r.supplierId === supplierId)
   const toggleSupplierStatus = useProcurementStore((s) => s.toggleSupplierStatus)
   const toggleSupplierRouteStatus = useProcurementStore((s) => s.toggleSupplierRouteStatus)
-  const [modalOpen, setModalOpen] = useState(false)
+  const deleteSupplier = useProcurementStore((s) => s.deleteSupplier)
+  const deleteSupplierRoute = useProcurementStore((s) => s.deleteSupplierRoute)
+  const deleteSupplierMaterial = useProcurementStore((s) => s.deleteSupplierMaterial)
+  const allOffers = useProcurementStore((s) => s.supplierMaterials)
+  const navigate = useNavigate()
+  const [editSupplierOpen, setEditSupplierOpen] = useState(false)
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [routeForm, setRouteForm] = useState<{ item?: SupplierRoute } | null>(null)
+  const [offerForm, setOfferForm] = useState<{ item?: SupplierRawMaterial } | null>(null)
   const [alertDismissed, setAlertDismissed] = useState(false)
 
   if (!supplier) {
@@ -110,8 +122,35 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
     toast.success(`${routeName} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
   }
 
+  const handleDeleteSupplier = async () => {
+    const blocker = supplierDeleteBlocker(supplier.id)
+    if (blocker) return toast.error(`ลบ "${supplier.name}" ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
+    const ok = await confirm({ title: `ลบ ${supplier.name}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    if (!ok) return
+    await navigate({ to: '/procurement/suppliers' })
+    deleteSupplier(supplier.id)
+    toast.success(`ลบ "${supplier.name}" แล้ว`)
+  }
+
+  const handleDeleteRoute = async ({ id, routeName }: SupplierRoute) => {
+    const blocker = pickupPointDeleteBlocker(id)
+    if (blocker) return toast.error(`ลบ "${routeName}" ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
+    const ok = await confirm({ title: `ลบ ${routeName}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    if (!ok) return
+    deleteSupplierRoute(id)
+    toast.success(`ลบ "${routeName}" แล้ว`)
+  }
+
+  const handleDeleteOffer = async ({ rawMaterialId }: SupplierRawMaterial) => {
+    const name = rawMaterialById(rawMaterialId)?.nameTh ?? rawMaterialId
+    const ok = await confirm({ title: `ลบ ${name} ออกจากรายการขาย?`, message: 'ใบสั่งซื้อเดิมไม่เปลี่ยน', confirmLabel: 'ลบ', tone: 'danger' })
+    if (!ok) return
+    deleteSupplierMaterial(supplier.id, rawMaterialId)
+    toast.success(`ลบ ${name} ออกจากรายการขายแล้ว`)
+  }
+
   const activeRouteCount = routes.filter((r) => r.isActive).length
-  const offers = supplierRawMaterials.filter((o) => o.supplierId === supplierId)
+  const offers = allOffers.filter((o) => o.supplierId === supplierId)
   const memberSince = new Date(supplier.createdAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
 
   return (
@@ -142,10 +181,20 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
             · เป็นซัพพลายเออร์ตั้งแต่ {memberSince}
           </p>
         </div>
-        <Button variant={supplier.isActive ? 'danger' : 'primary'} outlined={supplier.isActive} className="max-sm:col-span-2 max-sm:w-full" onClick={handleToggleSupplier}>
+        <div className="flex flex-wrap gap-2 max-sm:col-span-2 max-sm:*:flex-1">
+        <Button variant="soft" outlined onClick={() => setEditSupplierOpen(true)}>
+          <IconEdit />
+          แก้ไข
+        </Button>
+        <Button variant="danger" outlined onClick={handleDeleteSupplier}>
+          <IconTrash />
+          ลบ
+        </Button>
+        <Button variant={supplier.isActive ? 'danger' : 'primary'} outlined={supplier.isActive} onClick={handleToggleSupplier}>
           <IconPower />
           {supplier.isActive ? 'ปิดใช้งานซัพพลายเออร์' : 'เปิดใช้งานซัพพลายเออร์'}
         </Button>
+        </div>
       </div>
 
       {!supplier.isActive && !alertDismissed && (
@@ -166,8 +215,17 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
       <div className="flex flex-wrap items-start gap-7">
         <div className="flex min-w-0 flex-[999_1_37.5rem] flex-col gap-8">
           <section>
-            <SectionHeading title="วัตถุดิบที่ซัพพลายเออร์ขาย" subtitle="ราคาและหน่วยขายผูกกับซัพพลายเออร์ ใช้ร่วมกันทุกสวน/จุดรับสินค้า" />
-            <SupplierMaterials offers={offers} />
+            <SectionHeading
+              title="วัตถุดิบที่ซัพพลายเออร์ขาย"
+              subtitle="ราคาและหน่วยขายผูกกับซัพพลายเออร์ ใช้ร่วมกันทุกสวน/จุดรับสินค้า"
+              action={
+                <Button onClick={() => setOfferForm({})}>
+                  <IconPlus />
+                  เพิ่มวัตถุดิบ
+                </Button>
+              }
+            />
+            <SupplierMaterials offers={offers} onEdit={(item) => setOfferForm({ item })} onDelete={handleDeleteOffer} />
           </section>
 
           <section>
@@ -175,7 +233,7 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
               title="จุดรับสินค้า"
               subtitle="สวน / คลังที่ไปรับสินค้าของซัพพลายเออร์รายนี้ได้"
               action={
-                <Button onClick={() => setModalOpen(true)}>
+                <Button onClick={() => setRouteForm({})}>
                   <IconPlus />
                   เพิ่มจุดรับสินค้า
                 </Button>
@@ -188,7 +246,7 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
             ) : (
               <div className="flex flex-col gap-4">
                 {routes.map((r) => (
-                  <PickupPointCard key={r.id} route={r} supplierActive={supplier.isActive} onToggle={() => handleToggleRoute(r)} />
+                  <PickupPointCard key={r.id} route={r} supplierActive={supplier.isActive} onToggle={() => handleToggleRoute(r)} onEdit={() => setRouteForm({ item: r })} onDelete={() => handleDeleteRoute(r)} />
                 ))}
               </div>
             )}
@@ -198,7 +256,9 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
         <SupplierContact supplier={supplier} />
       </div>
 
-      <AddSupplierRouteModal open={modalOpen} onClose={() => setModalOpen(false)} supplierId={supplier.id} />
+      <AddSupplierModal open={editSupplierOpen} onClose={() => setEditSupplierOpen(false)} supplier={supplier} />
+      <AddSupplierRouteModal open={!!routeForm} onClose={() => setRouteForm(null)} supplierId={supplier.id} route={routeForm?.item} />
+      <SupplierMaterialModal open={!!offerForm} onClose={() => setOfferForm(null)} supplierId={supplier.id} offer={offerForm?.item} />
     </>
   )
 }

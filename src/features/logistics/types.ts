@@ -10,8 +10,6 @@ export interface Vehicle {
   id: string
   code: string
   licensePlate: string
-  driverName: string
-  driverPhone: string
   capacityKg: number
   status: VehicleStatus
 }
@@ -36,6 +34,7 @@ export interface RouteStop {
 export interface VehicleRoute {
   id: string
   routeName: string
+  description?: string
   runDays: DayOfWeek[]
   isActive: boolean
   stops: RouteStop[]
@@ -60,6 +59,10 @@ export interface RunSheet {
   runSheetNumber: string
   vehicleId: string
   vehicleRouteId: string
+  /** Chosen when the sheet is generated; name and phone are copied for printing */
+  driverUserId: string
+  driverName: string
+  driverPhone: string
   runDate: string
   status: RunSheetStatus
   createdAt: string
@@ -103,6 +106,7 @@ export interface DeliverySheet {
   /** yyyy-mm-dd */
   deliveryDate: string
   vehicleId: string
+  driverUserId: string
   driverName: string
   consignmentRouteId: string | null
   consignmentEstimateId: string | null

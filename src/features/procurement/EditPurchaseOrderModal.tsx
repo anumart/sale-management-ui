@@ -4,8 +4,8 @@ import { Alert, Button, DatePicker, Select, Sheet, TextField } from '@/component
 import { useLogisticsStore } from '@/features/logistics/store'
 import { formatCurrency } from '@/lib/format'
 import { toast } from '@/stores/toastStore'
-import { rawMaterialById, supplierRawMaterials } from './mockData'
-import { supplierById, useProcurementStore } from './store'
+import { rawMaterialById } from './mockData'
+import { supplierById, useProcurementStore, getSupplierOffers } from './store'
 import type { PurchaseOrder } from './types'
 import { poRunSheetIds, roundQty, toBaseQty, ymd } from './utils'
 
@@ -50,7 +50,7 @@ export function EditPurchaseOrderModal({ open, onClose, po }: EditPurchaseOrderM
   const [nextKey, setNextKey] = useState(po.lines.length)
   const [submitted, setSubmitted] = useState(false)
 
-  const offers = supplierRawMaterials.filter((o) => o.supplierId === po.supplierId)
+  const offers = getSupplierOffers().filter((o) => o.supplierId === po.supplierId)
   // Active pickup points of the supplier, plus any the PO already uses
   const routeOptions = supplierRoutes
     .filter((r) => r.supplierId === po.supplierId && (r.isActive || po.lines.some((l) => l.supplierRouteId === r.id)))

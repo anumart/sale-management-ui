@@ -1,3 +1,6 @@
+import { useUsersStore } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
+import { useDriverId } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -44,7 +47,7 @@ function FailStopModal({ stop, onClose, onSubmit }: { stop: DeliveryStop | null;
   )
 }
 
-function LoadCard({ sheet }: { sheet: DeliverySheet }) {
+function LoadCard({ sheet, readOnly }: { sheet: DeliverySheet; readOnly: boolean }) {
   const visits = useSalesStore((s) => s.visits)
   const setLoadQty = useDeliveryStore((s) => s.setLoadQty)
   const addLoadLine = useDeliveryStore((s) => s.addLoadLine)
@@ -52,8 +55,8 @@ function LoadCard({ sheet }: { sheet: DeliverySheet }) {
   const [addId, setAddId] = useState('')
   const [returns, setReturns] = useState<Record<string, string>>({})
 
-  const open = sheet.status === 'draft' || sheet.status === 'printed'
-  const canReturn = sheet.status === 'printed' && sheet.returnRecordedAt === null
+  const open = !readOnly && (sheet.status === 'draft' || sheet.status === 'printed')
+  const canReturn = !readOnly && sheet.status === 'printed' && sheet.returnRecordedAt === null
   const rest = getFinishedGoods(true).filter((fg) => !sheet.loadLines.some((l) => l.finishedGoodId === fg.id))
 
   const saveReturn = () => {
@@ -159,8 +162,11 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
   const route = useConsignmentStore((s) => s.routes.find((r) => r.id === sheet?.consignmentRouteId))
   const [failing, setFailing] = useState<DeliveryStop | null>(null)
   const [addId, setAddId] = useState('')
+  const users = useUsersStore((s) => s.users)
+  // Drivers read their own sheet
+  const driverId = useDriverId()
 
-  if (!sheet) {
+  if (!sheet || (driverId && sheet.driverUserId !== driverId)) {
     return (
       <>
         <PageHeading section="ขนส่ง" parent={parent} title="ไม่พบใบส่งของ" />
@@ -172,11 +178,12 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
   }
 
   const status = sheetStatus(sheet, orders, visits)
-  const isDraft = sheet.status === 'draft'
-  const isOpen = isDraft || sheet.status === 'printed'
+  const isDraft = !driverId && sheet.status === 'draft'
+  const isOpen = !driverId && (sheet.status === 'draft' || sheet.status === 'printed')
   const vehicle = vehicleById(sheet.vehicleId)
   const stops = [...sheet.stops].sort((a, b) => a.sequence - b.sequence)
-  const driverNames = [...new Set(vehicles.map((v) => v.driverName))]
+  // The current driver stays listed even if the account was deactivated since
+  const driverOptions = users.filter((u) => u.id === sheet.driverUserId || (u.role === 'driver' && u.isActive)).map((u) => ({ value: u.id, label: fullName(u) }))
 
   // What can still be added while the sheet is a draft
   const addOptions =
@@ -244,7 +251,7 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
             </div>
           )}
           {isOpen ? (
-            <Select label="คนขับ" value={sheet.driverName} onChange={(n) => setDriver(sheet.id, n)} options={driverNames.map((n) => ({ value: n, label: n }))} />
+            <Select label="คนขับ" value={sheet.driverUserId} onChange={(id) => setDriver(sheet.id, id)} options={driverOptions} />
           ) : (
             <div>
               <p className="text-sm text-muted">คนขับ</p>
@@ -276,7 +283,7 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
         )}
       </Card>
 
-      {sheet.sheetType === 'consignment_route' && <LoadCard sheet={sheet} />}
+      {sheet.sheetType === 'consignment_route' && <LoadCard sheet={sheet} readOnly={!!driverId} />}
 
       <Card>
         <CardHeader title="จุดส่งตามลำดับ" subtitle={isDraft ? 'จัดลำดับ เพิ่ม หรือเอาจุดออกได้จนกว่าจะพิมพ์ · พิมพ์แล้วเปลี่ยนได้เฉพาะคนขับ' : undefined} />
@@ -299,7 +306,11 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
                   <p className="truncate text-sm text-muted">{isExportCustomer(customer) ? EXPORT_DROP_POINT : customer?.address}</p>
                   {order && (
                     <p className="text-sm">
-                      <Link to="/sales/orders/$orderId" params={{ orderId: order.id }} className="font-medium text-primary-fg hover:underline">{order.orderNumber}</Link>
+                      {driverId ? (
+                        <span className="font-medium">{order.orderNumber}</span>
+                      ) : (
+                        <Link to="/sales/orders/$orderId" params={{ orderId: order.id }} className="font-medium text-primary-fg hover:underline">{order.orderNumber}</Link>
+                      )}
                       {' · '}
                       {order.lines.map((l) => `${finishedGoodById(l.finishedGoodId ?? '')?.name} × ${l.quantity}`).join(', ')}
                     </p>
@@ -327,7 +338,7 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
                       </Button>
                     </>
                   )}
-                  {sheet.status === 'printed' && st === 'pending' && (
+                  {!driverId && sheet.status === 'printed' && st === 'pending' && (
                     <Button size="sm" variant="danger" outlined onClick={() => setFailing(stop)}>
                       ส่งไม่ได้
                     </Button>

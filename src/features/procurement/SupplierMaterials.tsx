@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { DataTable, EmptyState, SortBar, sortRows, type DataTableColumn, type DataTableSort } from '@/components/ui'
+import { IconEdit, IconTrash } from '@/components/icons'
+import { Button, DataTable, EmptyState, SortBar, sortRows, type DataTableColumn, type DataTableSort } from '@/components/ui'
 import { rawMaterialById } from './mockData'
 import type { SupplierRawMaterial } from './types'
 
@@ -29,14 +30,30 @@ const columns: DataTableColumn<SupplierRawMaterial>[] = [
 const empty = { title: 'ยังไม่มีวัตถุดิบ', description: 'ซัพพลายเออร์รายนี้ยังไม่มีวัตถุดิบที่ขาย' }
 
 /** What the supplier sells: a table from tablet width up, a list on phones. Both follow one sort state. */
-export function SupplierMaterials({ offers }: { offers: SupplierRawMaterial[] }) {
+export interface SupplierMaterialsProps {
+  offers: SupplierRawMaterial[]
+  onEdit: (offer: SupplierRawMaterial) => void
+  onDelete: (offer: SupplierRawMaterial) => void
+}
+
+export function SupplierMaterials({ offers, onEdit, onDelete }: SupplierMaterialsProps) {
   const [sort, setSort] = useState<DataTableSort | null>(null)
   const rows = sortRows(offers, columns, sort)
+  const actions = (o: SupplierRawMaterial) => (
+    <>
+      <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${materialName(o)}`} tooltip="แก้ไข" onClick={() => onEdit(o)}>
+        <IconEdit />
+      </Button>
+      <Button size="sm" variant="danger" iconOnly round outlined aria-label={`ลบ ${materialName(o)}`} tooltip="ลบ" onClick={() => onDelete(o)}>
+        <IconTrash />
+      </Button>
+    </>
+  )
 
   return (
     <>
       <div className="max-sm:hidden">
-        <DataTable columns={columns} rows={rows} rowKey={(o) => o.rawMaterialId} sort={sort} onSortChange={setSort} emptyTitle={empty.title} emptyDescription={empty.description} />
+        <DataTable columns={columns} rows={rows} rowKey={(o) => o.rawMaterialId} sort={sort} onSortChange={setSort} renderActions={actions} emptyTitle={empty.title} emptyDescription={empty.description} />
       </div>
 
       <div className="overflow-hidden rounded-panel border border-glass-edge bg-surface sm:hidden">
@@ -54,7 +71,10 @@ export function SupplierMaterials({ offers }: { offers: SupplierRawMaterial[] })
                       {o.supplierUnit} · ฐาน {baseQty(o)}
                     </p>
                   </div>
-                  <Price value={o.pricePerSupplierUnit} />
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <Price value={o.pricePerSupplierUnit} />
+                    <div className="flex gap-1.5">{actions(o)}</div>
+                  </div>
                 </li>
               ))}
             </ul>

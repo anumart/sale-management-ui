@@ -1,3 +1,4 @@
+import { useDriverId } from '@/lib/permissions'
 import { useNavigate } from '@tanstack/react-router'
 import type { ComponentType, ReactNode } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -16,6 +17,7 @@ import {
 } from '@/components/icons'
 import { Button, Card, StageTracker, StatusPill, Timeline, TimelineStep, HeadingText } from '@/components/ui'
 import { useProcurementStore } from '@/features/procurement/store'
+import { formatPhone } from '@/features/users/utils'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { toast } from '@/stores/toastStore'
 import { pickupPointById } from './mockData'
@@ -84,8 +86,10 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
   const printRunSheet = useLogisticsStore((s) => s.printRunSheet)
   const startReceipt = useLogisticsStore((s) => s.startReceipt)
   const purchaseOrders = useProcurementStore((s) => s.purchaseOrders)
+  // Drivers read their own sheet: no prices, no actions
+  const driverId = useDriverId()
 
-  if (!runSheet) {
+  if (!runSheet || (driverId && runSheet.driverUserId !== driverId)) {
     return (
       <>
         <PageHeading section="ขนส่ง" parent={runSheetsParent} title="ใบวิ่งรถ" />
@@ -144,15 +148,15 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
           <div className="flex items-center justify-between gap-3 border-t border-dashed border-line pt-4">
             <div className="min-w-0">
               <p className="text-xs text-muted">คนขับ</p>
-              <p className="truncate text-control font-medium">{vehicle?.driverName ?? '—'}</p>
+              <p className="truncate text-control font-medium">{runSheet.driverName}</p>
             </div>
-            {vehicle && (
+            {runSheet.driverPhone && (
               <a
-                href={`tel:${vehicle.driverPhone}`}
+                href={`tel:${runSheet.driverPhone}`}
                 className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-medium text-primary-fg transition-colors hover:bg-primary-soft-hover [&>svg]:size-3.5"
               >
                 <IconPhone />
-                {vehicle.driverPhone}
+                {formatPhone(runSheet.driverPhone)}
               </a>
             )}
           </div>
@@ -166,7 +170,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
             label="รายการ"
             value={`${allLineItems.length} รายการ จาก ${poCount} ใบสั่งซื้อ`}
           />
-          <Stat icon={<IconReceipt />} label={showReceipt ? 'ยอดรับรวม' : 'ยอดสั่งรวม'} value={formatCurrency(showReceipt ? receivedTotal : orderedTotal)} />
+          {!driverId && <Stat icon={<IconReceipt />} label={showReceipt ? 'ยอดรับรวม' : 'ยอดสั่งรวม'} value={formatCurrency(showReceipt ? receivedTotal : orderedTotal)} />}
         </div>
       </div>
 
@@ -207,7 +211,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
                             <th>ส่วนต่าง</th>
                           </>
                         ) : (
-                          <th>รวม</th>
+                          !driverId && <th>รวม</th>
                         )}
                       </tr>
                     </thead>
@@ -230,13 +234,13 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
                               </td>
                             </>
                           ) : (
-                            <td className="tabular-nums">{formatCurrency(li.orderedQuantity * li.pricePerUnit)}</td>
+                            !driverId && <td className="tabular-nums">{formatCurrency(li.orderedQuantity * li.pricePerUnit)}</td>
                           )}
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {!showReceipt && <p className="mt-1.5 text-right text-sm text-muted">รวมจุดนี้: {formatCurrency(stopTotal)}</p>}
+                  {!showReceipt && !driverId && <p className="mt-1.5 text-right text-sm text-muted">รวมจุดนี้: {formatCurrency(stopTotal)}</p>}
                   {showReceipt && stop.receivedNotes && <p className="mt-2 text-sm text-muted">หมายเหตุ: {stop.receivedNotes}</p>}
                 </div>
               </div>
@@ -245,6 +249,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
         })}
       </Timeline>
 
+      {!driverId && (
       <div className="sticky bottom-5 z-10 max-nav:bottom-28 mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] grad-dark px-6 py-4 text-on-dark shadow-pop">
         <div>
           <p className="text-xs text-ink-2">
@@ -271,6 +276,7 @@ export function RunSheetDetailPage({ runSheetId }: RunSheetDetailPageProps) {
           </Button>
         )}
       </div>
+      )}
     </>
   )
 }

@@ -1,9 +1,12 @@
+import { useCanEdit } from '@/lib/permissions'
+import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconPower, IconWrench } from '@/components/icons'
+import { IconEdit, IconPlus, IconPower, IconWrench } from '@/components/icons'
 import { Button, StatusPill, type DataTableColumn, RecordTable, SectionHeading } from '@/components/ui'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { LineFormModal } from './LineFormModal'
 import { useProductionStore } from './store'
 import type { ProductionLine } from './types'
 import { lineStatusLabel, lineStatusTone } from './utils'
@@ -11,6 +14,10 @@ import { lineStatusLabel, lineStatusTone } from './utils'
 export function LinesPage() {
   const lines = useProductionStore((s) => s.lines)
   const toggleLineStatus = useProductionStore((s) => s.toggleLineStatus)
+  // Production staff may switch maintenance but not add or edit lines
+  const canEdit = useCanEdit()
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [form, setForm] = useState<{ item?: ProductionLine } | null>(null)
 
   const handleToggle = async (line: ProductionLine) => {
     if (line.status === 'available') {
@@ -55,13 +62,28 @@ export function LinesPage() {
     <>
       <PageHeading section="ผลิต" title="ไลน์ผลิต" />
       <section>
-        <SectionHeading title="ไลน์ผลิต" subtitle="โรงงานมีไลน์เดียว ระหว่างส่งซ่อมบำรุงจะสร้างใบสั่งผลิตใหม่ไม่ได้" />
+        <SectionHeading title="ไลน์ผลิต" subtitle="ไลน์ที่ส่งซ่อมบำรุงจะรับใบสั่งผลิตใหม่ไม่ได้"
+          action={
+            canEdit && (
+              <Button onClick={() => setForm({})}>
+                <IconPlus />
+                เพิ่มไลน์ผลิต
+              </Button>
+            )
+          }
+        />
         <RecordTable
           columns={columns}
           rows={lines}
           rowKey={(l) => l.id}
           emptyTitle="ยังไม่มีไลน์ผลิต"
           renderActions={(l) => (
+            <>
+            {canEdit && (
+              <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${l.code}`} tooltip="แก้ไข" onClick={() => setForm({ item: l })}>
+                <IconEdit />
+              </Button>
+            )}
             <Button
               size="sm"
               variant={l.status === 'available' ? 'danger' : 'accent'}
@@ -73,9 +95,11 @@ export function LinesPage() {
             >
               {l.status === 'available' ? <IconWrench /> : <IconPower />}
             </Button>
+            </>
           )}
         />
       </section>
+      <LineFormModal open={!!form} onClose={() => setForm(null)} line={form?.item} />
     </>
   )
 }
