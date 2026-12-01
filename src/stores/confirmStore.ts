@@ -6,7 +6,8 @@ export interface ConfirmOptions {
   message?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
-  tone?: 'danger' | 'primary'
+  tone?: 'danger' | 'primary' | 'warning' | 'info'
+  detail?: ReactNode
 }
 
 interface ConfirmState {

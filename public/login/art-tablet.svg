@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 834 540" width="834" height="540" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="tcoral" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#ff6b6b" stop-opacity="0.05"/>
+<stop offset="0.35" stop-color="#ff6b6b" stop-opacity="0.75"/>
+<stop offset="0.65" stop-color="#ff9a8b" stop-opacity="0.95"/>
+<stop offset="1" stop-color="#e33f4f" stop-opacity="0.4"/>
+</linearGradient>
+<linearGradient id="tink" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#33354e" stop-opacity="0.2"/>
+<stop offset="0.5" stop-color="#6b6f99" stop-opacity="0.75"/>
+<stop offset="1" stop-color="#33354e" stop-opacity="0.25"/>
+</linearGradient>
+<radialGradient id="tglow" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#ff6b6b" stop-opacity="0.45"/>
+<stop offset="1" stop-color="#ff6b6b" stop-opacity="0"/>
+</radialGradient>
+<filter id="tsoft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+<pattern id="tdots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2" fill="#bdc0d3" fill-opacity="0.32"/></pattern>
+</defs>
+<polygon points="0,90 834,-170 834,-10 0,250" fill="#ffffff" fill-opacity="0.04"/>
+<ellipse cx="600" cy="320" rx="310" ry="220" fill="url(#tglow)" opacity="0.75"/>
+<g fill="none" stroke="#ffffff" stroke-opacity="0.07"><circle cx="720" cy="110" r="130"/><circle cx="720" cy="110" r="210"/><circle cx="720" cy="110" r="300"/></g>
+<rect x="400" y="60" width="100" height="80" fill="url(#tdots)"/>
+<path d="M-30 450 C 140 360, 270 490, 430 440 S 700 290, 870 320 L 870 460 C 700 430, 580 560, 410 560 S 120 490, -30 560 Z" fill="url(#tink)"/>
+<path d="M-30 190 C 130 100, 260 190, 390 290 S 650 410, 870 210 L 870 300 C 670 510, 480 460, 340 370 S 110 220, -30 285 Z" fill="url(#tcoral)" filter="url(#tsoft)" opacity="0.65"/>
+<path d="M-30 200 C 120 115, 250 185, 380 285 S 645 395, 870 200 L 870 262 C 665 465, 495 420, 355 335 S 125 185, -30 250 Z" fill="url(#tcoral)" opacity="0.9"/>
+<path d="M260 440 C 430 500, 540 330, 660 300 S 800 300, 870 260 L 870 350 C 760 400, 710 360, 610 400 S 410 560, 260 440 Z" fill="url(#tink)"/>
+<g fill="none" stroke="#ffd0c8">
+<path d="M-30 202 C 120 117, 250 187, 380 287 S 645 397, 870 202" stroke-width="2" stroke-opacity="0.85"/>
+<path d="M-30 230 C 125 150, 250 215, 370 308 S 660 425, 870 230" stroke-width="1" stroke-opacity="0.45"/>
+<path d="M260 440 C 430 500, 540 330, 660 300 S 800 300, 870 260" stroke-width="1.5" stroke-opacity="0.5"/>
+</g>
+<g transform="translate(410 34)">
+<rect width="220" height="150" rx="20" fill="#ffffff" fill-opacity="0.07" stroke="#ffffff" stroke-opacity="0.16"/>
+<rect x="22" y="22" width="62" height="7" rx="3.5" fill="#bdc0d3" fill-opacity="0.45"/>
+<g fill="#bdc0d3" fill-opacity="0.38"><rect x="26" y="98" width="16" height="30" rx="5"/><rect x="58" y="84" width="16" height="44" rx="5"/><rect x="90" y="92" width="16" height="36" rx="5"/></g>
+<g fill="#ffffff" fill-opacity="0.7"><rect x="122" y="70" width="16" height="58" rx="5"/><rect x="154" y="58" width="16" height="70" rx="5"/></g>
+<rect x="184" y="36" width="16" height="92" rx="5" fill="#ff6b6b"/>
+</g>
+</svg>

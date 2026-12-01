@@ -82,7 +82,7 @@ export function Topbar({ title, subtitle = 'ภาพรวมข้อมูล
   const { modules, currentId } = useNavigation()
   return (
     <>
-      <header className="sticky top-0 z-[45] -mx-4 mb-6 flex h-16 items-center gap-2 border-b border-line bg-surface px-4 sm:-mx-6 sm:gap-3 sm:px-6 xl:-mx-8 xl:px-8">
+      <header className="sticky top-0 z-[45] -mx-4 mb-6 flex h-16 items-center gap-2 border-b border-topbar-line bg-topbar-bg px-4 sm:-mx-6 sm:gap-3 sm:px-6 xl:-mx-8 xl:px-8">
         {compact && <img src="/logo-e33f4f-v2.png" alt="Bangkok Flower" className="h-7 w-auto shrink-0 object-contain sm:h-9" />}
         {section ? (
           <Breadcrumb section={section} />

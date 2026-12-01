@@ -1,10 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { IconLogout } from '@/components/icons'
 import { Avatar, Dropdown, DropdownItem } from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { session } from '@/lib/session'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { useUiStore } from '@/stores/uiStore'
-import { useMe } from '../api'
+import { authApi, useMe } from '../api'
 
 export interface ProfileMenuProps {
   /** `sidebar`: row at the bottom of the dark sidebar. `topbar`: avatar button, used with the bottom bar. */
@@ -17,13 +20,19 @@ export interface ProfileMenuProps {
 export function ProfileMenu({ variant, collapsed }: ProfileMenuProps) {
   const { data: me } = useMe()
   const closeMenu = useUiStore((s) => s.closeMenu)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const inSidebar = variant === 'sidebar'
 
   const logout = async () => {
     closeMenu()
     const ok = await confirm({ title: 'ออกจากระบบ?', message: 'คุณจะต้องเข้าสู่ระบบใหม่อีกครั้ง', confirmLabel: 'ออกจากระบบ', tone: 'primary' })
     if (!ok) return
-    localStorage.removeItem('access_token')
+    // Sign out here even if the server cannot be reached
+    await authApi.logout().catch(() => {})
+    session.clear()
+    await navigate({ to: '/login' })
+    queryClient.clear()
     toast.info('ออกจากระบบแล้ว')
   }
 

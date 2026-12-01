@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Login page: picture and form side by side (landscape, 1024px and wider); stacked otherwise */
+@custom-variant split (@media (min-width: 64rem) and (orientation: landscape));
+
 /*
  * Design tokens (see DESIGN.md §2). Every token becomes a Tailwind utility:
  *   --color-primary  -> bg-primary / text-primary / border-primary ...
@@ -29,45 +32,62 @@
   --text-control: 0.875rem; /* 14px — buttons, tabs, labels, links */
   --text-control--line-height: 1.45;
 
-  /* Surfaces & text ("Blush Orbit": flat light gray page, white cards) */
-  --color-bg: #f0f0f1;
+  /* Surfaces & text ("Porcelain": flat light gray page, white cards, neutral gray lines) */
+  --color-bg: #f5f5f5;
   --color-surface: #ffffff;
   --color-glass: rgb(255 255 255 / 0.84);
-  --color-glass-strong: rgb(255 250 248 / 0.9);
-  --color-glass-edge: #f1dedc;
+  --color-glass-strong: rgb(255 255 255 / 0.9);
+  --color-glass-edge: #ececec;
   /* Form controls (inputs, outline buttons, checkboxes, chips, pagination) */
   --color-field: #ffffff;
-  --color-field-edge: #ebd9d7;
+  --color-field-edge: #e5e5e5;
+  /* Hovered or focused control border and the global focus outline */
+  --color-field-edge-active: #b9b8bf;
+  /* Text boxes and choice controls ("Tint" with a focus ring): see `.control` below */
+  --color-field-accent: #5d6275; /* focus line and ring, checked state */
+  --color-field-tint: #f4f4f5; /* resting fill: 7% accent on white */
+  --color-field-edge-hover: #cdced5;
+  --color-field-focus-edge: #b4b6c0; /* border of a focused box (below 3:1 on white by choice) */
+  --color-field-invalid-edge: #cf8282;
+  --color-field-off-edge: #d4d3da; /* dashed border of a disabled box */
   /* Active item of segmented controls / pill tabs */
   --color-seg-on: #ffffff;
   --color-seg-on-ink: #1b1d2e;
-  --shadow-seg: 0 2px 8px rgb(120 40 50 / 0.14);
-  --color-line: #ebd9d7;
-  --color-line-strong: #dcc3c1;
+  --shadow-seg: 0 2px 8px rgb(90 90 96 / 0.14);
+  --color-line: #ececec;
+  --color-line-strong: #e0e0e0;
   --color-ink: #221a22;
-  --color-ink-2: #3f343f;
-  --color-muted: #665761;
+  --color-ink-2: #3f393f;
+  --color-muted: #625c66;
   /* Text sitting directly on the page background (page title/subtitle) */
   --color-heading: #221a22;
-  --color-heading-muted: #665761;
-  --color-placeholder: #9c8c93;
+  --color-heading-muted: #625c66;
+  --color-placeholder: #6f6a72;
   --color-dark: #1b1d2e;
   --color-dark-hover: #33354e;
   --color-on-dark: #ffffff;
-  --color-fill: #f5e8e7;
-  --color-fill-strong: #ecd9d8;
-  --color-hover: rgb(184 48 60 / 0.045);
+  /* `<Button variant="dark">`: near black, so it stands apart from primary */
+  --color-btn-dark: #0b0c13;
+  --color-btn-dark-hover: #2a2b38;
+  --color-fill: #f5f5f6;
+  --color-fill-strong: #e9e9eb;
+  --color-hover: rgb(27 29 46 / 0.04);
+  /* Tables ("Ink Header"): row hover and footer fill; the header is `primary` */
+  --color-table-hover: #eeeef4;
+  --color-table-foot: #f7f7f9;
 
   /* Coral = brand and highlight. Never text on a light surface: use theme-fg for that. */
   --color-theme: #ff6b6b;
   --color-theme-hover: #ff5252;
-  --color-theme-fg: #b8303c;
-  --color-theme-soft: rgb(255 107 107 / 0.16);
-  --color-theme-soft-hover: rgb(255 107 107 / 0.26);
+  --color-theme-fg: #b3262f;
+  --color-theme-soft: #ffe3e3;
+  --color-theme-soft-hover: #ffd2d2;
   --color-on-theme: #260505;
+  --color-theme-light: #ffc2b8; /* end of the login headline gradient */
+  --color-brand: #e33f4f; /* the logo red: large brand wordmark only */
   /* Accent follows success (activate actions, switch on) */
-  --color-accent: #1e9455;
-  --color-accent-hover: #187a46;
+  --color-accent: #17784a;
+  --color-accent-hover: #12603a;
   --color-accent-dark: #12603a;
   --color-accent-soft: #dff1e5;
   --color-on-accent: #ffffff;
@@ -82,12 +102,12 @@
   --color-primary: #1b1d2e;
   --color-primary-hover: #33354e;
   --color-primary-fg: #1b1d2e;
-  --color-primary-fg-hover: #b8303c;
-  --color-primary-soft: rgb(27 29 46 / 0.08);
-  --color-primary-soft-hover: rgb(27 29 46 / 0.14);
+  --color-primary-fg-hover: #b3262f;
+  --color-primary-soft: #e9e9ee;
+  --color-primary-soft-hover: #dddde5;
   --color-on-primary: #ffffff;
-  --color-success: #1e9455;
-  --color-success-hover: #187a46;
+  --color-success: #17784a;
+  --color-success-hover: #12603a;
   --color-success-fg: #12603a;
   --color-success-bg: #dff1e5;
   --color-success-bg-hover: #cdead7;
@@ -100,16 +120,22 @@
   --color-on-danger: #ffffff;
   --color-warning: #f79009;
   --color-warning-hover: #d57c07;
-  --color-warning-fg: #8a5006;
-  --color-warning-bg: rgb(247 144 9 / 0.16);
-  --color-warning-bg-hover: rgb(247 144 9 / 0.26);
+  --color-warning-fg: #7d4804;
+  --color-warning-bg: #fdebd0;
+  --color-warning-bg-hover: #fbdfb4;
   --color-on-warning: #221a22;
-  --color-info: #0ba5ec;
-  --color-info-hover: #098dca;
-  --color-info-fg: #0a6a96;
-  --color-info-bg: rgb(11 165 236 / 0.14);
-  --color-info-bg-hover: rgb(11 165 236 / 0.24);
-  --color-on-info: #221a22;
+  --color-info: #0a6a96;
+  --color-info-hover: #085678;
+  --color-info-fg: #095f87;
+  --color-info-bg: #dcf0fa;
+  --color-info-bg-hover: #c8e7f6;
+  --color-on-info: #ffffff;
+
+  /* Top bar and its round buttons */
+  --color-topbar-bg: #ffffff;
+  --color-topbar-line: #ececec;
+  --color-topbar-button-bg: #ffffff;
+  --color-topbar-button-line: #e5e5e7;
 
   /* Navigation ("Ink Coral": dark sidebar and bottom bar; the background gradient is --nav-bg below) */
   --color-nav: #1b1d2e;
@@ -129,26 +155,28 @@
   --radius-panel: 1.25rem;
   --radius-control: 0.875rem;
 
-  /* Elevation: soft, tinted toward the blush canvas */
-  --shadow-card: 0 18px 36px -24px rgb(120 40 50 / 0.35);
-  --shadow-pop: 0 4px 12px rgb(120 40 50 / 0.08), 0 24px 48px -20px rgb(120 40 50 / 0.35);
+  /* Elevation: soft, neutral gray */
+  --shadow-card: 0 18px 36px -24px rgb(90 90 96 / 0.35);
+  --shadow-pop: 0 4px 12px rgb(90 90 96 / 0.08), 0 24px 48px -20px rgb(90 90 96 / 0.35);
   --shadow-modal: 0 4px 16px rgb(0 0 0 / 0.06), 0 24px 80px rgb(0 0 0 / 0.18);
-  --shadow-badge: 0 4px 10px rgb(168 28 28 / 0.35);
+  --shadow-badge: 0 4px 10px rgb(90 90 96 / 0.35);
   --shadow-primary: 0 8px 18px -10px rgb(27 29 46 / 0.55);
-  --shadow-theme: 0 8px 20px -8px rgb(255 107 107 / 0.75);
+  --shadow-theme: 0 8px 20px -8px rgb(90 90 96 / 0.75);
+  --shadow-btn-hover: 0 10px 20px -12px rgb(27 29 46 / 0.45);
 
   /* Motion */
   --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoot: the CTA button lift */
   --animate-pop-in: pop-in 0.24s var(--ease-smooth) backwards;
   --animate-fade-in: fade-in 0.25s var(--ease-smooth);
   --animate-fade-in-up: fade-in-up 0.4s var(--ease-smooth) backwards;
   --animate-row-in: row-in 0.35s var(--ease-smooth) both;
   --animate-toast-in: toast-in 0.35s var(--ease-smooth);
-  --animate-fade-out: fade-out 0.56s var(--ease-smooth) forwards;
-  --animate-modal-in: modal-in 0.32s var(--ease-smooth);
-  --animate-modal-out: modal-out 0.6s var(--ease-smooth) forwards;
-  --animate-confirm-in: confirm-in 0.5s var(--ease-smooth);
-  --animate-confirm-out: confirm-out 0.64s var(--ease-smooth) forwards;
+  /* Dialogs (`Modal`): backdrop fade and the "Pop Spring" box; `CLOSE_MS` in Modal.tsx covers the longest exit */
+  --animate-backdrop-in: fade-in 0.525s ease backwards;
+  --animate-backdrop-out: fade-out 0.525s ease forwards;
+  --animate-confirm-in: confirm-in 0.75s var(--ease-smooth) backwards;
+  --animate-confirm-out: confirm-out 0.675s cubic-bezier(0.5, 0, 0.75, 0) forwards;
   --animate-pulse-ring: pulse-ring 2s var(--ease-smooth) infinite;
   --animate-sheet-in-right: sheet-in-right 0.4s var(--ease-smooth);
   --animate-sheet-in-left: sheet-in-left 0.4s var(--ease-smooth);
@@ -185,14 +213,6 @@
   @keyframes fade-out {
     from { opacity: 1; }
     to { opacity: 0; }
-  }
-  @keyframes modal-in {
-    from { opacity: 0; transform: translateY(18px) scale(0.96); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes modal-out {
-    from { opacity: 1; transform: none; }
-    to { opacity: 0; transform: translateY(14px) scale(0.95); }
   }
   @keyframes confirm-in {
     0% { opacity: 0; transform: scale(0.88) translateY(8px); }
@@ -262,8 +282,8 @@
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
+    outline: 1px solid var(--color-field-edge-active);
+    outline-offset: -1px;
   }
 }
 
@@ -328,6 +348,414 @@
 }
 
 @layer components {
+  /*
+   * CTA button, `<Button variant="cta">` (DESIGN.md §5): the color of the icon box grows in a circle over the whole button on hover.
+   * The box size and right padding also place the center of that growing fill.
+   */
+  .cta {
+    --cta-d: 2.25rem;
+    --cta-pr: 3.5px;
+    --cta-center: calc(100% - (var(--cta-pr) + var(--cta-d) / 2)) 50%;
+    --cta-tone: var(--color-theme);
+    --cta-on-tone: var(--color-on-theme);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.875rem;
+    min-height: 2.875rem;
+    padding: 3.5px var(--cta-pr) 3.5px 1.25rem;
+    border: 1.5px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: var(--shadow-primary);
+    font-size: var(--text-control);
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: transform 0.45s var(--ease-spring), box-shadow 0.3s, color 0.3s;
+  }
+  .cta-accent { --cta-tone: var(--color-accent); --cta-on-tone: var(--color-on-accent); }
+  .cta-warning { --cta-tone: var(--color-warning); --cta-on-tone: var(--color-on-warning); }
+  .cta-danger { --cta-tone: var(--color-danger); --cta-on-tone: var(--color-on-danger); }
+  .cta-info { --cta-tone: var(--color-info); --cta-on-tone: var(--color-on-info); }
+  .cta-sm {
+    --cta-d: 1.625rem;
+    min-height: 2.25rem;
+    padding-left: 0.875rem;
+    font-size: 0.75rem;
+  }
+  .cta-wide {
+    display: flex;
+    width: 100%;
+  }
+  .cta-fill,
+  .cta-shine {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .cta-fill {
+    background: var(--cta-tone);
+    /* 1px inside the box, so no sliver of the circle shows past its edges */
+    clip-path: circle(calc(var(--cta-d) / 2 - 1px) at var(--cta-center));
+    transition: clip-path 0.55s var(--ease-smooth);
+  }
+  .cta-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .cta-circle {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: var(--cta-d);
+    height: var(--cta-d);
+    /* Parallel to the button's corner: its radius less the 5px inset (border + padding) */
+    border-radius: calc(var(--radius-control) - 5px);
+    background: var(--cta-tone);
+    color: var(--cta-on-tone);
+  }
+  .cta-circle > svg {
+    width: calc(var(--cta-d) / 2);
+    height: calc(var(--cta-d) / 2);
+  }
+  @media (hover: hover) {
+    .cta:not(:disabled, [aria-disabled='true']):hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-pop);
+      color: var(--cta-on-tone);
+    }
+    .cta:not(:disabled, [aria-disabled='true']):hover > .cta-fill {
+      clip-path: circle(150% at var(--cta-center));
+    }
+  }
+  .cta:not(:disabled, [aria-disabled='true']):active {
+    transform: scale(0.97);
+    transition-duration: 0.12s, 0.3s, 0.3s;
+  }
+  /* Disabled (loading keeps the normal colors) */
+  .cta:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+    border-color: var(--color-line-strong);
+    background: var(--color-fill);
+    color: var(--color-muted);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .cta:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) > .cta-circle {
+    background: var(--color-line-strong);
+    color: var(--color-muted);
+  }
+  .cta:is(:disabled, [aria-disabled='true']) > .cta-fill {
+    display: none;
+  }
+  /* Loading: a sweep of light, three dots after the label, a beating dot in the circle */
+  .cta[aria-busy='true'] {
+    cursor: progress;
+  }
+  .cta[aria-busy='true'] > .cta-circle {
+    animation: cta-beat 1.1s ease-in-out infinite;
+  }
+  .cta-shine {
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-on-primary) 35%, transparent) 50%, transparent 70%) no-repeat;
+    background-size: 250% 100%;
+    animation: cta-shine 1.3s linear infinite;
+  }
+  .cta-dots {
+    display: inline-flex;
+    gap: 3px;
+  }
+  .cta-dots > i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.3;
+    animation: cta-blink 1.1s infinite;
+  }
+  .cta-dots > i:nth-child(2) { animation-delay: 0.18s; }
+  .cta-dots > i:nth-child(3) { animation-delay: 0.36s; }
+  .cta-core {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  @keyframes cta-shine {
+    from { background-position: 120% 0; }
+    to { background-position: -120% 0; }
+  }
+  @keyframes cta-blink {
+    0%, 80%, 100% { opacity: 0.3; }
+    40% { opacity: 1; }
+  }
+  @keyframes cta-beat {
+    0%, 100% { transform: scale(0.88); }
+    50% { transform: scale(1.1); }
+  }
+  /* Reduced motion: colors change at once; only the dots keep blinking, slowly, to show work in progress */
+  @media (prefers-reduced-motion: reduce) {
+    .cta,
+    .cta > .cta-fill {
+      transition: none;
+    }
+    .cta:not(:disabled, [aria-disabled='true']):is(:hover, :active) {
+      transform: none;
+    }
+    .cta > .cta-shine {
+      display: none;
+    }
+    .cta[aria-busy='true'] > .cta-circle {
+      animation: none;
+    }
+    .cta-dots > i {
+      animation-duration: 2.4s;
+    }
+  }
+
+  /*
+   * Button effects (DESIGN.md §5), used by `Button` (all variants but `cta`) and `IconButton`:
+   * hover lifts the button, nudges its icon and glides a light across it; a click spreads a ring around it.
+   * `--btn-ring` is the ring color. The click ring is started by `startClickRing` (lib/clickRing.ts).
+   */
+  .btn-fx {
+    position: relative;
+    isolation: isolate;
+    transition:
+      background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+      border-color 0.5s,
+      color 0.5s,
+      transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-fx > svg {
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* Light sweep, in the text color so it shows on solid and light buttons alike */
+  .btn-fx::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(
+        105deg,
+        transparent 30%,
+        color-mix(in srgb, currentColor 4%, transparent) 37%,
+        color-mix(in srgb, currentColor 14%, transparent) 44%,
+        color-mix(in srgb, currentColor 26%, transparent) 50%,
+        color-mix(in srgb, currentColor 14%, transparent) 56%,
+        color-mix(in srgb, currentColor 4%, transparent) 63%,
+        transparent 70%
+      )
+      no-repeat;
+    background-size: 250% 100%;
+    background-position: 130% 0;
+    opacity: 0;
+    pointer-events: none;
+    /* Leaving: fade out first, then rewind unseen */
+    transition: opacity 0.45s ease, background-position 0s linear 0.45s;
+  }
+  /* Click ring */
+  .btn-fx::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .btn-fx[data-ring]::before {
+    animation: btn-ring 1.1s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  @keyframes btn-ring {
+    0% {
+      opacity: 0;
+      box-shadow:
+        0 0 0 0 color-mix(in srgb, var(--btn-ring, var(--color-theme)) 55%, transparent),
+        0 0 0 0 color-mix(in srgb, var(--btn-ring, var(--color-theme)) 30%, transparent);
+    }
+    12% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      box-shadow:
+        0 0 0 10px color-mix(in srgb, var(--btn-ring, var(--color-theme)) 25%, transparent),
+        0 0 6px 18px color-mix(in srgb, var(--btn-ring, var(--color-theme)) 8%, transparent);
+    }
+  }
+  @media (hover: hover) {
+    .btn-fx:not(:disabled, [aria-disabled='true']):hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-btn-hover);
+    }
+    .btn-fx:not(:disabled, [aria-disabled='true']):hover > svg {
+      transform: translateY(-1px) scale(1.08);
+    }
+    .btn-fx:not(:disabled, [aria-disabled='true']):hover::after {
+      background-position: -30% 0;
+      opacity: 1;
+      transition: opacity 0.25s ease, background-position 1.15s cubic-bezier(0.45, 0.05, 0.25, 1);
+    }
+    .btn-fx-flat:not(:disabled, [aria-disabled='true']):hover {
+      box-shadow: none;
+    }
+  }
+  .btn-fx:not(:disabled, [aria-disabled='true']):active {
+    transform: scale(0.965);
+    box-shadow: none;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-fx,
+    .btn-fx > svg {
+      transition: none;
+    }
+    .btn-fx:not(:disabled):is(:hover, :active),
+    .btn-fx:not(:disabled):hover > svg {
+      transform: none;
+    }
+    .btn-fx::before,
+    .btn-fx::after {
+      display: none;
+    }
+  }
+
+  /*
+   * Form box (DESIGN.md §5 "Form controls"): tinted with no border at rest; on focus white with a 1px line and one ring
+   * that spreads and fades. Apply through `controlClass()`. `.control-icon` marks an icon that follows the box state;
+   * when it sits beside the input rather than inside the box, the shared parent is `.control-wrap`.
+   */
+  .control {
+    --control-ring: var(--color-field-accent);
+    --control-edge: var(--color-field-focus-edge);
+    border-color: transparent;
+    background-color: var(--color-field-tint);
+    transition: background-color 0.25s, border-color 0.25s;
+  }
+  .control:hover:not(:disabled, .control-invalid) {
+    border-color: var(--color-field-edge-hover);
+  }
+  .control.control-invalid {
+    --control-ring: var(--color-danger);
+    --control-edge: var(--color-danger);
+    border-color: var(--color-field-invalid-edge);
+    background-color: var(--color-danger-bg);
+  }
+  .control.control:is(:focus-within, [aria-expanded='true']):not(:disabled) {
+    border-color: var(--control-edge);
+    background-color: var(--color-field);
+    box-shadow: 0 10px 20px -14px color-mix(in srgb, var(--control-ring) 60%, transparent);
+    animation: control-ring 1.1s var(--ease-smooth);
+  }
+  .control:disabled {
+    border-style: dashed;
+    border-color: var(--color-field-off-edge);
+    background-color: var(--color-fill-strong);
+  }
+  .control-icon {
+    color: var(--color-muted);
+    transition: color 0.25s;
+  }
+  :is(.control:focus-within, .control[aria-expanded='true'], .control-wrap:focus-within) .control-icon {
+    color: var(--color-field-accent);
+  }
+  :is(.control-invalid, .control-wrap:has(.control-invalid)) .control-icon {
+    color: var(--color-danger-fg);
+  }
+  @keyframes control-ring {
+    0% {
+      box-shadow:
+        0 0 0 0 color-mix(in srgb, var(--control-ring) 40%, transparent),
+        0 0 0 0 color-mix(in srgb, var(--control-ring) 20%, transparent),
+        0 10px 20px -14px color-mix(in srgb, var(--control-ring) 60%, transparent);
+    }
+    100% {
+      box-shadow:
+        0 0 0 6px transparent,
+        0 0 0 12px transparent,
+        0 10px 20px -14px color-mix(in srgb, var(--control-ring) 60%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .control {
+      transition: none;
+    }
+    .control.control:is(:focus-within, [aria-expanded='true']) {
+      animation: none;
+    }
+  }
+
+  /*
+   * Dialog icon (DESIGN.md §4.7): a circle with two still rings, and three ripples spreading from behind it.
+   * `--halo` is the tone color, set by `Modal`.
+   */
+  .halo {
+    --halo-near: 10px;
+    --halo-far: 22px;
+    position: relative;
+  }
+  .halo-sm {
+    --halo-near: 9px;
+    --halo-far: 18px;
+  }
+  .halo-core {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 var(--halo-near) color-mix(in srgb, var(--halo) 8%, transparent),
+      0 0 0 var(--halo-far) color-mix(in srgb, var(--halo) 4%, transparent);
+  }
+  .halo-ripple {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--halo) 26%, transparent);
+    pointer-events: none;
+    animation: halo-ripple 2.1s cubic-bezier(0.2, 0.6, 0.3, 1) infinite both;
+  }
+  .halo-ripple:nth-child(2) { animation-delay: 0.7s; }
+  .halo-ripple:nth-child(3) { animation-delay: 1.4s; }
+  @keyframes halo-ripple {
+    from { opacity: 0.5; transform: scale(1); }
+    to { opacity: 0; transform: scale(2.1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .halo-ripple {
+      display: none;
+    }
+  }
+
+  /*
+   * Table loader (DESIGN.md §7): shimmer bars for the first load and while refetching.
+   * The shimmer is fixed to the viewport so that one light crosses all bars together.
+   */
+  .table-shimmer {
+    height: 0.75rem;
+    border-radius: 0.375rem;
+    background: linear-gradient(100deg, var(--color-fill-strong) 35%, var(--color-fill) 50%, var(--color-fill-strong) 65%) 0 0 / 300% 100% fixed;
+    animation: table-shimmer 1.8s linear infinite;
+  }
+  @keyframes table-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -50% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .table-shimmer { animation: none; }
+  }
+
   /* Striped fill for inactive chart bars */
   .bar-stripes {
     background: repeating-linear-gradient(-55deg, rgb(118 118 128 / 0.12) 0 8px, rgb(118 118 128 / 0.05) 8px 16px);
@@ -496,6 +924,24 @@
   }
   .data-table tbody:last-child > tr:last-child > td {
     border-bottom: 0;
+  }
+  .data-table thead th {
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  /* The header fill follows the panel's corners */
+  .data-table thead:first-of-type > tr:first-child > th:first-child {
+    border-top-left-radius: calc(var(--radius-panel) - 1px);
+  }
+  .data-table thead:first-of-type > tr:first-child > th:last-child {
+    border-top-right-radius: calc(var(--radius-panel) - 1px);
+  }
+  /* Browsers skip background fills on paper, so white header text would vanish */
+  @media print {
+    .data-table thead th {
+      background: transparent;
+      color: var(--color-ink);
+    }
   }
 
   /* Hide scrollbar but keep scrolling (sidebar rail) */

@@ -1,19 +1,24 @@
 import { useState, type ReactNode } from 'react'
 import {
   IconArrowUpRight,
+  IconBolt,
   IconBox,
   IconCalendar,
   IconCheck,
   IconChevronDown,
+  IconCrown,
   IconDownload,
   IconEdit,
   IconHeart,
-  IconHome,
   IconInfo,
+  IconLock,
+  IconLogin,
+  IconMore,
   IconPlus,
   IconReceipt,
   IconTrash,
   IconTruck,
+  IconUsers,
   IconWarning,
 } from '@/components/icons'
 import { Topbar } from '@/components/layout/Topbar'
@@ -36,11 +41,11 @@ import {
   TextField,
 } from '@/components/ui'
 import { StatCard } from '@/features/dashboard/components/StatCard'
-import { AddPropertyModal } from '@/features/properties/components/AddPropertyModal'
 import { cn } from '@/lib/cn'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { ShadcnShowcase } from './ShadcnShowcase'
+import { SupplierFormDemo } from './SupplierFormDemo'
 
 /** Living style guide: every shared control in one place. */
 export function UiKitPage() {
@@ -298,6 +303,19 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const buttonIcons = {
+  primary: <IconPlus />,
+  success: <IconCheck />,
+  warning: <IconWarning />,
+  info: <IconInfo />,
+  danger: <IconTrash />,
+  accent: <IconBolt />,
+  dark: <IconCrown />,
+  soft: <IconBox />,
+  outline: <IconDownload />,
+  ghost: <IconMore />,
+}
+
 function ButtonsShowcase() {
   const [loading, setLoading] = useState(false)
   const [period, setPeriod] = useState('daily')
@@ -306,33 +324,36 @@ function ButtonsShowcase() {
       <CardHeader title="Buttons" subtitle="Variants, sizes and states" />
       <div className="flex flex-col gap-5">
         <Row label="Variants">
-          <Button>Primary</Button>
-          <Button variant="accent">Accent</Button>
-          <Button variant="dark">Dark</Button>
-          <Button variant="soft">Soft</Button>
-          <Button variant="outline">Outline</Button>
-          <Button variant="ghost">Ghost</Button>
+          {(['primary', 'accent', 'dark', 'soft', 'outline', 'ghost'] as const).map((v) => (
+            <Button key={v} variant={v}>
+              {buttonIcons[v]} {v[0].toUpperCase() + v.slice(1)}
+            </Button>
+          ))}
         </Row>
         <Row label="Intents">
-          <Button>Primary</Button>
-          <Button variant="success">Success</Button>
-          <Button variant="warning">Warning</Button>
-          <Button variant="info">Info</Button>
-          <Button variant="danger">Danger</Button>
-          <Button variant="accent">Accent</Button>
-          <Button variant="dark">Dark</Button>
+          {(['primary', 'success', 'warning', 'info', 'danger', 'accent', 'dark'] as const).map((v) => (
+            <Button key={v} variant={v}>
+              {buttonIcons[v]} {v[0].toUpperCase() + v.slice(1)}
+            </Button>
+          ))}
         </Row>
         <Row label="Outlined">
           {(['primary', 'success', 'warning', 'info', 'danger', 'accent', 'dark', 'soft'] as const).map((v) => (
             <Button key={v} variant={v} outlined>
-              {v[0].toUpperCase() + v.slice(1)}
+              {buttonIcons[v]} {v[0].toUpperCase() + v.slice(1)}
             </Button>
           ))}
         </Row>
         <Row label="Sizes">
-          <Button size="sm">Small</Button>
-          <Button>Medium</Button>
-          <Button size="lg">Large</Button>
+          <Button size="sm">
+            <IconPlus /> Small
+          </Button>
+          <Button>
+            <IconPlus /> Medium
+          </Button>
+          <Button size="lg">
+            <IconPlus /> Large
+          </Button>
         </Row>
         <Row label="With icon">
           <Button>
@@ -388,12 +409,47 @@ function ButtonsShowcase() {
               }, 1500)
             }}
           >
+            {!loading && <IconDownload />}
             {loading ? 'Loading…' : 'Click to load'}
           </Button>
-          <Button disabled>Disabled</Button>
+          <Button disabled>
+            <IconLock /> Disabled
+          </Button>
           <Button variant="outline" disabled>
+            <IconLock /> Disabled
+          </Button>
+        </Row>
+        <Row label="CTA">
+          {(['theme', 'accent', 'warning', 'danger', 'info'] as const).map((tone) => (
+            <Button key={tone} variant="cta" tone={tone}>
+              {tone[0].toUpperCase() + tone.slice(1)}
+            </Button>
+          ))}
+        </Row>
+        <Row label="CTA states">
+          <Button variant="cta" icon={<IconLogin />}>
+            เข้าสู่ระบบ
+          </Button>
+          <Button variant="cta" loading>
+            กำลังบันทึก
+          </Button>
+          <Button variant="cta" disabled>
             Disabled
           </Button>
+          <Button variant="cta" size="sm">
+            Small
+          </Button>
+          <Button variant="cta" size="sm" loading>
+            Small
+          </Button>
+          <Button variant="cta" href="#">
+            Link
+          </Button>
+          <div className="w-full max-w-96">
+            <Button variant="cta" wide>
+              Wide
+            </Button>
+          </div>
         </Row>
         <Row label="Group">
           <SegmentedControl
@@ -409,22 +465,46 @@ function ButtonsShowcase() {
   )
 }
 
-type DemoModal = 'info' | 'confirm' | 'form' | 'success' | null
+type DemoModal = 'confirm' | 'success' | 'warning' | 'info' | 'form' | null
 
 function ModalShowcase() {
   const [open, setOpen] = useState<DemoModal>(null)
   const close = () => setOpen(null)
+  /** Close, then report what the button would have done */
+  const done = (message: string) => () => {
+    close()
+    toast.success(message)
+  }
 
-  const tiles: { id: Exclude<DemoModal, null>; title: string; text: string; icon: ReactNode; tint: string }[] = [
-    { id: 'info', title: 'Information', text: 'Simple message with actions', icon: <IconInfo />, tint: 'bg-primary-soft text-primary-fg' },
-    { id: 'confirm', title: 'Confirm Delete', text: '<ConfirmDialog /> component', icon: <IconWarning />, tint: 'bg-danger-bg text-danger-fg' },
-    { id: 'form', title: 'Form Modal', text: 'Quick add property in a modal', icon: <IconHome />, tint: 'bg-accent-soft text-accent-dark' },
-    { id: 'success', title: 'Success', text: 'Centered result feedback', icon: <IconCheck />, tint: 'bg-success-bg text-success-fg' },
+  const tiles: { id: Exclude<DemoModal, null> | 'save'; title: string; text: string; icon: ReactNode; tint: string }[] = [
+    { id: 'save', title: 'Save Confirm', text: "confirm({ tone: 'info' })", icon: <IconInfo />, tint: 'bg-info-bg text-info-fg' },
+    { id: 'confirm', title: 'Confirm Box', text: '<ConfirmDialog tone="danger" />', icon: <IconTrash />, tint: 'bg-danger-bg text-danger-fg' },
+    { id: 'success', title: 'Success Box', text: '<Modal centered tone="success" />', icon: <IconCheck />, tint: 'bg-success-bg text-success-fg' },
+    { id: 'warning', title: 'Warning Box', text: '<ConfirmDialog tone="warning" />', icon: <IconWarning />, tint: 'bg-warning-bg text-warning-fg' },
+    { id: 'info', title: 'Information Box', text: '<Modal centered tone="info" />', icon: <IconInfo />, tint: 'bg-info-bg text-info-fg' },
+    { id: 'form', title: 'Form Modal', text: '<Modal /> with a form and footer', icon: <IconUsers />, tint: 'bg-primary-soft text-primary-fg' },
   ]
 
+  /** Ask first only when saving can't be undone; ordinary saves just show a toast */
+  const saveConfirm = async () => {
+    const ok = await confirm({
+      title: 'บันทึกรับของ?',
+      message: 'บันทึกแล้วจะแก้ไขไม่ได้',
+      detail: (
+        <>
+          <span className="font-semibold">RS-2569-0012</span>
+          <span>3 จุดจอด</span>
+        </>
+      ),
+      confirmLabel: 'บันทึกรับของ',
+      tone: 'info',
+    })
+    if (ok) toast.success('บันทึกรับของแล้ว (ตัวอย่าง)')
+  }
+
   const imperativeConfirm = async () => {
-    const ok = await confirm({ title: 'Archive this report?', message: 'You can restore it later.', tone: 'primary', confirmLabel: 'Archive' })
-    toast.info(ok ? 'Archived' : 'Cancelled')
+    const ok = await confirm({ title: 'เก็บรายงานนี้เข้าคลัง?', message: 'กู้คืนได้ภายหลัง', tone: 'primary', confirmLabel: 'เก็บเข้าคลัง' })
+    toast.info(ok ? 'เก็บเข้าคลังแล้ว' : 'ยกเลิกแล้ว')
   }
 
   return (
@@ -435,11 +515,11 @@ function ModalShowcase() {
           <button
             key={t.id}
             type="button"
-            onClick={() => setOpen(t.id)}
-            className="flex items-center gap-4 rounded-[1.25rem] border border-field-edge bg-field p-4 text-left transition hover:-translate-y-0.5 hover:border-primary hover:shadow-card"
+            onClick={() => (t.id === 'save' ? void saveConfirm() : setOpen(t.id))}
+            className="flex items-center gap-4 rounded-[1.25rem] border border-field-edge bg-field p-4 text-left transition hover:-translate-y-0.5 hover:border-field-edge-active hover:shadow-card"
           >
             <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl [&>svg]:size-6', t.tint)}>{t.icon}</span>
-            <span>
+            <span className="min-w-0">
               <span className="block font-medium">{t.title}</span>
               <span className="block text-sm text-muted">{t.text}</span>
             </span>
@@ -450,40 +530,20 @@ function ModalShowcase() {
         Try imperative confirm()
       </Button>
 
-      <Modal
-        open={open === 'info'}
-        onClose={close}
-        icon={<IconInfo />}
-        title="New report available"
-        description="Your monthly sales report for September 2024 is ready. You can download it or view it directly in the dashboard."
-        footer={
-          <>
-            <Button variant="outline" onClick={close}>
-              Later
-            </Button>
-            <Button
-              onClick={() => {
-                close()
-                toast.success('Report opened')
-              }}
-            >
-              View Report
-            </Button>
-          </>
-        }
-      />
       <ConfirmDialog
         open={open === 'confirm'}
-        title="Delete this property?"
-        message='"123 Maple Avenue Springfield" will be permanently removed. This action cannot be undone.'
-        confirmLabel="Yes, Delete"
+        title="ลบใบสั่งซื้อนี้?"
+        message="ลบแล้วจะกู้คืนไม่ได้"
+        detail={
+          <>
+            <span className="font-semibold">PO-2569-0142</span>
+            <span className="tabular-nums">฿8,640</span>
+          </>
+        }
+        confirmLabel="ลบรายการ"
         onCancel={close}
-        onConfirm={() => {
-          close()
-          toast.success('Property deleted')
-        }}
+        onConfirm={done('ลบใบสั่งซื้อแล้ว (ตัวอย่าง)')}
       />
-      <AddPropertyModal open={open === 'form'} onClose={close} />
       <Modal
         open={open === 'success'}
         onClose={close}
@@ -491,10 +551,63 @@ function ModalShowcase() {
         size="sm"
         tone="success"
         icon={<IconCheck />}
-        title="Payment received!"
-        description="$30,000 for 123 Maple Avenue Springfield has been received successfully."
-        footer={<Button onClick={close}>Done</Button>}
+        title="รับชำระเงินแล้ว"
+        description={
+          <>
+            <span className="block text-stat font-bold text-success-fg tabular-nums">฿12,450</span>
+            <span className="block text-control">ร้านดอกไม้ตัวอย่าง</span>
+          </>
+        }
+        detail={
+          <>
+            <span className="text-muted">เลขที่ใบเสร็จ</span>
+            <span className="font-semibold">RC-2569-0318</span>
+          </>
+        }
+        footer={
+          <Button variant="success" onClick={close}>
+            เสร็จสิ้น
+          </Button>
+        }
       />
+      <ConfirmDialog
+        open={open === 'warning'}
+        tone="warning"
+        title="ยังไม่ได้บันทึกการแก้ไข"
+        message="ถ้าออกตอนนี้ ข้อมูลที่แก้ไว้จะหายไป"
+        detail="แก้ไขค้างอยู่ 3 ช่อง"
+        confirmLabel="ออกโดยไม่บันทึก"
+        cancelLabel="อยู่ต่อ"
+        onCancel={close}
+        onConfirm={done('ออกจากหน้าแล้ว (ตัวอย่าง)')}
+      />
+      <Modal
+        open={open === 'info'}
+        onClose={close}
+        centered
+        size="sm"
+        tone="info"
+        icon={<IconInfo />}
+        title="รายงานประจำเดือนพร้อมแล้ว"
+        description="รายงานยอดขายเดือนพฤศจิกายน เปิดดูหรือดาวน์โหลดได้"
+        detail={
+          <>
+            <span className="font-semibold">sales-2569-11.pdf</span>
+            <span className="text-muted">1.2 MB</span>
+          </>
+        }
+        footer={
+          <>
+            <Button variant="soft" onClick={close}>
+              ไว้ทีหลัง
+            </Button>
+            <Button variant="info" onClick={done('เปิดรายงานแล้ว (ตัวอย่าง)')}>
+              เปิดรายงาน
+            </Button>
+          </>
+        }
+      />
+      <SupplierFormDemo open={open === 'form'} onClose={close} />
     </Card>
   )
 }
@@ -550,6 +663,7 @@ function FormControlsShowcase() {
         </div>
         <div className="sm:col-span-2">
           <SegmentedControl
+            variant="light"
             aria-label="Segmented"
             value={tab}
             onChange={setTab}

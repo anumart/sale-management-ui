@@ -9,3 +9,6 @@ dist
 .idea
 *.log
 .tanstack
+
+# Generated design system preview files (npm run ds:build)
+.design-system/

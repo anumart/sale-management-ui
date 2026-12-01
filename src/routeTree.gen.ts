@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UiKitRouteImport } from './routes/ui-kit'
 import { Route as CatalogSectionsRouteImport } from './routes/catalog/_sections'
@@ -62,6 +63,11 @@ import { Route as ProcurementSectionsPlansNewStep2RouteImport } from './routes/p
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -346,6 +352,7 @@ const ProcurementSectionsPlansNewStep2Route =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/ui-kit': typeof UiKitRoute
   '/catalog': typeof CatalogSectionsRouteWithChildren
@@ -397,6 +404,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/ui-kit': typeof UiKitRoute
   '/catalog': typeof CatalogSectionsRouteWithChildren
@@ -449,6 +457,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/ui-kit': typeof UiKitRoute
   '/catalog/_sections': typeof CatalogSectionsRouteWithChildren
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/settings'
     | '/ui-kit'
     | '/catalog'
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/settings'
     | '/ui-kit'
     | '/catalog'
@@ -604,6 +615,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/login'
     | '/settings'
     | '/ui-kit'
     | '/catalog/_sections'
@@ -656,6 +668,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   UiKitRoute: typeof UiKitRoute
   CatalogSectionsRoute: typeof CatalogSectionsRouteWithChildren
@@ -672,6 +685,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -1157,6 +1177,7 @@ const SalesSectionsRouteWithChildren = SalesSectionsRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   UiKitRoute: UiKitRoute,
   CatalogSectionsRoute: CatalogSectionsRouteWithChildren,

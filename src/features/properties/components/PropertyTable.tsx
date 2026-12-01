@@ -104,8 +104,8 @@ export function PropertyTable({
         subtitle={subtitle}
         action={
           <div className="flex flex-wrap items-center gap-2.5">
-            <label className="flex h-11 w-56 items-center gap-2 rounded-full border border-field-edge bg-field px-4 text-muted focus-within:border-primary">
-              <IconSearch className="size-5 shrink-0" />
+            <label className="control flex h-11 w-56 items-center gap-2 rounded-control border px-4">
+              <IconSearch className="control-icon size-5 shrink-0" />
               <span className="sr-only">ค้นหา</span>
               <input
                 value={search}

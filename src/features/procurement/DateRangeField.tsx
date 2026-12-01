@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@/components/icons'
 import { Button } from '@/components/ui'
 import { useClickOutside } from '@/hooks/useClickOutside'
+import { controlClass } from '@/components/ui/FormField'
 import { cn } from '@/lib/cn'
 
 export interface DateRangeFieldProps {
@@ -89,12 +90,9 @@ export function DateRangeField({ label, startDate, endDate, onChange, containerC
         onClick={openPicker}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={cn(
-          'flex h-12 w-full items-center gap-2.5 rounded-control border bg-field px-4 text-left text-base transition-colors duration-200 ease-smooth',
-          open ? 'border-primary shadow-[0_0_0_4px_var(--color-primary-soft)]' : 'border-line-strong hover:border-primary',
-        )}
+        className={cn(controlClass(), 'flex items-center gap-2.5 text-left')}
       >
-        <IconCalendar className="size-5 shrink-0 text-muted" />
+        <IconCalendar className="control-icon size-5 shrink-0" />
         <span className="truncate">
           {fmt(startDate)} <span className="text-muted">→</span> {fmt(endDate)}
         </span>

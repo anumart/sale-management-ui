@@ -77,6 +77,7 @@ export function HistoryPicker() {
   return (
     <>
       <ListToolbar
+        variant="plain"
         searchLabel="ค้นหาสินค้า"
         searchPlaceholder="ค้นหาชื่อหรือรหัสสินค้า"
         query={query}
@@ -170,6 +171,7 @@ export function OrdersPicker() {
   return (
     <>
       <ListToolbar
+        variant="plain"
         searchLabel="ค้นหาคำสั่งซื้อ"
         searchPlaceholder="ค้นหาเลขที่, ลูกค้า, เลขอ้างอิง platform"
         query={query}
@@ -274,6 +276,7 @@ export function ProductPicker() {
   return (
     <>
       <ListToolbar
+        variant="plain"
         searchLabel="ค้นหาสินค้า"
         searchPlaceholder="ค้นหาชื่อหรือรหัสสินค้า"
         query={query}

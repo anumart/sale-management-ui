@@ -12,6 +12,7 @@
  *  - IconPower / IconWrench / IconFan / IconPlumbing: no on/off-power, spanner, ceiling-fan or
  *    plumbing-pipe glyph exists in the set; forcing a mismatched substitute (e.g. a gear for
  *    "plumbing") would be less clear than the hand-drawn original.
+ *  - IconArrowRight: the CTA button arrow needs a heavier stroke than Iconsax Linear.
  *  - IconNoData: a composite illustration (not a single glyph) for the shared empty-state graphic.
  *
  * Size with Tailwind either way: <IconBell className="size-6" />
@@ -44,6 +45,7 @@ import {
   Home,
   InfoCircle,
   Location,
+  Login,
   Logout,
   Message,
   MessageQuestion,
@@ -66,6 +68,8 @@ import {
   Wallet,
   Warning2,
   type IconProps as IconsaxIconProps,
+  EyeSlash,
+  Lock,
 } from 'iconsax-react'
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 
@@ -110,6 +114,7 @@ export const IconUser = decorative(Profile)
 export const IconCalendar = decorative(Calendar)
 export const IconSettings = decorative(Setting2)
 export const IconHelp = decorative(MessageQuestion)
+export const IconLogin = decorative(Login)
 export const IconLogout = decorative(Logout)
 export const IconMessage = decorative(Message)
 export const IconBell = decorative(Notification)
@@ -148,6 +153,14 @@ export const IconArrowUp = decorative(ArrowUp)
 export const IconArrowDown = decorative(ArrowDown)
 export const IconPrinter = decorative(Printer)
 export const IconEye = decorative(Eye)
+export const IconEyeOff = decorative(EyeSlash)
+export const IconLock = decorative(Lock)
+/** Hand-drawn: heavier than Iconsax's, to read inside the small icon box of the CTA button */
+export const IconArrowRight = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <path d="M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5" />
+  </Icon>
+)
 export const IconInbox = decorative(DirectInbox)
 
 /** Hand-drawn — see file header for why. */

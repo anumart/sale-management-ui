@@ -1,0 +1,772 @@
+{
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Blush Orbit"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "color-bg",
+        "value": {
+          "light": "#f0f0f1"
+        },
+        "usage": "พื้นหลังหน้า สีเรียบ"
+      },
+      {
+        "name": "color-surface",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ขาวทึบ: input, ตาราง, modal"
+      },
+      {
+        "name": "color-glass",
+        "value": {
+          "light": "rgb(255 255 255 / 0.84)"
+        },
+        "usage": "พื้นการ์ด"
+      },
+      {
+        "name": "color-glass-strong",
+        "value": {
+          "light": "rgb(255 250 248 / 0.9)"
+        },
+        "usage": "พื้นชั้นลอย"
+      },
+      {
+        "name": "color-glass-edge",
+        "value": {
+          "light": "#ececec"
+        },
+        "usage": "ขอบการ์ด"
+      },
+      {
+        "name": "color-field",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "พื้น form control"
+      },
+      {
+        "name": "color-field-edge",
+        "value": {
+          "light": "#e5e5e5"
+        },
+        "usage": "ขอบ form control (บน field ไม่ถึง 3:1)"
+      },
+      {
+        "name": "color-seg-on",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "seg-on"
+      },
+      {
+        "name": "color-seg-on-ink",
+        "value": {
+          "light": "#1b1d2e"
+        },
+        "usage": "seg-on-ink"
+      },
+      {
+        "name": "color-line",
+        "value": {
+          "light": "#ececec"
+        },
+        "usage": "เส้นคั่น"
+      },
+      {
+        "name": "color-line-strong",
+        "value": {
+          "light": "#e0e0e0"
+        },
+        "usage": "เส้นขอบเข้มขึ้น"
+      },
+      {
+        "name": "color-ink",
+        "value": {
+          "light": "#221a22"
+        },
+        "usage": "ตัวอักษรหลัก บน bg และ surface"
+      },
+      {
+        "name": "color-ink-2",
+        "value": {
+          "light": "#3f343f"
+        },
+        "usage": "label ของฟอร์ม บน surface"
+      },
+      {
+        "name": "color-muted",
+        "value": {
+          "light": "#665761"
+        },
+        "usage": "caption, หัวตาราง บน bg และ surface"
+      },
+      {
+        "name": "color-heading",
+        "value": {
+          "light": "#221a22"
+        },
+        "usage": "heading"
+      },
+      {
+        "name": "color-heading-muted",
+        "value": {
+          "light": "#665761"
+        },
+        "usage": "heading-muted"
+      },
+      {
+        "name": "color-placeholder",
+        "value": {
+          "light": "#9c8c93"
+        },
+        "usage": "placeholder ในช่องกรอก (contrast ต่ำกว่า 4.5:1)"
+      },
+      {
+        "name": "color-dark",
+        "value": {
+          "light": "#1b1d2e"
+        },
+        "usage": "พื้นเข้ม"
+      },
+      {
+        "name": "color-dark-hover",
+        "value": {
+          "light": "#33354e"
+        },
+        "usage": "สถานะ hover ของ dark"
+      },
+      {
+        "name": "color-on-dark",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น dark"
+      },
+      {
+        "name": "color-fill",
+        "value": {
+          "light": "#f1f1f1"
+        },
+        "usage": "พื้นกลางๆ"
+      },
+      {
+        "name": "color-fill-strong",
+        "value": {
+          "light": "#e9e9e9"
+        },
+        "usage": "พื้นกลางๆ เข้มขึ้น"
+      },
+      {
+        "name": "color-hover",
+        "value": {
+          "light": "rgb(184 48 60 / 0.045)"
+        },
+        "usage": "แถวตารางตอน hover"
+      },
+      {
+        "name": "color-theme",
+        "value": {
+          "light": "#ff6b6b"
+        },
+        "usage": "coral: ระบุตัวตนและเน้น ไม่ใช้เป็นสีตัวอักษรบนพื้นสว่าง"
+      },
+      {
+        "name": "color-theme-hover",
+        "value": {
+          "light": "#ff5252"
+        },
+        "usage": "สถานะ hover ของ theme"
+      },
+      {
+        "name": "color-theme-fg",
+        "value": {
+          "light": "#b8303c"
+        },
+        "usage": "coral สำหรับตัวอักษร/ไอคอนบนพื้นสว่าง"
+      },
+      {
+        "name": "color-theme-soft",
+        "value": {
+          "light": "rgb(255 107 107 / 0.16)"
+        },
+        "usage": "พื้นอ่อนของ theme"
+      },
+      {
+        "name": "color-theme-soft-hover",
+        "value": {
+          "light": "rgb(255 107 107 / 0.26)"
+        },
+        "usage": "สถานะ hover ของ theme-soft"
+      },
+      {
+        "name": "color-on-theme",
+        "value": {
+          "light": "#260505"
+        },
+        "usage": "ตัวอักษรบนพื้น theme"
+      },
+      {
+        "name": "color-theme-light",
+        "value": {
+          "light": "#ffc2b8"
+        },
+        "usage": "ปลาย gradient หัวข้อหน้า login"
+      },
+      {
+        "name": "color-brand",
+        "value": {
+          "light": "#e33f4f"
+        },
+        "usage": "โลโก้ Flower ในหน้า login เท่านั้น"
+      },
+      {
+        "name": "color-accent",
+        "value": {
+          "light": "#1e9455"
+        },
+        "usage": "เหมือน success: switch, เปิดใช้งาน"
+      },
+      {
+        "name": "color-accent-hover",
+        "value": {
+          "light": "#187a46"
+        },
+        "usage": "สถานะ hover ของ accent"
+      },
+      {
+        "name": "color-accent-dark",
+        "value": {
+          "light": "#12603a"
+        },
+        "usage": "ตัวอักษรสี accent บนพื้นสว่าง"
+      },
+      {
+        "name": "color-accent-soft",
+        "value": {
+          "light": "#dff1e5"
+        },
+        "usage": "พื้นอ่อนของ accent"
+      },
+      {
+        "name": "color-on-accent",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น accent"
+      },
+      {
+        "name": "color-primary",
+        "value": {
+          "light": "#1b1d2e"
+        },
+        "usage": "ink: action หลัก, selection, focus"
+      },
+      {
+        "name": "color-primary-hover",
+        "value": {
+          "light": "#33354e"
+        },
+        "usage": "สถานะ hover ของ primary"
+      },
+      {
+        "name": "color-primary-fg",
+        "value": {
+          "light": "#1b1d2e"
+        },
+        "usage": "ลิงก์"
+      },
+      {
+        "name": "color-primary-fg-hover",
+        "value": {
+          "light": "#b8303c"
+        },
+        "usage": "สถานะ hover ของ primary-fg"
+      },
+      {
+        "name": "color-primary-soft",
+        "value": {
+          "light": "rgb(27 29 46 / 0.08)"
+        },
+        "usage": "พื้นอ่อนของ primary"
+      },
+      {
+        "name": "color-primary-soft-hover",
+        "value": {
+          "light": "rgb(27 29 46 / 0.14)"
+        },
+        "usage": "สถานะ hover ของ primary-soft"
+      },
+      {
+        "name": "color-on-primary",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ตัวอักษรบน primary"
+      },
+      {
+        "name": "color-success",
+        "value": {
+          "light": "#1e9455"
+        },
+        "usage": "สถานะเชิงบวก"
+      },
+      {
+        "name": "color-success-hover",
+        "value": {
+          "light": "#187a46"
+        },
+        "usage": "สถานะ hover ของ success"
+      },
+      {
+        "name": "color-success-fg",
+        "value": {
+          "light": "#12603a"
+        },
+        "usage": "ตัวอักษรสี success บนพื้นสว่าง"
+      },
+      {
+        "name": "color-success-bg",
+        "value": {
+          "light": "#dff1e5"
+        },
+        "usage": "พื้นอ่อนของ success"
+      },
+      {
+        "name": "color-success-bg-hover",
+        "value": {
+          "light": "#cdead7"
+        },
+        "usage": "สถานะ hover ของ success-bg"
+      },
+      {
+        "name": "color-on-success",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น success"
+      },
+      {
+        "name": "color-danger",
+        "value": {
+          "light": "#a81c1c"
+        },
+        "usage": "ลบ / error"
+      },
+      {
+        "name": "color-danger-hover",
+        "value": {
+          "light": "#8c1515"
+        },
+        "usage": "สถานะ hover ของ danger"
+      },
+      {
+        "name": "color-danger-fg",
+        "value": {
+          "light": "#a81c1c"
+        },
+        "usage": "ตัวอักษรสี danger บนพื้นสว่าง"
+      },
+      {
+        "name": "color-danger-bg",
+        "value": {
+          "light": "#fbe5e3"
+        },
+        "usage": "พื้นอ่อนของ danger"
+      },
+      {
+        "name": "color-danger-bg-hover",
+        "value": {
+          "light": "#f7d3d0"
+        },
+        "usage": "สถานะ hover ของ danger-bg"
+      },
+      {
+        "name": "color-on-danger",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น danger"
+      },
+      {
+        "name": "color-warning",
+        "value": {
+          "light": "#f79009"
+        },
+        "usage": "ต้องดูแล"
+      },
+      {
+        "name": "color-warning-hover",
+        "value": {
+          "light": "#d57c07"
+        },
+        "usage": "สถานะ hover ของ warning"
+      },
+      {
+        "name": "color-warning-fg",
+        "value": {
+          "light": "#8a5006"
+        },
+        "usage": "ตัวอักษรสี warning บนพื้นสว่าง"
+      },
+      {
+        "name": "color-warning-bg",
+        "value": {
+          "light": "rgb(247 144 9 / 0.16)"
+        },
+        "usage": "พื้นอ่อนของ warning"
+      },
+      {
+        "name": "color-warning-bg-hover",
+        "value": {
+          "light": "rgb(247 144 9 / 0.26)"
+        },
+        "usage": "สถานะ hover ของ warning-bg"
+      },
+      {
+        "name": "color-on-warning",
+        "value": {
+          "light": "#221a22"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น warning"
+      },
+      {
+        "name": "color-info",
+        "value": {
+          "light": "#0ba5ec"
+        },
+        "usage": "ข้อมูลทั่วไป"
+      },
+      {
+        "name": "color-info-hover",
+        "value": {
+          "light": "#098dca"
+        },
+        "usage": "สถานะ hover ของ info"
+      },
+      {
+        "name": "color-info-fg",
+        "value": {
+          "light": "#0a6a96"
+        },
+        "usage": "ตัวอักษรสี info บนพื้นสว่าง"
+      },
+      {
+        "name": "color-info-bg",
+        "value": {
+          "light": "rgb(11 165 236 / 0.14)"
+        },
+        "usage": "พื้นอ่อนของ info"
+      },
+      {
+        "name": "color-info-bg-hover",
+        "value": {
+          "light": "rgb(11 165 236 / 0.24)"
+        },
+        "usage": "สถานะ hover ของ info-bg"
+      },
+      {
+        "name": "color-on-info",
+        "value": {
+          "light": "#221a22"
+        },
+        "usage": "ตัวอักษร/ไอคอนบนพื้น info"
+      },
+      {
+        "name": "color-nav",
+        "value": {
+          "light": "#1b1d2e"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-deep",
+        "value": {
+          "light": "#10111c"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-ink",
+        "value": {
+          "light": "#ffffff"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-muted",
+        "value": {
+          "light": "#bdc0d3"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-caption",
+        "value": {
+          "light": "#999db5"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-line",
+        "value": {
+          "light": "rgb(255 255 255 / 0.14)"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-nav-pill",
+        "value": {
+          "light": "rgb(255 255 255 / 0.14)"
+        },
+        "usage": "Sidebar และ bottom bar (Ink Coral)"
+      },
+      {
+        "name": "color-chart-3",
+        "value": {
+          "light": "#f5d9a8"
+        },
+        "usage": "สีข้อมูลในกราฟ ลำดับที่ 3"
+      },
+      {
+        "name": "color-chart-4",
+        "value": {
+          "light": "#d8d8de"
+        },
+        "usage": "สีข้อมูลในกราฟ ลำดับที่ 4"
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "'Sofia Sans', 'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Type scale",
+        "family": "sans",
+        "note": "",
+        "styles": [
+          {
+            "name": "text-hero",
+            "fontSize": "3rem",
+            "lineHeight": "1.2",
+            "fontWeight": "600",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ค่าใหญ่ค่าเดียวของหน้ารายละเอียด"
+          },
+          {
+            "name": "text-stat",
+            "fontSize": "2rem",
+            "lineHeight": "1.1",
+            "fontWeight": "500",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ค่าบนการ์ดสรุป"
+          },
+          {
+            "name": "text-page",
+            "fontSize": "1.625rem",
+            "lineHeight": "1.35",
+            "fontWeight": "600",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ชื่อหน้า"
+          },
+          {
+            "name": "text-title",
+            "fontSize": "1.375rem",
+            "lineHeight": "1.35",
+            "fontWeight": "600",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "หัวข้อการ์ดและ section"
+          },
+          {
+            "name": "text-display",
+            "fontSize": "1.3125rem",
+            "lineHeight": "1.35",
+            "fontWeight": "600",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ชื่อ modal, จำนวนเงิน"
+          },
+          {
+            "name": "text-body",
+            "fontSize": "1rem",
+            "lineHeight": "1.55",
+            "fontWeight": "400",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "เนื้อความ, เซลล์ตาราง"
+          },
+          {
+            "name": "text-control",
+            "fontSize": "0.875rem",
+            "lineHeight": "1.45",
+            "fontWeight": "500",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ปุ่ม, แท็บ, label"
+          },
+          {
+            "name": "text-sm",
+            "fontSize": "0.875rem",
+            "lineHeight": "1.43",
+            "fontWeight": "400",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "caption, หัวตาราง, pill"
+          },
+          {
+            "name": "text-xs",
+            "fontSize": "0.75rem",
+            "lineHeight": "1.33",
+            "fontWeight": "400",
+            "letterSpacing": "0",
+            "fontStyle": "normal",
+            "opticalSize": null,
+            "family": "",
+            "sample": "ระบบจัดการการขาย Bangkok Flower ฿128,400",
+            "usage": "ตัวพิมพ์เล็กเท่านั้น"
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "note": "ค่าตามข้อตกลงใน DESIGN.md ยังไม่เป็น CSS variable ในโค้ด",
+    "tokens": [
+      {
+        "name": "space-grid",
+        "value": "1rem",
+        "usage": "gap ระหว่างการ์ด (gap-4)"
+      },
+      {
+        "name": "space-card",
+        "value": "1.5rem",
+        "usage": "padding การ์ด (p-6)"
+      },
+      {
+        "name": "space-card-xl",
+        "value": "1.75rem",
+        "usage": "padding การ์ดจอ 1280px ขึ้นไป (p-7)"
+      }
+    ]
+  },
+  "radius": {
+    "note": "",
+    "tokens": [
+      {
+        "name": "radius-card",
+        "value": "1.75rem",
+        "usage": "การ์ด"
+      },
+      {
+        "name": "radius-panel",
+        "value": "1.25rem",
+        "usage": "ตารางและแผงด้านใน"
+      },
+      {
+        "name": "radius-control",
+        "value": "0.875rem",
+        "usage": "input และปุ่ม"
+      }
+    ]
+  },
+  "shadow": {
+    "note": "",
+    "tokens": [
+      {
+        "name": "shadow-seg",
+        "value": {
+          "light": "0 2px 8px rgb(120 40 50 / 0.14)"
+        },
+        "usage": "ตัวเลือกที่เลือกอยู่"
+      },
+      {
+        "name": "shadow-card",
+        "value": {
+          "light": "0 18px 36px -24px #b0b0b059"
+        },
+        "usage": "การ์ด"
+      },
+      {
+        "name": "shadow-pop",
+        "value": {
+          "light": "0 4px 12px rgb(120 40 50 / 0.08), 0 24px 48px -20px rgb(120 40 50 / 0.35)"
+        },
+        "usage": "ชั้นลอย และ CTA ตอน hover"
+      },
+      {
+        "name": "shadow-modal",
+        "value": {
+          "light": "0 4px 16px rgb(0 0 0 / 0.06), 0 24px 80px rgb(0 0 0 / 0.18)"
+        },
+        "usage": "modal และ toast"
+      },
+      {
+        "name": "shadow-badge",
+        "value": {
+          "light": "0 4px 10px #d0c3c359"
+        },
+        "usage": "CountBadge"
+      },
+      {
+        "name": "shadow-primary",
+        "value": {
+          "light": "0 8px 18px -10px rgb(27 29 46 / 0.55)"
+        },
+        "usage": "ปุ่ม primary"
+      },
+      {
+        "name": "shadow-theme",
+        "value": {
+          "light": "0 8px 20px -8px #b0b0b0bf"
+        },
+        "usage": "ไอคอนสี theme"
+      }
+    ]
+  },
+  "name": "Sale Management UI Kit",
+  "meta": {
+    "source": "local",
+    "paths": {
+      "tokens": [
+        "sale-management-ui/src/styles/index.css"
+      ]
+    },
+    "synced": "2026-12-01"
+  }
+}

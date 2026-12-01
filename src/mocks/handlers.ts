@@ -2,6 +2,7 @@
  * Mock REST endpoints. Each handler receives parsed params/body and returns the JSON body.
  * Throw MockHttpError to return an error status.
  */
+import type { LoginRequest } from '@/features/auth/types'
 import type { NewProperty, Property, PropertyQuery } from '@/features/properties/types'
 import type { Paged } from '@/types/api'
 import * as db from './db'
@@ -26,6 +27,17 @@ type Handler = (req: MockRequest) => unknown
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
   'GET /me': () => db.me,
+
+  // Demo rules: any 9-10 digit phone number with a password of 8 characters or more
+  'POST /auth/login': ({ body }) => {
+    const { phone, password } = body as LoginRequest
+    if (!/^0\d{8,9}$/.test(phone.replace(/[\s-]/g, '')) || password.length < 8) {
+      throw new MockHttpError(401, 'เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง')
+    }
+    return { accessToken: 'mock-access-token', refreshToken: 'mock-refresh-token', mustChangePassword: false }
+  },
+  'POST /auth/refresh': () => ({ accessToken: 'mock-access-token', refreshToken: 'mock-refresh-token' }),
+  'POST /auth/logout': () => ({}),
 
   'GET /properties': ({ query }): Paged<Property> => {
     const q = query as unknown as Partial<PropertyQuery>

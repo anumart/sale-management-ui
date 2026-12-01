@@ -104,7 +104,7 @@ export function Pagination({ page, pageCount, onChange, variant = 'numbers', cla
             type="button"
             aria-current={p === page ? 'page' : undefined}
             onClick={() => onChange(p)}
-            className={cn(btn, p === page ? 'border-primary bg-primary text-on-primary shadow-primary' : 'hover:border-primary hover:text-primary-fg')}
+            className={cn(btn, p === page ? 'border-primary bg-primary text-on-primary shadow-primary' : 'hover:border-field-edge-active hover:text-primary-fg')}
           >
             {p}
           </button>

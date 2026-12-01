@@ -18,7 +18,7 @@ export function HeadingLink({ to, children }: { to: string; children: ReactNode 
   return (
     <Link
       to={to}
-      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-glass-edge bg-surface px-3.5 text-control font-semibold whitespace-nowrap transition-colors hover:border-primary max-sm:h-11"
+      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-glass-edge bg-surface px-3.5 text-control font-semibold whitespace-nowrap transition-colors hover:border-field-edge-active max-sm:h-11"
     >
       {children}
       <IconChevronRight className="size-4" />

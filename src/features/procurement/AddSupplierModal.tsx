@@ -120,7 +120,7 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
       }
     >
       <SegmentedControl
-        variant="ink"
+        variant="light"
         aria-label="ประเภทซัพพลายเออร์"
         value={supplierType}
         options={typeOptions}

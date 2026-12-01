@@ -6,7 +6,7 @@ import { EmptyState } from './EmptyState'
 import { Pagination } from './Pagination'
 import { Select } from './Select'
 import { sortRows } from './sortRows'
-import { Spinner } from './Spinner'
+import { skeletonRows, TableSkeletonBar, TableSkeletonCover } from './TableLoaders'
 
 export interface DataTableColumn<T> {
   key: string
@@ -50,9 +50,9 @@ export interface DataTableProps<T, K extends string | number = string | number> 
 
   emptyTitle: string
   emptyDescription?: string
-  /** Show a full-table spinner instead of rows. */
+  /** First load: show skeleton rows instead of rows. */
   loading?: boolean
-  /** Fade existing rows while a refetch is in flight. */
+  /** Refetch in flight: shimmer bars cover the cells and rows keep their size. */
   fetching?: boolean
 
   /** Trailing per-row actions column (icon-only buttons, right-aligned). */
@@ -129,7 +129,7 @@ export function DataTable<T, K extends string | number = string | number>({
 
   if (pagination) {
     footer = (
-      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-3 text-control text-muted">
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-table-foot px-5 py-3 text-control text-muted">
         <div className="flex items-center gap-2.5">
           {pagination.pageSizeOptions && pagination.pageSize !== undefined && pagination.onPageSizeChange && (
             <>
@@ -158,7 +158,7 @@ export function DataTable<T, K extends string | number = string | number>({
       const total = pageRows.length
       const slice = pageRows.slice(start, start + pageSize)
       footer = (
-        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-3 text-control text-muted">
+        <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-table-foot px-5 py-3 text-control text-muted">
           <span>{total ? `แสดง ${start + 1}–${Math.min(start + pageSize, total)} จาก ${total}` : 'แสดง 0 จาก 0'}</span>
           <Pagination page={page} pageCount={pageCount} onChange={setPage} variant={paginationVariant} />
         </footer>
@@ -184,6 +184,7 @@ export function DataTable<T, K extends string | number = string | number>({
   }
 
   const colCount = (selectable ? 1 : 0) + columns.length + (renderActions ? 1 : 0)
+  const refetching = fetching && !loading
 
   return (
     <>
@@ -196,8 +197,8 @@ export function DataTable<T, K extends string | number = string | number>({
 
       <div className="data-panel overflow-hidden rounded-panel border border-glass-edge bg-surface">
         <div className="relative overflow-x-auto">
-          <table className="w-full text-body">
-            <thead>
+          <table className="w-full text-body" aria-busy={loading || fetching || undefined}>
+            <thead className="bg-primary text-on-primary print:bg-transparent print:text-ink">
               <tr className="border-b border-line">
                 {selectable && (
                   <th className="w-11 py-3 pr-1.5 pl-5 text-left">
@@ -216,16 +217,13 @@ export function DataTable<T, K extends string | number = string | number>({
                     <th
                       key={c.key}
                       aria-sort={sortable ? (dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none') : undefined}
-                      className={cn('px-5 py-3 text-left text-sm font-semibold whitespace-nowrap text-muted', c.headerClassName)}
+                      className={cn('px-5 py-3 text-left text-sm font-semibold whitespace-nowrap', c.headerClassName)}
                     >
                       {sortable ? (
                         <button
                           type="button"
                           onClick={() => toggleSort(c.key)}
-                          className={cn(
-                            'inline-flex items-center gap-1.5 text-sm font-semibold transition-colors duration-200 ease-smooth hover:text-ink',
-                            dir ? 'text-ink' : 'text-muted',
-                          )}
+                          className="inline-flex items-center gap-1.5 text-sm font-semibold"
                         >
                           {c.label}
                           <IconSort dir={dir} className="size-4" />
@@ -239,15 +237,25 @@ export function DataTable<T, K extends string | number = string | number>({
                 {renderActions && <th className="px-5 py-3" />}
               </tr>
             </thead>
-            <tbody className={cn('transition-opacity duration-300 ease-smooth', fetching && !loading && 'opacity-60')}>
-              {loading && (
-                <tr>
-                  <td colSpan={colCount} className="py-16 text-center text-muted">
-                    <Spinner />
-                  </td>
-                </tr>
-              )}
-              {!loading && pageRows.length === 0 && (
+            <tbody>
+              {(loading || (refetching && pageRows.length === 0)) &&
+                Array.from({ length: skeletonRows }, (_, row) => (
+                  <tr key={row} className="border-b border-line last:border-b-0">
+                    {selectable && <td className="py-3.5 pr-1.5 pl-5" />}
+                    {columns.map((c, i) => (
+                      <td key={c.key} className={cn('h-14 px-5 py-3.5', c.cellClassName)}>
+                        {row === 0 && i === 0 && (
+                          <span role="status" className="sr-only">
+                            กำลังโหลด
+                          </span>
+                        )}
+                        <TableSkeletonBar index={row + i} />
+                      </td>
+                    ))}
+                    {renderActions && <td className="px-5 py-3.5" />}
+                  </tr>
+                ))}
+              {!loading && !refetching && pageRows.length === 0 && (
                 <tr>
                   <td colSpan={colCount} className="py-8">
                     <EmptyState title={emptyTitle} description={emptyDescription} />
@@ -262,10 +270,10 @@ export function DataTable<T, K extends string | number = string | number>({
                     <tr
                       key={id}
                       style={{ animationDelay: `${Math.min(rowIndex, 8) * 35}ms` }}
-                      tabIndex={onRowClick ? 0 : undefined}
-                      onClick={onRowClick ? (e) => !(e.target as HTMLElement).closest('button, a, input, label') && onRowClick(row) : undefined}
+                      tabIndex={onRowClick && !refetching ? 0 : undefined}
+                      onClick={onRowClick && !refetching ? (e) => !(e.target as HTMLElement).closest('button, a, input, label') && onRowClick(row) : undefined}
                       onKeyDown={
-                        onRowClick
+                        onRowClick && !refetching
                           ? (e) => {
                               if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                                 e.preventDefault()
@@ -275,26 +283,31 @@ export function DataTable<T, K extends string | number = string | number>({
                           : undefined
                       }
                       className={cn(
-                        'animate-row-in border-b border-line last:border-b-0 transition-colors duration-300 ease-smooth',
-                        onRowClick && 'cursor-pointer',
-                        rowClassName?.(row) ?? (isSelected ? 'bg-primary-soft' : 'hover:bg-hover'),
+                        !refetching && 'animate-row-in',
+                        'border-b border-line last:border-b-0 transition-colors duration-300 ease-smooth',
+                        onRowClick && !refetching && 'cursor-pointer',
+                        rowClassName?.(row) ?? (isSelected ? 'bg-primary-soft' : 'hover:bg-table-hover'),
                       )}
                     >
                       {selectable && (
-                        <td className="py-3.5 pr-1.5 pl-5">
+                        <td className={cn('py-3.5 pr-1.5 pl-5', refetching && 'invisible')}>
                           <Checkbox aria-label={rowSelectLabel?.(row) ?? 'เลือกแถว'} checked={isSelected} onChange={() => toggleRow(id)} />
                         </td>
                       )}
-                      {columns.map((c) => (
+                      {columns.map((c, i) => (
                         <td
                           key={c.key}
                           className={cn('px-5 py-3.5', c.cellClassName)}
                         >
-                          {c.render(row, rowIndex)}
+                          {refetching ? (
+                            <TableSkeletonCover index={rowIndex + i}>{c.render(row, rowIndex)}</TableSkeletonCover>
+                          ) : (
+                            c.render(row, rowIndex)
+                          )}
                         </td>
                       ))}
                       {renderActions && (
-                        <td className="px-5 py-3.5">
+                        <td className={cn('px-5 py-3.5', refetching && 'invisible')}>
                           <div className="flex justify-end gap-1.5">{renderActions(row)}</div>
                         </td>
                       )}

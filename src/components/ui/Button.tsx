@@ -1,37 +1,42 @@
 import type { ComponentProps } from 'react'
+import { endClickRing, startClickRing } from '@/lib/clickRing'
 import { cn } from '@/lib/cn'
+import { CtaButton, type CtaButtonProps } from './CtaButton'
 import { Spinner } from './Spinner'
 import { Tooltip, type TooltipProps } from './Tooltip'
 
-export type ButtonVariant = 'primary' | 'success' | 'warning' | 'info' | 'danger' | 'accent' | 'dark' | 'soft' | 'outline' | 'ghost'
+export type ButtonVariant = 'primary' | 'success' | 'warning' | 'info' | 'danger' | 'accent' | 'dark' | 'soft' | 'outline' | 'ghost' | 'cta'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
-const variants: Record<ButtonVariant, string> = {
-  primary: 'grad-primary text-white shadow-primary hover:brightness-110',
-  success: 'grad-success text-on-success hover:brightness-95',
-  warning: 'grad-warning text-on-warning hover:brightness-95',
-  info: 'grad-info text-on-info hover:brightness-95',
-  accent: 'grad-accent text-on-accent hover:brightness-95',
-  // Glass controls: translucent fill + tinted edge, follow the chosen glass style (--color-field*)
-  dark: 'bg-field text-ink border-field-edge hover:bg-fill',
-  soft: 'bg-field text-ink border-field-edge hover:bg-fill',
-  outline: 'bg-field text-ink border border-field-edge hover:border-primary hover:text-primary-fg',
-  ghost: 'bg-transparent text-ink hover:bg-fill',
-  danger: 'grad-danger text-white hover:brightness-110',
+type SolidVariant = Exclude<ButtonVariant, 'cta'>
+
+/** Flat fills, one shade deeper on hover. The click ring is coral unless a variant sets `--btn-ring`. */
+const variants: Record<SolidVariant, string> = {
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
+  success: 'bg-success text-on-success hover:bg-success-hover [--btn-ring:var(--color-success)]',
+  // White by choice, though only about 2.3:1 on this orange (`on-warning` stays dark for other uses)
+  warning: 'bg-warning text-white hover:bg-warning-hover [--btn-ring:var(--color-warning)]',
+  info: 'bg-info text-on-info hover:bg-info-hover [--btn-ring:var(--color-info)]',
+  accent: 'bg-accent text-on-accent hover:bg-accent-hover [--btn-ring:var(--color-accent)]',
+  danger: 'bg-danger text-on-danger hover:bg-danger-hover [--btn-ring:var(--color-danger)]',
+  dark: 'bg-btn-dark text-on-dark hover:bg-btn-dark-hover [--btn-ring:var(--color-btn-dark)]',
+  soft: 'bg-bg text-ink hover:bg-fill-strong',
+  outline: 'bg-field text-ink border-line-strong hover:bg-fill',
+  ghost: 'btn-fx-flat bg-transparent text-ink hover:bg-bg',
 }
 
-/** `outlined`: same intent color as a 1px border + text on a glass field, tinted on hover. */
-const outlinedVariants: Record<ButtonVariant, string> = {
-  primary: 'bg-field border border-primary text-primary-fg hover:bg-primary-soft',
-  success: 'bg-field border border-success text-success-fg hover:bg-success-bg',
-  warning: 'bg-field border border-warning text-warning-fg hover:bg-warning-bg',
-  info: 'bg-field border border-info text-info-fg hover:bg-info-bg',
-  accent: 'bg-field border border-accent text-accent-dark hover:bg-accent-soft',
-  dark: variants.dark,
-  soft: variants.soft,
+/** `outlined`: intent-colored text with a 1px border of the same color at 30%, on a white field, tinted on hover. */
+const outlinedVariants: Record<SolidVariant, string> = {
+  primary: 'bg-field border-primary/30 text-primary-fg hover:bg-primary-soft',
+  success: 'bg-field border-success/30 text-success-fg hover:bg-success-bg [--btn-ring:var(--color-success)]',
+  warning: 'bg-field border-warning/30 text-warning-fg hover:bg-warning-bg [--btn-ring:var(--color-warning)]',
+  info: 'bg-field border-info/30 text-info-fg hover:bg-info-bg [--btn-ring:var(--color-info)]',
+  accent: 'bg-field border-accent/30 text-accent-dark hover:bg-accent-soft [--btn-ring:var(--color-accent)]',
+  danger: 'bg-field border-danger/30 text-danger-fg hover:bg-danger-bg [--btn-ring:var(--color-danger)]',
+  dark: 'bg-field border-btn-dark/30 text-btn-dark hover:bg-fill-strong [--btn-ring:var(--color-btn-dark)]',
+  soft: variants.outline,
   outline: variants.outline,
   ghost: variants.ghost,
-  danger: 'bg-field border border-danger text-danger-fg hover:bg-danger-bg',
 }
 
 const sizes: Record<ButtonSize, string> = {
@@ -60,6 +65,14 @@ export interface ButtonProps extends ComponentProps<'button'> {
   tooltip?: string
   /** Tooltip alignment; defaults to `end` so labels on right-hand action buttons stay inside table scroll areas. */
   tooltipAlign?: TooltipProps['align']
+  /** `cta` only: color of the icon circle and the hover fill */
+  tone?: CtaButtonProps['tone']
+  /** `cta` only: full width */
+  wide?: boolean
+  /** `cta` only: render a link */
+  href?: string
+  /** `cta` only: icon inside the circle (default: arrow) */
+  icon?: CtaButtonProps['icon']
 }
 
 /** Standard button (DESIGN.md §6.9): pill-shaped, 14px radius for icon-only, one primary per area. */
@@ -76,18 +89,30 @@ export function Button({
   type = 'button',
   tooltip,
   tooltipAlign = 'end',
+  tone,
+  wide,
+  href,
+  icon,
+  onClick,
+  onAnimationEnd,
   ...props
 }: ButtonProps) {
+  if (variant === 'cta') {
+    return (
+      <CtaButton {...props} {...{ tone, wide, href, icon, loading, disabled, type, className, onClick, onAnimationEnd }} size={size === 'sm' ? 'sm' : 'md'}>
+        {children}
+      </CtaButton>
+    )
+  }
+
   const button = (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center border-2 border-transparent font-medium whitespace-nowrap',
-        'rounded-control',
-        'transition-[background-color,color,border-color,transform,box-shadow] duration-300 ease-smooth',
-        'active:not-disabled:scale-[0.97] active:not-disabled:duration-100',
+        'inline-flex shrink-0 items-center justify-center border border-transparent font-medium whitespace-nowrap',
+        'btn-fx rounded-control',
         'disabled:cursor-not-allowed disabled:opacity-45',
         outlined ? outlinedVariants[variant] : variants[variant],
         iconOnly ? iconSizes[size] : sizes[size],
@@ -96,6 +121,14 @@ export function Button({
       )}
       aria-label={tooltip}
       {...props}
+      onClick={(e) => {
+        startClickRing(e)
+        onClick?.(e)
+      }}
+      onAnimationEnd={(e) => {
+        endClickRing(e)
+        onAnimationEnd?.(e)
+      }}
     >
       {loading && <Spinner />}
       {children}

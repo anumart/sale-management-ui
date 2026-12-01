@@ -11,7 +11,7 @@ export interface RadioGroupProps<V extends string> {
   className?: string
 }
 
-/** Single-choice radios with a primary dot (shadcn Radio Group). */
+/** Single-choice radios with a field-accent dot (shadcn Radio Group). */
 export function RadioGroup<V extends string>({ value, onChange, options, variant = 'list', className, ...aria }: RadioGroupProps<V>) {
   const name = useId()
   return (
@@ -27,7 +27,7 @@ export function RadioGroup<V extends string>({ value, onChange, options, variant
               variant === 'card' &&
                 cn(
                   'rounded-control border p-4 transition-colors duration-200 ease-smooth',
-                  checked ? 'border-primary bg-primary-soft' : 'border-field-edge bg-field hover:border-primary',
+                  checked ? 'border-field-accent bg-field' : 'border-transparent bg-field-tint hover:border-field-edge-hover',
                 ),
             )}
           >
@@ -39,8 +39,8 @@ export function RadioGroup<V extends string>({ value, onChange, options, variant
               disabled={o.disabled}
               onChange={() => onChange(o.value)}
               className={cn(
-                'mt-px size-5 shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-field-edge bg-field transition-[border-color,box-shadow] duration-200 ease-smooth',
-                'hover:border-primary checked:border-primary checked:shadow-[inset_0_0_0_3.5px_var(--color-surface),inset_0_0_0_10px_var(--color-primary)]',
+                'mt-px size-5 shrink-0 cursor-pointer appearance-none rounded-full border-[1.5px] border-field-edge-active bg-field transition-[border-color,box-shadow] duration-200 ease-smooth',
+                'hover:border-field-accent checked:border-field-accent checked:shadow-[inset_0_0_0_3.5px_var(--color-surface),inset_0_0_0_10px_var(--color-field-accent)]',
               )}
             />
             <span>
