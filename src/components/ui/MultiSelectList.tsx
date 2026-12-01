@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { IconSearch } from '@/components/icons'
 import { cn } from '@/lib/cn'
 import { Checkbox } from './Checkbox'
+import { controlClass } from './FormField'
 
 export interface MultiSelectOption {
   value: string
@@ -49,14 +50,14 @@ export function MultiSelectList({ label, options, value, onChange, searchThresho
       </legend>
       {searchable && (
         <div className="relative">
-          <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+          <IconSearch className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted" />
           <input
             type="search"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={`ค้นหาจาก ${options.length} รายการ`}
             aria-label={`ค้นหา${label}`}
-            className="h-9 w-full rounded-lg border border-field-edge bg-field pr-3 pl-9 text-control text-ink placeholder:text-placeholder"
+            className={cn(controlClass(), 'h-9 rounded-lg pr-3 pl-9 text-control')}
           />
         </div>
       )}

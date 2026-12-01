@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { http } from '@/lib/http'
-import type { User } from './types'
+import type { LoginRequest, LoginResponse, User } from './types'
 
 export const authApi = {
   me: () => http.get<User>('/me').then((r) => r.data),
+  login: (body: LoginRequest) => http.post<LoginResponse>('/auth/login', body).then((r) => r.data),
+  logout: () => http.post('/auth/logout'),
 }
 
 export const authKeys = { me: ['me'] as const }

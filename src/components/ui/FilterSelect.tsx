@@ -3,6 +3,7 @@ import { IconCheck, IconChevronDown } from '@/components/icons'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { cn } from '@/lib/cn'
 import type { PillTone } from './Badge'
+import { controlClass } from './FormField'
 
 export interface FilterSelectOption<V extends string = string> {
   value: V
@@ -54,15 +55,15 @@ export function FilterSelect<V extends string = string>({ label, value, options,
         aria-controls={listId}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'flex h-12 w-full items-center gap-2.5 rounded-control border bg-field px-4 text-left text-base outline-none transition-[border-color,box-shadow,background-color] duration-200 ease-smooth',
-          'focus-visible:shadow-[0_0_0_4px_var(--color-primary-soft)] hover:bg-hover',
-          active || open ? 'border-primary bg-primary-soft text-primary-fg' : 'border-field-edge text-ink',
+          controlClass(),
+          'flex items-center gap-2.5 text-left',
+          active && 'border-field-accent text-field-accent',
         )}
       >
         <span className="text-control text-muted">{label}</span>
         {current?.tone && <span className={cn('size-2 shrink-0 rounded-full', dot[current.tone])} />}
         <span className="min-w-0 flex-1 truncate font-medium">{current?.label}</span>
-        <IconChevronDown className={cn('size-5 shrink-0 text-muted transition-transform duration-200 ease-smooth', open && 'rotate-180')} />
+        <IconChevronDown className={cn('control-icon size-5 shrink-0 transition-transform duration-200 ease-smooth', open && 'rotate-180')} />
       </button>
 
       {open && (
@@ -86,7 +87,7 @@ export function FilterSelect<V extends string = string>({ label, value, options,
                 }}
                 className={cn(
                   'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-control transition-colors duration-200 ease-smooth',
-                  selected ? 'bg-primary-soft font-medium text-primary-fg' : 'text-ink hover:bg-hover',
+                  selected ? 'bg-field-tint font-medium text-field-accent' : 'text-ink hover:bg-field-tint',
                 )}
               >
                 <span className={cn('size-2 shrink-0 rounded-full', o.tone ? dot[o.tone] : 'bg-transparent')} />

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconTrash, IconWarning } from '@/components/icons'
+import { IconCheck, IconInfo, IconTrash, IconWarning } from '@/components/icons'
 import { useConfirmStore } from '@/stores/confirmStore'
 import { Button } from './Button'
 import { Modal } from './Modal'
@@ -8,19 +8,24 @@ export interface ConfirmDialogProps {
   open: boolean
   title: ReactNode
   message?: ReactNode
+  /** Summary strip under the message (record number, amount…) */
+  detail?: ReactNode
   confirmLabel?: string
   cancelLabel?: string
-  tone?: 'danger' | 'primary'
+  tone?: 'danger' | 'primary' | 'warning' | 'info'
   loading?: boolean
   onConfirm: () => void
   onCancel: () => void
 }
 
-/** Centered confirm box (DESIGN.md §6.11). Destructive actions must go through this. */
+const icons = { danger: <IconTrash />, primary: <IconCheck />, warning: <IconWarning />, info: <IconInfo /> }
+
+/** Centered confirm box (DESIGN.md §4.7). Destructive actions must go through this. */
 export function ConfirmDialog({
   open,
   title,
   message,
+  detail,
   confirmLabel = 'ยืนยัน',
   cancelLabel = 'ยกเลิก',
   tone = 'danger',
@@ -35,16 +40,17 @@ export function ConfirmDialog({
       centered
       size="sm"
       tone={tone}
-      icon={tone === 'danger' ? <IconTrash /> : <IconWarning />}
+      icon={icons[tone]}
       title={title}
       description={message}
+      detail={detail}
       dismissible={!loading}
       footer={
         <>
-          <Button variant="outline" onClick={onCancel} disabled={loading}>
+          <Button variant="soft" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
+          <Button variant={tone} onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>
         </>
@@ -62,6 +68,7 @@ export function ConfirmHost() {
       open={!!request}
       title={request?.title}
       message={request?.message}
+      detail={request?.detail}
       confirmLabel={request?.confirmLabel}
       cancelLabel={request?.cancelLabel}
       tone={request?.tone}

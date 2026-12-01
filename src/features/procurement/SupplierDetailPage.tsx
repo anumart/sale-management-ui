@@ -19,7 +19,7 @@ export interface SupplierDetailPageProps {
 const parent = { label: 'ซัพพลายเออร์', to: '/procurement/suppliers' }
 
 const contactLink =
-  'flex h-11 flex-1 items-center justify-center gap-2 rounded-control border border-field-edge bg-field px-4 text-control font-semibold whitespace-nowrap transition-colors hover:border-primary [&>svg]:size-[1.125rem]'
+  'flex h-11 flex-1 items-center justify-center gap-2 rounded-control border border-field-edge bg-field px-4 text-control font-semibold whitespace-nowrap transition-colors hover:border-field-edge-active [&>svg]:size-[1.125rem]'
 
 /** Side card: who to talk to and the supplier's registration details. */
 function SupplierContact({ supplier }: { supplier: Supplier }) {

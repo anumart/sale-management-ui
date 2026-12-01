@@ -172,9 +172,9 @@ function PickerShell({
         aria-invalid={!!error || undefined}
         aria-describedby={error ? `${fieldId}-error` : undefined}
         onClick={() => (open ? onClose() : onOpen())}
-        className={cn(controlClass(!!error), 'flex items-center gap-2.5 text-left', open && !error && 'border-primary shadow-[0_0_0_4px_var(--color-primary-soft)]')}
+        className={cn(controlClass(!!error), 'flex items-center gap-2.5 text-left')}
       >
-        <IconCalendar className="size-5 shrink-0 text-muted" />
+        <IconCalendar className="control-icon size-5 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{display}</span>
       </button>
       {open &&

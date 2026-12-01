@@ -157,12 +157,11 @@ export function Select<V extends string = string>({
             controlClass(!!error),
             'flex items-center gap-2 text-left',
             size === 'sm' && 'h-9 rounded-lg px-3 text-control',
-            open && !error && 'border-primary shadow-[0_0_0_4px_var(--color-primary-soft)]',
             className,
           )}
         >
           <span className={cn('min-w-0 flex-1 truncate', !current && 'text-placeholder')}>{current ? current.label : (placeholder ?? '')}</span>
-          <IconChevronDown className={cn('size-5 shrink-0 text-muted transition-transform duration-200 ease-smooth', open && 'rotate-180')} />
+          <IconChevronDown className={cn('control-icon size-5 shrink-0 transition-transform duration-200 ease-smooth', open && 'rotate-180')} />
         </button>
 
         {open &&
@@ -175,7 +174,7 @@ export function Select<V extends string = string>({
             >
               {searchable && (
                 <div className="relative shrink-0 p-1.5 pb-0">
-                  <IconSearch className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-[40%] text-muted" />
+                  <IconSearch className="pointer-events-none absolute top-1/2 left-4 z-10 size-4 -translate-y-[40%] text-muted" />
                   <input
                     ref={searchRef}
                     type="search"
@@ -186,7 +185,7 @@ export function Select<V extends string = string>({
                     }}
                     placeholder={`ค้นหาจาก ${options.length} รายการ`}
                     aria-label="ค้นหาตัวเลือก"
-                    className="h-9 w-full rounded-lg border border-field-edge bg-field pr-3 pl-9 text-control text-ink outline-none placeholder:text-placeholder focus:border-primary"
+                    className={cn(controlClass(), 'h-9 rounded-lg pr-3 pl-9 text-control')}
                   />
                 </div>
               )}
@@ -206,8 +205,8 @@ export function Select<V extends string = string>({
                       onClick={() => choose(r.value)}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-control transition-colors duration-150',
-                        i === active && 'bg-hover',
-                        selected ? 'font-medium text-primary-fg' : r.value === '' ? 'text-muted' : 'text-ink',
+                        i === active && 'bg-field-tint',
+                        selected ? 'font-medium text-field-accent' : r.value === '' ? 'text-muted' : 'text-ink',
                       )}
                     >
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.label}</span>

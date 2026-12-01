@@ -79,8 +79,8 @@ export function Autocomplete<T>({
 
   return (
     <FormField label={label} htmlFor={id} required={required} error={error} hint={hint} className={className}>
-      <div ref={rootRef} className="relative">
-        <IconSearch className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
+      <div ref={rootRef} className="control-wrap relative">
+        <IconSearch className="control-icon pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2" />
         <input
           id={id}
           role="combobox"
@@ -124,7 +124,7 @@ export function Autocomplete<T>({
                   onClick={() => choose(option)}
                   className={cn(
                     'cursor-pointer rounded-xl px-3 py-2.5 text-control',
-                    i === active ? 'bg-primary-soft text-primary-fg' : 'text-ink',
+                    i === active ? 'bg-field-tint text-field-accent' : 'text-ink',
                   )}
                 >
                   {renderOption ? renderOption(option, i === active) : getOptionLabel(option)}

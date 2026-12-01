@@ -36,19 +36,19 @@ export function DeltaBadge({ value, className }: { value: number; className?: st
 
 export type PillTone = 'primary' | 'success' | 'warning' | 'info' | 'danger' | 'accent' | 'neutral' | 'gray'
 
-/** Translucent tint of the intent color on glass, readable `-fg` text, no heavy border. */
+/** Soft tint of the intent color, readable `-fg` text, no colored border. */
 const tones: Record<PillTone, string> = {
-  primary: 'bg-primary/20 text-primary-fg',
-  success: 'bg-success/25 text-success-fg',
-  warning: 'bg-warning/25 text-warning-fg',
-  info: 'bg-info/22 text-info-fg',
-  danger: 'bg-danger/20 text-danger-fg',
-  accent: 'bg-accent/25 text-accent-dark',
+  primary: 'bg-primary-soft text-primary-fg',
+  success: 'bg-success-bg text-success-fg',
+  warning: 'bg-warning-bg text-warning-fg',
+  info: 'bg-info-bg text-info-fg',
+  danger: 'bg-danger-bg text-danger-fg',
+  accent: 'bg-accent-soft text-accent-dark',
   neutral: 'bg-field border-field-edge text-ink-2',
   gray: 'bg-fill-strong text-ink-2',
 }
 
-/** Rectangular status label with a border (DESIGN.md §6.7). */
+/** Status label (DESIGN.md §5). */
 export function StatusPill({ tone, children }: { tone: PillTone; children: ReactNode }) {
   return (
     <span className={cn('inline-flex items-center rounded-full border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap', tones[tone])}>{children}</span>

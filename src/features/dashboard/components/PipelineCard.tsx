@@ -62,7 +62,7 @@ export function PipelineCard({ data }: { data: DashboardData }) {
                 <Link
                   to={s.to}
                   className={cn(
-                    'flex w-full min-w-0 flex-col gap-1 rounded-panel border px-3.5 py-3 transition-colors hover:border-primary',
+                    'flex w-full min-w-0 flex-col gap-1 rounded-panel border px-3.5 py-3 transition-colors hover:border-field-edge-active',
                     hot ? 'border-theme bg-theme bg-[image:var(--hero-bg)] text-on-theme' : 'border-line bg-surface',
                   )}
                 >

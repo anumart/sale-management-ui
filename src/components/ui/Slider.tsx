@@ -22,7 +22,7 @@ export function Slider({ value, onChange, min = 0, max = 100, className, style, 
       className={cn(
         'h-2 w-full cursor-pointer appearance-none rounded-full outline-none disabled:cursor-not-allowed disabled:opacity-45',
         '[&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-card [&::-webkit-slider-thumb]:transition-shadow',
-        'focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_4px_var(--color-primary-soft)]',
+        'focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_2px_var(--color-field-edge-active)]',
         '[&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary [&::-moz-range-thumb]:bg-white',
         className,
       )}

@@ -129,6 +129,21 @@ Supplier A raw materials (shared by all routes):
 - Purchase planning and new production orders read the active version. A production order stores the allocated quantities (and should keep its `bomVersionId`), so editing a recipe never changes past orders
 - Persistence: `Categories`, `MaterialFamilies`, `RawMaterials`, `FinishedGoods`, `BomVersions` (unique filtered index on `(FinishedGoodId)` where `Status = 'active'`), `BomItems`
 
+### 3.1.2 Master Data Edit & Delete Rules (added 2026-12-01)
+
+Common delete rule: always ask with a ConfirmDialog. When the record is referenced, the API returns 409 with the reason and suggests deactivating instead.
+
+| Data | Create / edit | Delete / deactivate | SRS |
+|---|---|---|---|
+| Supplier | type, name parts, contact; activate/deactivate | delete only with no pickup point, no offered material and no document reference | FR-SUP-01, 02 |
+| Pickup point (SupplierRoute) | `routeCode` unique | delete only when not a vehicle-route stop and not referenced by a document | FR-SUP-03, 04 |
+| SupplierRawMaterial | supplier unit required, units per supplier unit > 0, price ≥ 0; one entry per material; the material itself cannot be changed | can be deleted; existing POs are unchanged | FR-SUP-05, 06 |
+| Vehicle | `code` and license plate unique | delete only when no run sheet / delivery sheet references it | FR-LOG-P-15 |
+| Vehicle route | name, description, run days (≥ 1), active flag | no delete, deactivate | FR-LOG-P-16 |
+| Production line | `code` unique, name, capacity per hour > 0, compatible products (replaced as a set) | no delete | FR-PRD-15 |
+| Customer | `code` unique; activate/deactivate | delete only when not on a consignment route and not referenced by a document; SKU maps are deleted with it | FR-SAL-26, 27 |
+| Purchase plan (**proposed, not confirmed**) | edit while `draft`; recalculate raw materials and drop order lines of materials no longer in the plan (say so before saving) | delete while `draft`; an `ordered` plan can only be archived; `archived` is read only | FR-PROC-20, 21 |
+
 ### 3.2 Purchase Order Grouping (KEY CONCEPT)
 
 **PO Grouping Logic**: 1 PO per Supplier — the pickup point (SupplierRoute) is kept on each PO line (updated 2026-11-09; the Supplier + Route examples below are superseded)
@@ -222,6 +237,7 @@ Total Run: ฿40,500 | 3 Stops | 3 POs
 - **รถ/คนขับคนเดียวกันมีหลายใบในวันเดียวได้** ทั้งใบวิ่งรถและใบส่งของ (เช่น เช้ารับวัตถุดิบ บ่ายส่งของ) ไม่ล็อก — ตอนออกใบระบบบอกว่ารถคันนี้/คนขับคนนี้มีใบอื่นในวันเดียวกันกี่ใบ (ข้อมูลประกอบ ไม่บล็อก)
 - **ไม่ระบุเวลาออกรถ** ลำดับเที่ยวของวันดูจากเวลาที่พิมพ์ใบ (`printedAt`)
 - `driver` ไม่เห็นราคา/ยอดเงินในใบส่งของ
+- **หน้าพิมพ์ A4** (⏳ added 2026-12-01): หัวใบ (เลข, วันที่, ประเภท, รถ, คนขับ, สายฝากขายถ้ามี) · จุดส่งตามลำดับ (ชื่อ, ที่อยู่, ผู้ติดต่อ, เบอร์, สินค้า + จำนวน, ช่องลายเซ็นผู้รับ) · สายฝากขายมีตารางของขึ้นรถ (LOT, จำนวน, ช่องกรอกของคืน) · ลายเซ็นคนขับ/ผู้จัดการ · ไม่แสดงราคา (SRS FR-LOG-D-16)
 
 **สถานะ**
 ```
@@ -705,6 +721,9 @@ pending ──▶ skipped (line_disabled | not_linked | blocked | user_inactive 
 ### Procurement
 - `POST /api/purchase-templates` - Create template
 - `POST /api/purchase-orders/generate-from-template` - Create POs (grouped by Supplier+Route)
+- `PUT/DELETE /api/purchase-plans/{id}` - edit / delete a draft plan only (proposed, §3.1.2)
+- `GET/POST/PUT/DELETE /api/suppliers` · `GET/POST /api/suppliers/{id}/raw-materials` · `PUT/DELETE /api/suppliers/{id}/raw-materials/{rawMaterialId}`
+- `POST /api/supplier-routes` · `GET/PUT/DELETE /api/supplier-routes/{routeId}`
 
 ### Master Data (Catalog)
 - `GET/POST/PUT/DELETE /api/material-families` - CRUD families (delete rejected while it has SKUs); `GET /api/raw-materials?familyId=` lists a family's SKUs
@@ -715,8 +734,12 @@ pending ──▶ skipped (line_disabled | not_linked | blocked | user_inactive 
 - `POST /api/bom-versions/{id}/activate` - make it the active version (previous active becomes archived)
 
 ### Logistics - Vehicle Management
-- `GET/POST /api/vehicles` - CRUD vehicles
-- `GET/POST /api/vehicle-routes` - CRUD vehicle routes (not nested under a vehicle)
+- `GET/POST /api/vehicles` · `GET/PUT/DELETE /api/vehicles/{id}` - CRUD vehicles (delete rejected while referenced)
+- `GET/POST /api/vehicle-routes` · `GET/PUT /api/vehicle-routes/{routeId}` - vehicle routes, not nested under a vehicle (no delete, deactivate) · stops: `GET/POST /{routeId}/stops`, `PUT/DELETE /{routeId}/stops/{stopId}`, `PUT /{routeId}/stops/reorder`
+
+### Production Lines & Customers
+- `GET/POST /api/production-lines` · `PUT /api/production-lines/{id}` (no delete)
+- `GET/POST /api/customers` · `GET/PUT/DELETE /api/customers/{id}` · `GET/POST /api/customers/{id}/sku-maps` · `PUT/DELETE /api/customers/{id}/sku-maps/{customerSku}`
 
 ### Logistics - Run Sheet Management (FLOW 3a)
 - `POST /api/vehicle-run-sheets/generate` - Generate run sheet from vehicle+date
@@ -821,6 +844,14 @@ The numbered screens below (Screen 1–10) are the original detailed screen desi
 - Screen 3: Review & Create Template
 - Screen 4: Template Detail - Raw Materials View (select suppliers)
 - Screen 5: Purchase Orders Summary
+
+### Edit / delete actions (⏳ UI not built, rules in §3.1.2)
+- Suppliers list and detail: edit / delete supplier; edit / delete pickup point; add / edit / delete offered raw material
+- Vehicles: edit / delete · Vehicle routes: edit name, description, run days, activate/deactivate
+- Customers: add / edit / activate-deactivate / delete
+- Production lines: add / edit
+- Purchase plans: edit / delete / archive (proposed)
+- Delivery sheet: A4 print page (§3.4.1)
 
 ### Master Data (menu "ข้อมูลหลัก", `/catalog`)
 - Finished goods list (add / edit / activate-deactivate / delete) and detail page with versioned BOM (create draft, edit draft, activate, delete draft)
@@ -971,6 +1002,11 @@ Stop 1 (Supplier A - Route A)
 - ordered → received (only via run sheet receipt confirmation), cancelled
 - received, cancelled → no further transitions
 - Edit allowed only while ordered; cancel requires a confirmation dialog (destructive/irreversible)
+
+### Master Data Edit & Delete (§3.1.2)
+- Referenced records cannot be deleted (409 + reason); deactivate instead
+- Unique: pickup point code, vehicle code, license plate, production line code, customer code, (supplier, raw material)
+- Every delete asks for confirmation
 
 ### Users & Auth
 - phone required, normalized to 10 digits, unique across all users (incl. inactive) · email optional

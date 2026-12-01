@@ -13,15 +13,15 @@ export function FormSection({ title, children }: { title: string; children: Reac
   )
 }
 
-/** Left end of a form's modal footer: what the asterisk means, and how many fields still need fixing. */
+/** Lines above the buttons in a form's modal footer: what the asterisk means, and how many fields still need fixing. */
 export function FormStatus({ errorCount }: { errorCount: number }) {
   return (
     <>
-      <p className="mr-auto text-sm text-muted max-sm:hidden">
+      <p className="basis-full text-center text-sm text-muted max-sm:hidden">
         <span className="text-danger-fg">*</span> จำเป็นต้องกรอก
       </p>
       {errorCount > 0 && (
-        <p role="status" className="text-control font-semibold text-danger-fg max-sm:basis-full">
+        <p role="status" className="basis-full text-center text-control font-semibold text-danger-fg">
           ต้องแก้ {errorCount} ช่อง
         </p>
       )}

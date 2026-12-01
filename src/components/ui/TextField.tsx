@@ -8,6 +8,8 @@ export interface TextFieldProps extends Omit<ComponentProps<'input'>, 'prefix'> 
   hint?: ReactNode
   /** Adornment inside the input on the left, e.g. "$" or an icon */
   prefix?: ReactNode
+  /** Control inside the input on the right, e.g. a show-password button */
+  suffix?: ReactNode
   containerClassName?: string
 }
 
@@ -17,6 +19,7 @@ export function TextField({
   error,
   hint,
   prefix,
+  suffix,
   required,
   id,
   className,
@@ -27,9 +30,9 @@ export function TextField({
   const inputId = id ?? autoId
   return (
     <FormField label={label} htmlFor={inputId} required={required} error={error} hint={hint} className={containerClassName}>
-      <div className="relative">
+      <div className="control-wrap relative">
         {prefix && (
-          <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted [&>svg]:size-5">
+          <span className="control-icon pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 [&>svg]:size-5">
             {prefix}
           </span>
         )}
@@ -38,9 +41,10 @@ export function TextField({
           required={required}
           aria-invalid={!!error || undefined}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={cn(controlClass(!!error), prefix && 'pl-10', className)}
+          className={cn(controlClass(!!error), prefix && 'pl-10', suffix && 'pr-14', className)}
           {...props}
         />
+        {suffix && <span className="absolute top-1/2 right-1.5 -translate-y-1/2">{suffix}</span>}
       </div>
     </FormField>
   )
