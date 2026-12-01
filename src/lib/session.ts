@@ -23,6 +23,8 @@ const clear = () => {
 
 export const session = {
   accessToken: () => store().getItem(ACCESS),
+  /** Mock tokens end in ":<user id>". The real API will tell us who we are through /me. */
+  userId: () => store().getItem(ACCESS)?.split(':')[1] ?? null,
   refreshToken: () => store().getItem(REFRESH),
   isSignedIn: () => !!store().getItem(ACCESS),
   start: (tokens: Tokens, remember: boolean) => {

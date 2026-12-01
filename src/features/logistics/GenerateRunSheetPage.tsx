@@ -4,6 +4,8 @@ import { PageHeading } from '@/components/layout/PageHeading'
 import { Button, Card, CardHeader, DatePicker, Select } from '@/components/ui'
 import { formatCurrency } from '@/lib/format'
 import { useProcurementStore } from '@/features/procurement/store'
+import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
 import { toast } from '@/stores/toastStore'
 import { pickupPointById } from './mockData'
 import { pendingAtPoint, pendingPurchaseOrders, useLogisticsStore } from './store'
@@ -21,6 +23,8 @@ export function GenerateRunSheetPage() {
 
   const [vehicleId, setVehicleId] = useState('')
   const [routeId, setRouteId] = useState('')
+  const [driverUserId, setDriverUserId] = useState('')
+  const users = useUsersStore((s) => s.users)
   const [runDate, setRunDate] = useState(today)
 
   const activeVehicles = vehicles.filter((v) => v.status === 'active')
@@ -43,7 +47,7 @@ export function GenerateRunSheetPage() {
   const grandTotal = matchedStops.reduce((sum, s) => sum + s.orders.reduce((s2, o) => s2 + o.orderedQuantity * o.pricePerUnit, 0), 0)
 
   const handleGenerate = () => {
-    const runSheet = generateRunSheet(vehicleId, routeId, new Date(runDate).toISOString())
+    const runSheet = generateRunSheet(vehicleId, routeId, new Date(runDate).toISOString(), driverUserId)
     if (!runSheet) {
       toast.error('ยังไม่มีใบสั่งซื้อที่ถึงกำหนดรับและตรงกับเส้นทางนี้')
       return
@@ -63,7 +67,7 @@ export function GenerateRunSheetPage() {
 
       <Card className="mb-6">
         <CardHeader title="รายละเอียดการวิ่งรถ" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Select
             label="เส้นทาง"
             required
@@ -78,7 +82,15 @@ export function GenerateRunSheetPage() {
             placeholder="เลือกรถ..."
             value={vehicleId}
             onChange={setVehicleId}
-            options={activeVehicles.map((v) => ({ value: v.id, label: `${v.code} — ${v.driverName}` }))}
+            options={activeVehicles.map((v) => ({ value: v.id, label: `${v.code} — ${v.licensePlate}` }))}
+          />
+          <Select
+            label="คนขับ"
+            required
+            placeholder="เลือกคนขับ..."
+            value={driverUserId}
+            onChange={setDriverUserId}
+            options={activeDrivers(users).map((u) => ({ value: u.id, label: fullName(u) }))}
           />
           <DatePicker label="วันที่วิ่ง" required value={runDate} onChange={setRunDate} />
         </div>
@@ -138,7 +150,7 @@ export function GenerateRunSheetPage() {
             <p className="text-base font-semibold">
               Total: <span className="tabular-nums">{formatCurrency(grandTotal)}</span>
             </p>
-            <Button disabled={!vehicleId || matchedStops.length === 0} onClick={handleGenerate}>
+            <Button disabled={!vehicleId || !driverUserId || matchedStops.length === 0} onClick={handleGenerate}>
               สร้างและพิมพ์ใบวิ่งรถ
             </Button>
           </footer>

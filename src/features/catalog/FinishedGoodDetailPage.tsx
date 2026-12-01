@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/lib/permissions'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconCheck, IconEdit, IconPlus, IconTrash } from '@/components/icons'
@@ -16,6 +17,7 @@ export interface FinishedGoodDetailPageProps {
 }
 
 export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPageProps) {
+  const canEdit = useCanEdit()
   const product = useCatalogStore((s) => s.finishedGoods.find((f) => f.id === finishedGoodId))
   const categories = useCatalogStore((s) => s.categories)
   const rawMaterials = useCatalogStore((s) => s.rawMaterials)
@@ -82,10 +84,12 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
         <CardHeader
           title="ข้อมูลสินค้า"
           action={
+            canEdit && (
             <Button variant="outline" onClick={() => setFormOpen(true)}>
               <IconEdit />
               แก้ไข
             </Button>
+            )
           }
         />
         <div className="flex flex-wrap items-start gap-6">
@@ -120,10 +124,12 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
           title="สูตร (BOM)"
           subtitle="มีเวอร์ชันที่ใช้งานได้ 1 เวอร์ชันต่อสินค้า เวอร์ชันเก่าเก็บไว้ดูย้อนหลัง"
           action={
+            canEdit && (
             <Button onClick={() => openEditor(undefined, active)}>
               <IconPlus />
               สร้างเวอร์ชันใหม่
             </Button>
+            )
           }
         />
         {versions.length === 0 ? (
@@ -138,7 +144,7 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
                     <StatusPill tone={bomStatusTone[v.status]}>{bomStatusLabel[v.status]}</StatusPill>
                     <span className="text-sm text-muted">{v.status === 'draft' ? `สร้าง ${formatDateTime(v.createdAt)}` : `เริ่มใช้ ${formatDateTime(v.effectiveFrom)}`}</span>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className={canEdit ? 'flex flex-wrap gap-2' : 'hidden'}>
                     {v.status === 'draft' && (
                       <>
                         <Button size="sm" variant="outline" onClick={() => openEditor(v)}>

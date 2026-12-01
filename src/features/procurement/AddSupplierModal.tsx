@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { IconBuilding } from '@/components/icons'
 import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
 import { toast } from '@/stores/toastStore'
@@ -9,6 +9,8 @@ import { individualDisplayName, isValidTaxId, supplierTypeLabel } from './utils'
 export interface AddSupplierModalProps {
   open: boolean
   onClose: () => void
+  /** Editing this supplier; omit to register a new one */
+  supplier?: Supplier
 }
 
 const emptyForm = {
@@ -24,12 +26,28 @@ const emptyForm = {
   address: '',
 }
 
+function toForm(s?: Supplier): typeof emptyForm {
+  if (!s) return emptyForm
+  return {
+    ...emptyForm,
+    ...(s.supplierType === 'company'
+      ? { companyName: s.companyName, branchCode: s.branchCode, contactPerson: s.contactPerson }
+      : { title: s.title ?? '', firstName: s.firstName, lastName: s.lastName }),
+    taxId: s.taxId ?? '',
+    phone: s.phone,
+    email: s.email ?? '',
+    address: s.address,
+  }
+}
+
 const typeOptions = (Object.keys(supplierTypeLabel) as SupplierType[]).map((value) => ({ value, label: supplierTypeLabel[value] }))
 
-export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
+export function AddSupplierModal({ open, onClose, supplier: editing }: AddSupplierModalProps) {
   const addSupplier = useProcurementStore((s) => s.addSupplier)
+  const updateSupplier = useProcurementStore((s) => s.updateSupplier)
   const [supplierType, setSupplierType] = useState<SupplierType>('company')
   const [form, setForm] = useState(emptyForm)
+  const [initial, setInitial] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({})
 
   const isCompany = supplierType === 'company'
@@ -38,14 +56,18 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((errs) => ({ ...errs, [key]: undefined }))
   }
-  const dirty = (Object.keys(emptyForm) as (keyof typeof emptyForm)[]).some((key) => form[key] !== emptyForm[key])
+  const dirty = (Object.keys(emptyForm) as (keyof typeof emptyForm)[]).some((key) => form[key] !== initial[key])
 
-  const handleClose = () => {
-    setSupplierType('company')
-    setForm(emptyForm)
+  useEffect(() => {
+    if (!open) return
+    const next = toForm(editing)
+    setSupplierType(editing?.supplierType ?? 'company')
+    setForm(next)
+    setInitial(next)
     setErrors({})
-    onClose()
-  }
+  }, [open, editing])
+
+  const handleClose = onClose
 
   const handleSave = () => {
     const nextErrors: typeof errors = {}
@@ -64,13 +86,13 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
     if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
     const base = {
-      id: `sup-${Date.now()}`,
+      id: editing?.id ?? `sup-${Date.now()}`,
       phone: form.phone.trim(),
       email: form.email.trim() || undefined,
       address: form.address.trim(),
       taxId: form.taxId.trim() || undefined,
-      isActive: true,
-      createdAt: new Date().toISOString(),
+      isActive: editing?.isActive ?? true,
+      createdAt: editing?.createdAt ?? new Date().toISOString(),
     }
     let supplier: Supplier
     if (isCompany) {
@@ -94,8 +116,9 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
         contactPerson: name,
       }
     }
-    addSupplier(supplier)
-    toast.success(`เพิ่มซัพพลายเออร์ "${supplier.name}" แล้ว`)
+    if (editing) updateSupplier(supplier)
+    else addSupplier(supplier)
+    toast.success(editing ? `บันทึก "${supplier.name}" แล้ว` : `เพิ่มซัพพลายเออร์ "${supplier.name}" แล้ว`)
     handleClose()
   }
 
@@ -106,7 +129,7 @@ export function AddSupplierModal({ open, onClose }: AddSupplierModalProps) {
     <Modal
       open={open}
       onClose={requestClose}
-      title="เพิ่มซัพพลายเออร์"
+      title={editing ? 'แก้ไขซัพพลายเออร์' : 'เพิ่มซัพพลายเออร์'}
       description="ลงทะเบียนซัพพลายเออร์ที่เป็นบุคคลธรรมดาหรือนิติบุคคล แล้วเพิ่มสวน/จุดรับสินค้าภายหลัง"
       icon={<IconBuilding />}
       footer={

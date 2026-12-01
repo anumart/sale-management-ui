@@ -11,19 +11,26 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as MyJobsRouteImport } from './routes/my-jobs'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as UiKitRouteImport } from './routes/ui-kit'
+import { Route as AdminSectionsRouteImport } from './routes/admin/_sections'
 import { Route as CatalogSectionsRouteImport } from './routes/catalog/_sections'
 import { Route as LogisticsSectionsRouteImport } from './routes/logistics/_sections'
 import { Route as ProcurementSectionsRouteImport } from './routes/procurement/_sections'
 import { Route as ProductionSectionsRouteImport } from './routes/production/_sections'
 import { Route as SalesSectionsRouteImport } from './routes/sales/_sections'
+import { Route as AdminSectionsAuditLogRouteImport } from './routes/admin/_sections/audit-log'
+import { Route as AdminSectionsLineDeliveriesRouteImport } from './routes/admin/_sections/line-deliveries'
+import { Route as AdminSectionsSettingsRouteImport } from './routes/admin/_sections/settings'
+import { Route as AdminSectionsUsersRouteImport } from './routes/admin/_sections/users'
 import { Route as CatalogSectionsFamiliesRouteImport } from './routes/catalog/_sections/families'
 import { Route as CatalogSectionsRawMaterialsRouteImport } from './routes/catalog/_sections/raw-materials'
 import { Route as ProductionSectionsCapacityRouteImport } from './routes/production/_sections/capacity'
 import { Route as ProductionSectionsFinishedGoodsRouteImport } from './routes/production/_sections/finished-goods'
 import { Route as ProductionSectionsLinesRouteImport } from './routes/production/_sections/lines'
 import { Route as ProductionSectionsPlanningRouteImport } from './routes/production/_sections/planning'
+import { Route as ProductionSectionsRawMaterialsRouteImport } from './routes/production/_sections/raw-materials'
 import { Route as CatalogSectionsFinishedGoodsIndexRouteImport } from './routes/catalog/_sections/finished-goods/index'
 import { Route as CatalogSectionsFinishedGoodsFinishedGoodIdRouteImport } from './routes/catalog/_sections/finished-goods/$finishedGoodId'
 import { Route as LogisticsSectionsDeliverySheetsIndexRouteImport } from './routes/logistics/_sections/delivery-sheets/index'
@@ -70,14 +77,24 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const MyJobsRoute = MyJobsRouteImport.update({
+  id: '/my-jobs',
+  path: '/my-jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UiKitRoute = UiKitRouteImport.update({
   id: '/ui-kit',
   path: '/ui-kit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSectionsRoute = AdminSectionsRouteImport.update({
+  id: '/admin/_sections',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CatalogSectionsRoute = CatalogSectionsRouteImport.update({
@@ -104,6 +121,27 @@ const SalesSectionsRoute = SalesSectionsRouteImport.update({
   id: '/sales/_sections',
   path: '/sales',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSectionsAuditLogRoute = AdminSectionsAuditLogRouteImport.update({
+  id: '/audit-log',
+  path: '/audit-log',
+  getParentRoute: () => AdminSectionsRoute,
+} as any)
+const AdminSectionsLineDeliveriesRoute =
+  AdminSectionsLineDeliveriesRouteImport.update({
+    id: '/line-deliveries',
+    path: '/line-deliveries',
+    getParentRoute: () => AdminSectionsRoute,
+  } as any)
+const AdminSectionsSettingsRoute = AdminSectionsSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminSectionsRoute,
+} as any)
+const AdminSectionsUsersRoute = AdminSectionsUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminSectionsRoute,
 } as any)
 const CatalogSectionsFamiliesRoute = CatalogSectionsFamiliesRouteImport.update({
   id: '/families',
@@ -137,6 +175,12 @@ const ProductionSectionsPlanningRoute =
   ProductionSectionsPlanningRouteImport.update({
     id: '/planning',
     path: '/planning',
+    getParentRoute: () => ProductionSectionsRoute,
+  } as any)
+const ProductionSectionsRawMaterialsRoute =
+  ProductionSectionsRawMaterialsRouteImport.update({
+    id: '/raw-materials',
+    path: '/raw-materials',
     getParentRoute: () => ProductionSectionsRoute,
   } as any)
 const CatalogSectionsFinishedGoodsIndexRoute =
@@ -353,19 +397,26 @@ const ProcurementSectionsPlansNewStep2Route =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
+  '/my-jobs': typeof MyJobsRoute
+  '/profile': typeof ProfileRoute
   '/ui-kit': typeof UiKitRoute
+  '/admin': typeof AdminSectionsRouteWithChildren
   '/catalog': typeof CatalogSectionsRouteWithChildren
   '/logistics': typeof LogisticsSectionsRouteWithChildren
   '/procurement': typeof ProcurementSectionsRouteWithChildren
   '/production': typeof ProductionSectionsRouteWithChildren
   '/sales': typeof SalesSectionsRouteWithChildren
+  '/admin/audit-log': typeof AdminSectionsAuditLogRoute
+  '/admin/line-deliveries': typeof AdminSectionsLineDeliveriesRoute
+  '/admin/settings': typeof AdminSectionsSettingsRoute
+  '/admin/users': typeof AdminSectionsUsersRoute
   '/catalog/families': typeof CatalogSectionsFamiliesRoute
   '/catalog/raw-materials': typeof CatalogSectionsRawMaterialsRoute
   '/production/capacity': typeof ProductionSectionsCapacityRoute
   '/production/finished-goods': typeof ProductionSectionsFinishedGoodsRoute
   '/production/lines': typeof ProductionSectionsLinesRoute
   '/production/planning': typeof ProductionSectionsPlanningRoute
+  '/production/raw-materials': typeof ProductionSectionsRawMaterialsRoute
   '/catalog/finished-goods/$finishedGoodId': typeof CatalogSectionsFinishedGoodsFinishedGoodIdRoute
   '/logistics/delivery-sheets/$sheetId': typeof LogisticsSectionsDeliverySheetsSheetIdRoute
   '/logistics/delivery-sheets/new': typeof LogisticsSectionsDeliverySheetsNewRoute
@@ -405,19 +456,26 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
+  '/my-jobs': typeof MyJobsRoute
+  '/profile': typeof ProfileRoute
   '/ui-kit': typeof UiKitRoute
+  '/admin': typeof AdminSectionsRouteWithChildren
   '/catalog': typeof CatalogSectionsRouteWithChildren
   '/logistics': typeof LogisticsSectionsRouteWithChildren
   '/procurement': typeof ProcurementSectionsRouteWithChildren
   '/production': typeof ProductionSectionsRouteWithChildren
   '/sales': typeof SalesSectionsRouteWithChildren
+  '/admin/audit-log': typeof AdminSectionsAuditLogRoute
+  '/admin/line-deliveries': typeof AdminSectionsLineDeliveriesRoute
+  '/admin/settings': typeof AdminSectionsSettingsRoute
+  '/admin/users': typeof AdminSectionsUsersRoute
   '/catalog/families': typeof CatalogSectionsFamiliesRoute
   '/catalog/raw-materials': typeof CatalogSectionsRawMaterialsRoute
   '/production/capacity': typeof ProductionSectionsCapacityRoute
   '/production/finished-goods': typeof ProductionSectionsFinishedGoodsRoute
   '/production/lines': typeof ProductionSectionsLinesRoute
   '/production/planning': typeof ProductionSectionsPlanningRoute
+  '/production/raw-materials': typeof ProductionSectionsRawMaterialsRoute
   '/catalog/finished-goods/$finishedGoodId': typeof CatalogSectionsFinishedGoodsFinishedGoodIdRoute
   '/logistics/delivery-sheets/$sheetId': typeof LogisticsSectionsDeliverySheetsSheetIdRoute
   '/logistics/delivery-sheets/new': typeof LogisticsSectionsDeliverySheetsNewRoute
@@ -458,19 +516,26 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
+  '/my-jobs': typeof MyJobsRoute
+  '/profile': typeof ProfileRoute
   '/ui-kit': typeof UiKitRoute
+  '/admin/_sections': typeof AdminSectionsRouteWithChildren
   '/catalog/_sections': typeof CatalogSectionsRouteWithChildren
   '/logistics/_sections': typeof LogisticsSectionsRouteWithChildren
   '/procurement/_sections': typeof ProcurementSectionsRouteWithChildren
   '/production/_sections': typeof ProductionSectionsRouteWithChildren
   '/sales/_sections': typeof SalesSectionsRouteWithChildren
+  '/admin/_sections/audit-log': typeof AdminSectionsAuditLogRoute
+  '/admin/_sections/line-deliveries': typeof AdminSectionsLineDeliveriesRoute
+  '/admin/_sections/settings': typeof AdminSectionsSettingsRoute
+  '/admin/_sections/users': typeof AdminSectionsUsersRoute
   '/catalog/_sections/families': typeof CatalogSectionsFamiliesRoute
   '/catalog/_sections/raw-materials': typeof CatalogSectionsRawMaterialsRoute
   '/production/_sections/capacity': typeof ProductionSectionsCapacityRoute
   '/production/_sections/finished-goods': typeof ProductionSectionsFinishedGoodsRoute
   '/production/_sections/lines': typeof ProductionSectionsLinesRoute
   '/production/_sections/planning': typeof ProductionSectionsPlanningRoute
+  '/production/_sections/raw-materials': typeof ProductionSectionsRawMaterialsRoute
   '/catalog/_sections/finished-goods/$finishedGoodId': typeof CatalogSectionsFinishedGoodsFinishedGoodIdRoute
   '/logistics/_sections/delivery-sheets/$sheetId': typeof LogisticsSectionsDeliverySheetsSheetIdRoute
   '/logistics/_sections/delivery-sheets/new': typeof LogisticsSectionsDeliverySheetsNewRoute
@@ -512,19 +577,26 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
-    | '/settings'
+    | '/my-jobs'
+    | '/profile'
     | '/ui-kit'
+    | '/admin'
     | '/catalog'
     | '/logistics'
     | '/procurement'
     | '/production'
     | '/sales'
+    | '/admin/audit-log'
+    | '/admin/line-deliveries'
+    | '/admin/settings'
+    | '/admin/users'
     | '/catalog/families'
     | '/catalog/raw-materials'
     | '/production/capacity'
     | '/production/finished-goods'
     | '/production/lines'
     | '/production/planning'
+    | '/production/raw-materials'
     | '/catalog/finished-goods/$finishedGoodId'
     | '/logistics/delivery-sheets/$sheetId'
     | '/logistics/delivery-sheets/new'
@@ -564,19 +636,26 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
-    | '/settings'
+    | '/my-jobs'
+    | '/profile'
     | '/ui-kit'
+    | '/admin'
     | '/catalog'
     | '/logistics'
     | '/procurement'
     | '/production'
     | '/sales'
+    | '/admin/audit-log'
+    | '/admin/line-deliveries'
+    | '/admin/settings'
+    | '/admin/users'
     | '/catalog/families'
     | '/catalog/raw-materials'
     | '/production/capacity'
     | '/production/finished-goods'
     | '/production/lines'
     | '/production/planning'
+    | '/production/raw-materials'
     | '/catalog/finished-goods/$finishedGoodId'
     | '/logistics/delivery-sheets/$sheetId'
     | '/logistics/delivery-sheets/new'
@@ -616,19 +695,26 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/login'
-    | '/settings'
+    | '/my-jobs'
+    | '/profile'
     | '/ui-kit'
+    | '/admin/_sections'
     | '/catalog/_sections'
     | '/logistics/_sections'
     | '/procurement/_sections'
     | '/production/_sections'
     | '/sales/_sections'
+    | '/admin/_sections/audit-log'
+    | '/admin/_sections/line-deliveries'
+    | '/admin/_sections/settings'
+    | '/admin/_sections/users'
     | '/catalog/_sections/families'
     | '/catalog/_sections/raw-materials'
     | '/production/_sections/capacity'
     | '/production/_sections/finished-goods'
     | '/production/_sections/lines'
     | '/production/_sections/planning'
+    | '/production/_sections/raw-materials'
     | '/catalog/_sections/finished-goods/$finishedGoodId'
     | '/logistics/_sections/delivery-sheets/$sheetId'
     | '/logistics/_sections/delivery-sheets/new'
@@ -669,8 +755,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
-  SettingsRoute: typeof SettingsRoute
+  MyJobsRoute: typeof MyJobsRoute
+  ProfileRoute: typeof ProfileRoute
   UiKitRoute: typeof UiKitRoute
+  AdminSectionsRoute: typeof AdminSectionsRouteWithChildren
   CatalogSectionsRoute: typeof CatalogSectionsRouteWithChildren
   LogisticsSectionsRoute: typeof LogisticsSectionsRouteWithChildren
   ProcurementSectionsRoute: typeof ProcurementSectionsRouteWithChildren
@@ -694,11 +782,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+    '/my-jobs': {
+      id: '/my-jobs'
+      path: '/my-jobs'
+      fullPath: '/my-jobs'
+      preLoaderRoute: typeof MyJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ui-kit': {
@@ -706,6 +801,13 @@ declare module '@tanstack/react-router' {
       path: '/ui-kit'
       fullPath: '/ui-kit'
       preLoaderRoute: typeof UiKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/_sections': {
+      id: '/admin/_sections'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminSectionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/catalog/_sections': {
@@ -742,6 +844,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/sales'
       preLoaderRoute: typeof SalesSectionsRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/_sections/audit-log': {
+      id: '/admin/_sections/audit-log'
+      path: '/audit-log'
+      fullPath: '/admin/audit-log'
+      preLoaderRoute: typeof AdminSectionsAuditLogRouteImport
+      parentRoute: typeof AdminSectionsRoute
+    }
+    '/admin/_sections/line-deliveries': {
+      id: '/admin/_sections/line-deliveries'
+      path: '/line-deliveries'
+      fullPath: '/admin/line-deliveries'
+      preLoaderRoute: typeof AdminSectionsLineDeliveriesRouteImport
+      parentRoute: typeof AdminSectionsRoute
+    }
+    '/admin/_sections/settings': {
+      id: '/admin/_sections/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSectionsSettingsRouteImport
+      parentRoute: typeof AdminSectionsRoute
+    }
+    '/admin/_sections/users': {
+      id: '/admin/_sections/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminSectionsUsersRouteImport
+      parentRoute: typeof AdminSectionsRoute
     }
     '/catalog/_sections/families': {
       id: '/catalog/_sections/families'
@@ -783,6 +913,13 @@ declare module '@tanstack/react-router' {
       path: '/planning'
       fullPath: '/production/planning'
       preLoaderRoute: typeof ProductionSectionsPlanningRouteImport
+      parentRoute: typeof ProductionSectionsRoute
+    }
+    '/production/_sections/raw-materials': {
+      id: '/production/_sections/raw-materials'
+      path: '/raw-materials'
+      fullPath: '/production/raw-materials'
+      preLoaderRoute: typeof ProductionSectionsRawMaterialsRouteImport
       parentRoute: typeof ProductionSectionsRoute
     }
     '/catalog/_sections/finished-goods/': {
@@ -1033,6 +1170,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminSectionsRouteChildren {
+  AdminSectionsAuditLogRoute: typeof AdminSectionsAuditLogRoute
+  AdminSectionsLineDeliveriesRoute: typeof AdminSectionsLineDeliveriesRoute
+  AdminSectionsSettingsRoute: typeof AdminSectionsSettingsRoute
+  AdminSectionsUsersRoute: typeof AdminSectionsUsersRoute
+}
+
+const AdminSectionsRouteChildren: AdminSectionsRouteChildren = {
+  AdminSectionsAuditLogRoute: AdminSectionsAuditLogRoute,
+  AdminSectionsLineDeliveriesRoute: AdminSectionsLineDeliveriesRoute,
+  AdminSectionsSettingsRoute: AdminSectionsSettingsRoute,
+  AdminSectionsUsersRoute: AdminSectionsUsersRoute,
+}
+
+const AdminSectionsRouteWithChildren = AdminSectionsRoute._addFileChildren(
+  AdminSectionsRouteChildren,
+)
+
 interface CatalogSectionsRouteChildren {
   CatalogSectionsFamiliesRoute: typeof CatalogSectionsFamiliesRoute
   CatalogSectionsRawMaterialsRoute: typeof CatalogSectionsRawMaterialsRoute
@@ -1120,6 +1275,7 @@ interface ProductionSectionsRouteChildren {
   ProductionSectionsFinishedGoodsRoute: typeof ProductionSectionsFinishedGoodsRoute
   ProductionSectionsLinesRoute: typeof ProductionSectionsLinesRoute
   ProductionSectionsPlanningRoute: typeof ProductionSectionsPlanningRoute
+  ProductionSectionsRawMaterialsRoute: typeof ProductionSectionsRawMaterialsRoute
   ProductionSectionsOrdersOrderIdRoute: typeof ProductionSectionsOrdersOrderIdRoute
   ProductionSectionsOrdersIndexRoute: typeof ProductionSectionsOrdersIndexRoute
 }
@@ -1129,6 +1285,7 @@ const ProductionSectionsRouteChildren: ProductionSectionsRouteChildren = {
   ProductionSectionsFinishedGoodsRoute: ProductionSectionsFinishedGoodsRoute,
   ProductionSectionsLinesRoute: ProductionSectionsLinesRoute,
   ProductionSectionsPlanningRoute: ProductionSectionsPlanningRoute,
+  ProductionSectionsRawMaterialsRoute: ProductionSectionsRawMaterialsRoute,
   ProductionSectionsOrdersOrderIdRoute: ProductionSectionsOrdersOrderIdRoute,
   ProductionSectionsOrdersIndexRoute: ProductionSectionsOrdersIndexRoute,
 }
@@ -1178,8 +1335,10 @@ const SalesSectionsRouteWithChildren = SalesSectionsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
-  SettingsRoute: SettingsRoute,
+  MyJobsRoute: MyJobsRoute,
+  ProfileRoute: ProfileRoute,
   UiKitRoute: UiKitRoute,
+  AdminSectionsRoute: AdminSectionsRouteWithChildren,
   CatalogSectionsRoute: CatalogSectionsRouteWithChildren,
   LogisticsSectionsRoute: LogisticsSectionsRouteWithChildren,
   ProcurementSectionsRoute: ProcurementSectionsRouteWithChildren,

@@ -1,4 +1,4 @@
-import { supplierRawMaterials } from '@/features/procurement/mockData'
+import { getSupplierOffers } from '@/features/procurement/store'
 import { useProductionStore } from '@/features/production/store'
 import { useSalesStore } from '@/features/sales/store'
 import type { BomStatus, Category, CategoryKind, RawMaterial } from '@/features/procurement/types'
@@ -56,7 +56,7 @@ export function finishedGoodUsage(id: string): string[] {
 export function rawMaterialUsage(id: string): string[] {
   const reasons: string[] = []
   if (useCatalogStore.getState().bomVersions.some((v) => v.items.some((i) => i.rawMaterialId === id))) reasons.push('อยู่ในสูตรสินค้า (BOM)')
-  if (supplierRawMaterials.some((o) => o.rawMaterialId === id)) reasons.push('มีซัพพลายเออร์ขายอยู่')
+  if (getSupplierOffers().some((o) => o.rawMaterialId === id)) reasons.push('มีซัพพลายเออร์ขายอยู่')
   if (useProductionStore.getState().orders.some((o) => o.rmAllocations.some((a) => a.rawMaterialId === id))) reasons.push('ถูกใช้ในใบสั่งผลิต')
   return reasons
 }

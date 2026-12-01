@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { CustomerOrder } from '@/features/sales/types'
-import { initialPlans, initialPurchaseOrders, initialSupplierRoutes, initialSuppliers } from './mockData'
-import type { PlanOrderLine, PlanSource, PoStatus, PurchaseOrder, PurchaseOrderLine, PurchasePlan, Supplier, SupplierRoute } from './types'
+import { initialPlans, initialPurchaseOrders, initialSupplierRoutes, initialSuppliers, supplierRawMaterials as initialSupplierMaterials } from './mockData'
+import type { PlanOrderLine, PlanSource, PoStatus, PurchaseOrder, PurchaseOrderLine, PurchasePlan, Supplier, SupplierRawMaterial, SupplierRoute } from './types'
 import { canTransitionPo, isPoEditable } from './utils'
 
 interface ProcurementState {
@@ -9,6 +9,8 @@ interface ProcurementState {
   purchaseOrders: PurchaseOrder[]
   suppliers: Supplier[]
   supplierRoutes: SupplierRoute[]
+  /** What each supplier sells, with its unit and price */
+  supplierMaterials: SupplierRawMaterial[]
   addPlan: (plan: PurchasePlan) => void
   /** Replaces every saved order line of one supplier in a draft plan (rows left at 0 are simply absent). */
   saveSupplierOrder: (planId: string, supplierId: string, lines: PlanOrderLine[]) => void
@@ -31,6 +33,15 @@ interface ProcurementState {
   toggleSupplierStatus: (supplierId: string) => void
   addSupplierRoute: (route: SupplierRoute) => void
   toggleSupplierRouteStatus: (routeId: string) => void
+  updateSupplier: (supplier: Supplier) => void
+  /** Callers check usage first (see supplierDeleteBlocker) */
+  deleteSupplier: (supplierId: string) => void
+  updateSupplierRoute: (route: SupplierRoute) => void
+  /** Callers check usage first (see pickupPointDeleteBlocker) */
+  deleteSupplierRoute: (routeId: string) => void
+  /** Adds the offer, or replaces the one for the same supplier and raw material */
+  saveSupplierMaterial: (offer: SupplierRawMaterial) => void
+  deleteSupplierMaterial: (supplierId: string, rawMaterialId: string) => void
 }
 
 /** In-memory mock "backend" for the procurement demo — no API calls, session-only state. */
@@ -39,6 +50,7 @@ export const useProcurementStore = create<ProcurementState>((set, get) => ({
   purchaseOrders: initialPurchaseOrders,
   suppliers: initialSuppliers,
   supplierRoutes: initialSupplierRoutes,
+  supplierMaterials: initialSupplierMaterials,
 
   addPlan: (plan) => set({ plans: [plan, ...get().plans] }),
 
@@ -110,7 +122,33 @@ export const useProcurementStore = create<ProcurementState>((set, get) => ({
     set({
       supplierRoutes: get().supplierRoutes.map((r) => (r.id === routeId ? { ...r, isActive: !r.isActive } : r)),
     }),
+
+  updateSupplier: (supplier) => set({ suppliers: get().suppliers.map((s) => (s.id === supplier.id ? supplier : s)) }),
+
+  deleteSupplier: (supplierId) => set({ suppliers: get().suppliers.filter((s) => s.id !== supplierId) }),
+
+  updateSupplierRoute: (route) => set({ supplierRoutes: get().supplierRoutes.map((r) => (r.id === route.id ? route : r)) }),
+
+  deleteSupplierRoute: (routeId) => set({ supplierRoutes: get().supplierRoutes.filter((r) => r.id !== routeId) }),
+
+  saveSupplierMaterial: (offer) => {
+    const same = (o: SupplierRawMaterial) => o.supplierId === offer.supplierId && o.rawMaterialId === offer.rawMaterialId
+    const offers = get().supplierMaterials
+    set({ supplierMaterials: offers.some(same) ? offers.map((o) => (same(o) ? offer : o)) : [...offers, offer] })
+  },
+
+  deleteSupplierMaterial: (supplierId, rawMaterialId) =>
+    set({ supplierMaterials: get().supplierMaterials.filter((o) => o.supplierId !== supplierId || o.rawMaterialId !== rawMaterialId) }),
 }))
+
+/** Snapshot read for plain functions and pickers (offers are only edited on the supplier page) */
+export function getSupplierOffers() {
+  return useProcurementStore.getState().supplierMaterials
+}
+
+export function suppliersFor(rawMaterialId: string) {
+  return getSupplierOffers().filter((o) => o.rawMaterialId === rawMaterialId)
+}
 
 export function planById(planId?: string) {
   return planId ? useProcurementStore.getState().plans.find((p) => p.id === planId) : undefined

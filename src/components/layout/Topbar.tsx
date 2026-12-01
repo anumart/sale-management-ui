@@ -97,7 +97,7 @@ export function Topbar({ title, subtitle = 'ภาพรวมข้อมูล
       </header>
       {!section && !hideTitle && (
         <div className="mb-6 min-w-0">
-          <h1 className="text-page font-semibold tracking-tight text-heading">{title ?? `สวัสดี คุณ${me?.name.split(' ')[0] ?? ''}`}</h1>
+          <h1 className="text-page font-semibold tracking-tight text-heading">{title ?? `สวัสดี คุณ${me?.firstName ?? ''}`}</h1>
           {subtitle && <p className="mt-1 text-control text-heading-muted">{subtitle}</p>}
         </div>
       )}

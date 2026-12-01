@@ -1,14 +1,17 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { IconMapPin } from '@/components/icons'
 import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, TextArea, TextField } from '@/components/ui'
 import { toast } from '@/stores/toastStore'
 import { useProcurementStore } from './store'
+import type { SupplierRoute } from './types'
 import { formatRouteAddress, isValidLatitude, isValidLongitude } from './utils'
 
 export interface AddSupplierRouteModalProps {
   open: boolean
   onClose: () => void
   supplierId: string
+  /** Editing this pickup point; omit to add a new one */
+  route?: SupplierRoute
 }
 
 const emptyForm = {
@@ -28,25 +31,40 @@ const emptyForm = {
   operatingHours: '',
 }
 
-export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplierRouteModalProps) {
+function toForm(r?: SupplierRoute): typeof emptyForm {
+  const form = { ...emptyForm }
+  if (r) for (const key of Object.keys(emptyForm) as (keyof typeof emptyForm)[]) form[key] = String(r[key] ?? '')
+  return form
+}
+
+export function AddSupplierRouteModal({ open, onClose, supplierId, route: editing }: AddSupplierRouteModalProps) {
   const addSupplierRoute = useProcurementStore((s) => s.addSupplierRoute)
+  const updateSupplierRoute = useProcurementStore((s) => s.updateSupplierRoute)
+  const allRoutes = useProcurementStore((s) => s.supplierRoutes)
   const [form, setForm] = useState(emptyForm)
+  const [initial, setInitial] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({})
 
   const set = (key: keyof typeof emptyForm) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm((f) => ({ ...f, [key]: e.target.value }))
     setErrors((errs) => ({ ...errs, [key]: undefined }))
   }
-  const dirty = Object.values(form).some(Boolean)
+  const dirty = (Object.keys(emptyForm) as (keyof typeof emptyForm)[]).some((key) => form[key] !== initial[key])
 
-  const handleClose = () => {
-    setForm(emptyForm)
+  useEffect(() => {
+    if (!open) return
+    const next = toForm(editing)
+    setForm(next)
+    setInitial(next)
     setErrors({})
-    onClose()
-  }
+  }, [open, editing])
+
+  const handleClose = onClose
 
   const handleSave = () => {
     const nextErrors: typeof errors = {}
+    const code = form.routeCode.trim().toLowerCase()
+    if (code && allRoutes.some((r) => r.id !== editing?.id && r.routeCode.toLowerCase() === code)) nextErrors.routeCode = 'รหัสนี้ถูกใช้แล้ว'
     if (!form.routeName.trim()) nextErrors.routeName = 'กรุณากรอกชื่อจุดรับสินค้า/สวน'
     if (!form.addressLine.trim()) nextErrors.addressLine = 'กรุณากรอกเลขที่/ถนน'
     if (!form.subdistrict.trim()) nextErrors.subdistrict = 'กรุณากรอกตำบล/แขวง'
@@ -65,10 +83,10 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
-    addSupplierRoute({
-      id: `sr-${Date.now()}`,
+    const saved: SupplierRoute = {
+      id: editing?.id ?? `sr-${Date.now()}`,
       supplierId,
-      routeCode: form.routeCode.trim() || `SR-${Date.now().toString().slice(-6)}`,
+      routeCode: form.routeCode.trim() || editing?.routeCode || `SR-${Date.now().toString().slice(-6)}`,
       routeName: form.routeName.trim(),
       addressLine: form.addressLine.trim(),
       subdistrict: form.subdistrict.trim(),
@@ -89,10 +107,12 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
       contactPerson: form.contactPerson.trim(),
       phone: form.phone.trim(),
       operatingHours: form.operatingHours.trim() || undefined,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    })
-    toast.success(`เพิ่มจุดรับสินค้า "${form.routeName.trim()}" แล้ว`)
+      isActive: editing?.isActive ?? true,
+      createdAt: editing?.createdAt ?? new Date().toISOString(),
+    }
+    if (editing) updateSupplierRoute(saved)
+    else addSupplierRoute(saved)
+    toast.success(editing ? `บันทึกจุดรับสินค้า "${saved.routeName}" แล้ว` : `เพิ่มจุดรับสินค้า "${saved.routeName}" แล้ว`)
     handleClose()
   }
 
@@ -103,7 +123,7 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
     <Modal
       open={open}
       onClose={requestClose}
-      title="เพิ่มจุดรับสินค้า"
+      title={editing ? 'แก้ไขจุดรับสินค้า' : 'เพิ่มจุดรับสินค้า'}
       description="ลงทะเบียนสวน/คลังที่เป็นจุดรับสินค้าใหม่ของซัพพลายเออร์รายนี้"
       icon={<IconMapPin />}
       footer={
@@ -126,7 +146,7 @@ export function AddSupplierRouteModal({ open, onClose, supplierId }: AddSupplier
           error={errors.routeName}
           containerClassName="sm:col-span-2"
         />
-        <TextField label="รหัสจุดรับสินค้า" placeholder="เว้นว่างเพื่อให้ระบบสร้างให้" value={form.routeCode} onChange={set('routeCode')} />
+        <TextField label="รหัสจุดรับสินค้า" placeholder="เว้นว่างเพื่อให้ระบบสร้างให้" value={form.routeCode} onChange={set('routeCode')} error={errors.routeCode} />
         <TextField label="เวลาทำการ" placeholder="06:00–10:00 น. ทุกวัน" value={form.operatingHours} onChange={set('operatingHours')} />
       </FormSection>
 

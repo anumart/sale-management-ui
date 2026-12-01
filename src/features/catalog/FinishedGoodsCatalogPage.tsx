@@ -1,3 +1,4 @@
+import { useCanEdit } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
@@ -27,6 +28,7 @@ const emptyCriteria: Criteria = { query: '', active: 'all', categoryIds: [], rec
 const recipeLabel: Record<string, string> = { has: 'มีสูตร', none: 'ยังไม่มีสูตร' }
 
 export function FinishedGoodsCatalogPage() {
+  const canEdit = useCanEdit()
   const finishedGoods = useCatalogStore((s) => s.finishedGoods)
   const categories = useCatalogStore((s) => s.categories)
   const bomVersions = useCatalogStore((s) => s.bomVersions)
@@ -145,10 +147,12 @@ export function FinishedGoodsCatalogPage() {
           title="สินค้าสำเร็จรูปทั้งหมด"
           subtitle="จัดการข้อมูลสินค้า ราคามาตรฐาน และสูตร (BOM) แบบมีเวอร์ชัน สต็อกและ LOT ดูที่เมนูผลิต"
           action={
+            canEdit && (
             <Button onClick={() => openForm()}>
               <IconPlus />
               เพิ่มสินค้า
             </Button>
+            )
           }
         />
         <ListToolbar
@@ -186,7 +190,7 @@ export function FinishedGoodsCatalogPage() {
           onPageChange={setPage}
           emptyTitle="ไม่พบสินค้าสำเร็จรูป"
           emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มสินค้าเพื่อเริ่มต้น'}
-          renderActions={(f) => (
+          renderActions={!canEdit ? undefined : (f) => (
             <>
               <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
                 <IconEdit />

@@ -1,12 +1,13 @@
 import { useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { IconBox, IconCart, IconDashboard, IconEdit, IconFactory, IconMoneyBag, IconSettings, IconTruck } from '@/components/icons'
-import { useMe } from '@/features/auth/api'
+import { IconBox, IconCalendar, IconCart, IconDashboard, IconEdit, IconFactory, IconMoneyBag, IconSettings, IconTruck } from '@/components/icons'
+import { adminSections } from '@/features/admin/AdminTabs'
 import { catalogSections } from '@/features/catalog/CatalogTabs'
 import { logisticsSections } from '@/features/logistics/LogisticsTabs'
 import { procurementSections } from '@/features/procurement/ProcurementTabs'
 import { productionSections } from '@/features/production/ProductionTabs'
 import { salesSections } from '@/features/sales/SalesTabs'
+import { accessFor, useRole } from '@/lib/permissions'
 import type { Section } from './SectionLayout'
 
 export interface NavModule {
@@ -43,7 +44,9 @@ const modules: NavModule[] = [
   group('catalog', 'ข้อมูลหลัก', <IconBox />, catalogSections, true),
 ]
 
-const settingsModule: NavModule = { id: 'settings', label: 'ตั้งค่า', icon: <IconSettings />, to: '/settings', match: '/settings', overflow: true }
+const adminModule = group('admin', 'ผู้ดูแลระบบ', <IconSettings />, adminSections, true)
+/** A driver's whole menu: documents are opened from this page or from a notification */
+const driverModules: NavModule[] = [{ id: 'my-jobs', label: 'งานวันนี้', icon: <IconCalendar />, to: '/my-jobs', match: '/my-jobs' }]
 // Component showcase for developers — kept out of the production menu (the route still exists)
 const devModules: NavModule[] = import.meta.env.DEV
   ? [{ id: 'ui-kit', label: 'UI Kit', icon: <IconEdit />, to: '/ui-kit', match: '/ui-kit', overflow: true }]
@@ -53,9 +56,19 @@ const isUnder = (pathname: string, prefix: string) => (prefix === '/' ? pathname
 
 /** Menu entries for the signed-in user, with the module and sub page of the current URL. */
 export function useNavigation() {
-  const { data: me } = useMe()
+  const role = useRole()
   const pathname = useLocation({ select: (l) => l.pathname })
-  const visible = [...modules, ...(me?.isAdmin ? [settingsModule] : []), ...devModules]
+  const allowed = !role
+    ? []
+    : role === 'driver'
+      ? driverModules
+      : [...modules, adminModule].flatMap((m) => {
+          if (!m.sections) return accessFor(role, m.to) ? [m] : []
+          const sections = m.sections.filter((s) => accessFor(role, s.path))
+          // Production staff have so few modules that none needs to hide behind "more"
+          return sections.length ? [{ ...m, sections, to: sections[0].path, overflow: role === 'production' ? false : m.overflow }] : []
+        })
+  const visible = [...allowed, ...devModules]
   const current = visible.find((m) => isUnder(pathname, m.match))
   const currentPath = current?.sections?.find((s) => isUnder(pathname, s.path))?.path
   return { modules: visible, currentId: current?.id, currentPath }

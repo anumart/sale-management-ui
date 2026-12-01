@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { IconLogout } from '@/components/icons'
-import { Avatar, Dropdown, DropdownItem } from '@/components/ui'
+import { IconLogout, IconUsers } from '@/components/icons'
+import { Dropdown, DropdownItem, InitialsAvatar } from '@/components/ui'
+import { fullName, roleLabel } from '@/features/users/utils'
 import { cn } from '@/lib/cn'
 import { session } from '@/lib/session'
 import { confirm } from '@/stores/confirmStore'
@@ -23,6 +24,7 @@ export function ProfileMenu({ variant, collapsed }: ProfileMenuProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const inSidebar = variant === 'sidebar'
+  const name = me ? fullName(me) : ''
 
   const logout = async () => {
     closeMenu()
@@ -57,18 +59,16 @@ export function ProfileMenu({ variant, collapsed }: ProfileMenuProps) {
         >
           {inSidebar ? (
             <>
-              <span className="size-12 shrink-0 overflow-hidden rounded-full border-2 border-white/70">
-                {me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />}
-              </span>
+              {me && <InitialsAvatar name={name} tint="grad-theme" className="size-12 border-2 border-white/70" />}
               {!collapsed && me && (
                 <span className="min-w-0 flex-1 leading-snug">
-                  <b className="block truncate text-sm text-nav-ink">{me.name}</b>
-                  <small className="block truncate text-xs text-nav-muted">{me.role}</small>
+                  <b className="block truncate text-sm text-nav-ink">{name}</b>
+                  <small className="block truncate text-xs text-nav-muted">{roleLabel[me.role]}</small>
                 </span>
               )}
             </>
           ) : (
-            me && <img src={me.avatarUrl} alt="" className="size-full object-cover" />
+            me && <InitialsAvatar name={name} tint="grad-theme" className="size-full" />
           )}
         </button>
       )}
@@ -76,13 +76,22 @@ export function ProfileMenu({ variant, collapsed }: ProfileMenuProps) {
       <div role="menu" aria-label="โปรไฟล์">
         {me && (
           <div className="mb-1.5 flex items-center gap-3 border-b border-line px-2.5 pt-2 pb-3.5">
-            <Avatar src={me.avatarUrl} className="size-11" />
+            <InitialsAvatar name={name} tint="grad-theme" className="size-11" />
             <div className="min-w-0">
-              <p className="truncate text-base font-medium">{me.name}</p>
-              <p className="truncate text-sm text-muted">{me.role}</p>
+              <p className="truncate text-base font-medium">{name}</p>
+              <p className="truncate text-sm text-muted">{roleLabel[me.role]}</p>
             </div>
           </div>
         )}
+        <DropdownItem
+          icon={<IconUsers />}
+          onClick={() => {
+            closeMenu()
+            void navigate({ to: '/profile' })
+          }}
+        >
+          โปรไฟล์ของฉัน
+        </DropdownItem>
         <DropdownItem icon={<IconLogout />} danger onClick={logout}>
           ออกจากระบบ
         </DropdownItem>

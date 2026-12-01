@@ -43,7 +43,7 @@ export function RunSheetsCard({ data }: { data: DashboardData }) {
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{r.runSheetNumber}</span>
                     <span className="block text-sm text-muted">
-                      {formatDate(r.runDate)} · {vehicle ? `${vehicle.licensePlate} · ${vehicle.driverName}` : '-'} · {r.stops.length} จุด · {formatCurrency(value)}
+                      {formatDate(r.runDate)} · {vehicle ? `${vehicle.licensePlate} · ${r.driverName}` : '-'} · {r.stops.length} จุด · {formatCurrency(value)}
                     </span>
                   </span>
                   <StatusPill tone={runSheetStatusTone[r.status]}>{runSheetStatusLabel[r.status]}</StatusPill>

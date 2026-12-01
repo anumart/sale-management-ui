@@ -4,8 +4,7 @@ import { PageHeading } from '@/components/layout/PageHeading'
 import { IconTruck } from '@/components/icons'
 import { Button, Card, SectionHeading, SummaryBar } from '@/components/ui'
 import { useCatalogStore } from '@/features/catalog/store'
-import { supplierRawMaterials } from '@/features/procurement/mockData'
-import { useProcurementStore } from '@/features/procurement/store'
+import { useProcurementStore, getSupplierOffers } from '@/features/procurement/store'
 import { formatDateTime } from '@/lib/format'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
@@ -137,7 +136,7 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
   const stops = activeStops(runSheet.stops, purchaseOrders)
   /** Only what this PO's supplier sells; the ordered material stays selectable even if the offer was removed since. */
   const materialOptionsFor = (l: DraftLine) => {
-    const ids = new Set(supplierRawMaterials.filter((o) => o.supplierId === l.supplierId).map((o) => o.rawMaterialId))
+    const ids = new Set(getSupplierOffers().filter((o) => o.supplierId === l.supplierId).map((o) => o.rawMaterialId))
     if (l.orderedRawMaterialId) ids.add(l.orderedRawMaterialId)
     if (l.rawMaterialId) ids.add(l.rawMaterialId)
     return rawMaterials.filter((rm) => ids.has(rm.id)).map((rm) => ({ value: rm.id, label: rm.nameTh }))
@@ -153,7 +152,7 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
 
   /** Picking another material = the driver bought a substitute; its price starts from the supplier's catalogue price when there is one. */
   const changeMaterial = (stopId: string, line: DraftLine, rawMaterialId: string) => {
-    const offer = supplierRawMaterials.find((o) => o.supplierId === line.supplierId && o.rawMaterialId === rawMaterialId)
+    const offer = getSupplierOffers().find((o) => o.supplierId === line.supplierId && o.rawMaterialId === rawMaterialId)
     patchLine(stopId, line.key, { rawMaterialId, price: rawMaterialId === line.orderedRawMaterialId ? String(line.orderedPrice) : String(offer?.pricePerSupplierUnit ?? '') })
   }
 
@@ -237,7 +236,7 @@ export function RecordReceiptPage({ runSheetId }: RecordReceiptPageProps) {
     navigate({ to: '/logistics/run-sheets/$runSheetId', params: { runSheetId: runSheet.id } })
   }
 
-  const subtitle = [runSheet.runSheetNumber, [vehicle?.code, vehicle?.driverName].filter(Boolean).join(' '), route?.routeName, formatDateTime(runSheet.runDate)]
+  const subtitle = [runSheet.runSheetNumber, [vehicle?.code, runSheet.driverName].filter(Boolean).join(' '), route?.routeName, formatDateTime(runSheet.runDate)]
     .filter(Boolean)
     .join(' · ')
   const differenceText =

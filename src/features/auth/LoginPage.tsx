@@ -8,6 +8,7 @@ import { session } from '@/lib/session'
 import { toast } from '@/stores/toastStore'
 import { authApi } from './api'
 import { LoginHero } from './components/LoginHero'
+import { SetPasswordForm } from './components/SetPasswordForm'
 
 /** Only paths of this app are followed after login, never another site */
 const safeTarget = (path?: string) => (path && /^\/(?![/\\])/.test(path) && !path.startsWith('/login') ? path : '/')
@@ -15,7 +16,7 @@ const safeTarget = (path?: string) => (path && /^\/(?![/\\])/.test(path) && !pat
 const inputClass = 'h-13 pl-12 sm:h-14.5'
 const linkClass = 'min-h-11 cursor-pointer text-control font-medium text-theme-fg hover:underline'
 
-export function LoginPage({ redirectTo }: { redirectTo?: string }) {
+export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: string; forcePassword?: boolean }) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const [phone, setPhone] = useState('')
@@ -23,6 +24,7 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
   const [shown, setShown] = useState(false)
   const [remember, setRemember] = useState(true)
   const [submitted, setSubmitted] = useState(false)
+  const [mustChange, setMustChange] = useState(forcePassword)
 
   const login = useMutation({ mutationFn: authApi.login })
 
@@ -31,7 +33,8 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
     if (!tokens) return
     session.start(tokens, remember)
     queryClient.clear()
-    router.history.replace(safeTarget(redirectTo))
+    if (tokens.mustChangePassword) setMustChange(true)
+    else router.history.replace(safeTarget(redirectTo))
   }, [tokens, remember, redirectTo, router, queryClient])
 
   const phoneError = submitted && !phone.trim() ? 'กรุณากรอกเบอร์โทร' : undefined
@@ -42,6 +45,18 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
     if (login.isPending || login.isSuccess) return
     setSubmitted(true)
     if (phone.trim() && password) login.mutate({ phone: phone.trim(), password })
+  }
+
+  const finishPassword = () => {
+    queryClient.clear()
+    router.history.replace(safeTarget(redirectTo))
+  }
+  const abandonPassword = () => {
+    session.clear()
+    queryClient.clear()
+    login.reset()
+    setPassword('')
+    setMustChange(false)
   }
 
   const forgot = () => toast.info('ติดต่อผู้ดูแลระบบเพื่อรีเซ็ตรหัสผ่าน')
@@ -56,6 +71,9 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
         <span aria-hidden="true" className="absolute -top-72 -right-65 hidden size-145 rounded-full border border-line split:block" />
         <span aria-hidden="true" className="absolute -right-38 -bottom-62 hidden size-100 rounded-full bg-theme/6 sm:block split:right-auto split:-bottom-65 split:-left-20" />
 
+        {mustChange ? (
+          <SetPasswordForm onDone={finishPassword} onCancel={abandonPassword} />
+        ) : (
         <form onSubmit={submit} noValidate className="relative flex w-full max-w-130 flex-col gap-4 sm:gap-4.5 split:max-w-115 split:gap-5.5">
           <header className="flex flex-col gap-1 split:mb-2.5">
             <span className="hidden text-[0.9375rem] font-semibold text-muted sm:block">ยินดีต้อนรับสู่</span>
@@ -135,6 +153,7 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
             </p>
           </div>
         </form>
+        )}
       </main>
     </div>
   )

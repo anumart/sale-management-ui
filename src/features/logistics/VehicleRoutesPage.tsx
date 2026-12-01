@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
-import { IconArrowDown, IconArrowUp, IconPlus, IconTrash } from '@/components/icons'
+import { IconArrowDown, IconArrowUp, IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
 import { Button, Card, CardHeader, Select, StatusPill } from '@/components/ui'
 import { confirm } from '@/stores/confirmStore'
+import { toast } from '@/stores/toastStore'
 import { AddRouteModal } from './AddRouteModal'
 import { getPickupPoints, pickupPointById } from './mockData'
 import { useLogisticsStore } from './store'
@@ -98,7 +99,21 @@ function RouteStops({ route }: { route: VehicleRoute }) {
 
 export function VehicleRoutesPage() {
   const vehicleRoutes = useLogisticsStore((s) => s.vehicleRoutes)
-  const [routeModalOpen, setRouteModalOpen] = useState(false)
+  const updateVehicleRoute = useLogisticsStore((s) => s.updateVehicleRoute)
+  // `{}` = add, `{ item }` = edit, null = closed
+  const [form, setForm] = useState<{ item?: VehicleRoute } | null>(null)
+
+  const handleToggle = async ({ id, routeName, isActive }: VehicleRoute) => {
+    const ok = await confirm({
+      title: isActive ? `ปิดใช้งาน ${routeName}?` : `เปิดใช้งาน ${routeName}?`,
+      message: isActive ? 'เส้นทางนี้จะเลือกในใบวิ่งรถใหม่ไม่ได้ ใบเดิมไม่เปลี่ยน' : 'เส้นทางนี้จะกลับมาเลือกในใบวิ่งรถได้',
+      confirmLabel: isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน',
+      tone: isActive ? 'danger' : 'primary',
+    })
+    if (!ok) return
+    updateVehicleRoute(id, { isActive: !isActive })
+    toast.success(`${routeName} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+  }
 
   return (
     <>
@@ -109,7 +124,7 @@ export function VehicleRoutesPage() {
           title="เส้นทางทั้งหมด"
           subtitle="เส้นทางคือลำดับจุดรับสินค้าและวันที่วิ่ง ไม่ผูกกับรถ เลือกรถตอนสร้างใบวิ่งรถ"
           action={
-            <Button variant="outline" onClick={() => setRouteModalOpen(true)}>
+            <Button variant="outline" onClick={() => setForm({})}>
               <IconPlus />
               เพิ่มเส้นทาง
             </Button>
@@ -125,8 +140,26 @@ export function VehicleRoutesPage() {
                 <div>
                   <h3 className="text-base font-medium">{route.routeName}</h3>
                   <p className="text-sm text-muted">วิ่งวัน: {route.runDays.map((d) => dayLabel[d]).join(', ')}</p>
+                  {route.description && <p className="text-sm text-muted">{route.description}</p>}
                 </div>
-                <StatusPill tone={route.isActive ? 'success' : 'neutral'}>{route.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</StatusPill>
+                <div className="flex items-center gap-2">
+                  <StatusPill tone={route.isActive ? 'success' : 'neutral'}>{route.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</StatusPill>
+                  <Button size="sm" variant="soft" iconOnly round outlined aria-label={`แก้ไข ${route.routeName}`} tooltip="แก้ไข" onClick={() => setForm({ item: route })}>
+                    <IconEdit />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={route.isActive ? 'danger' : 'accent'}
+                    iconOnly
+                    round
+                    outlined
+                    aria-label={`${route.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'} ${route.routeName}`}
+                    tooltip={route.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                    onClick={() => handleToggle(route)}
+                  >
+                    <IconPower />
+                  </Button>
+                </div>
               </div>
               <RouteStops route={route} />
             </div>
@@ -134,7 +167,7 @@ export function VehicleRoutesPage() {
         </div>
       </Card>
 
-      <AddRouteModal open={routeModalOpen} onClose={() => setRouteModalOpen(false)} />
+      <AddRouteModal open={!!form} onClose={() => setForm(null)} route={form?.item} />
     </>
   )
 }

@@ -5,8 +5,8 @@ import { formatCurrency } from '@/lib/format'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { cn } from '@/lib/cn'
-import { rawMaterialById, supplierRawMaterials } from './mockData'
-import { supplierById, useProcurementStore } from './store'
+import { rawMaterialById } from './mockData'
+import { supplierById, useProcurementStore, getSupplierOffers } from './store'
 import type { PlanOrderLine } from './types'
 import { roundQty, suggestedSupplierQty, toBaseQty, ymd } from './utils'
 
@@ -51,7 +51,7 @@ export function SupplierOrderModal({ open, onClose, planId, supplierId }: Suppli
   const supplier = supplierById(supplierId)
 
   const planMaterials = plan?.rawMaterials ?? []
-  const offers = supplierRawMaterials.filter((o) => o.supplierId === supplierId && planMaterials.some((rm) => rm.rawMaterialId === o.rawMaterialId))
+  const offers = getSupplierOffers().filter((o) => o.supplierId === supplierId && planMaterials.some((rm) => rm.rawMaterialId === o.rawMaterialId))
   const savedLines = (plan?.orderLines ?? []).filter((l) => l.supplierId === supplierId)
   const activeRoutes = supplierRoutes.filter((r) => r.supplierId === supplierId && r.isActive)
   // A saved line may point at a route that was deactivated since — keep it selectable so the line still shows
@@ -207,7 +207,7 @@ export function SupplierOrderModal({ open, onClose, planId, supplierId }: Suppli
               // Base units ordered for this material across this draft and other suppliers' saved lines
               const orderedElsewhere = (plan.orderLines ?? [])
                 .filter((l) => l.rawMaterialId === row.rawMaterialId && l.supplierId !== supplierId)
-                .reduce((sum, l) => sum + toBaseQty(l.quantity, supplierRawMaterials.find((o) => o.supplierId === l.supplierId && o.rawMaterialId === l.rawMaterialId)?.unitsPerSupplierUnit ?? 1), 0)
+                .reduce((sum, l) => sum + toBaseQty(l.quantity, getSupplierOffers().find((o) => o.supplierId === l.supplierId && o.rawMaterialId === l.rawMaterialId)?.unitsPerSupplierUnit ?? 1), 0)
               const orderedHere = rows.filter((r) => r.rawMaterialId === row.rawMaterialId && isOrdered(r)).reduce((sum, r) => sum + toBaseQty(Number(r.qty), offer.unitsPerSupplierUnit), 0)
               const over = roundQty(orderedElsewhere + orderedHere - net)
               const materialDimmed = net === 0 && !rows.some((r) => r.rawMaterialId === row.rawMaterialId && isOrdered(r))

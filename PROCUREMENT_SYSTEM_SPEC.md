@@ -272,7 +272,7 @@ DS-20260115-003 ใบส่งของ ส่งตรง · รถ VH-002 · 
 
 ### 3.4.2 Driver's Jobs Today (งานวันนี้)
 
-> Designed 2026-10-26, not yet built.
+> Designed 2026-10-26, UI built on the mock API 2026-12-01; backend not built.
 
 หน้าแรกของ `driver` หลัง login (`/my-jobs`) ออกแบบสำหรับมือถือ
 - แสดง **ใบวิ่งรถ + ใบส่งของ** ที่ตัวเองเป็นคนขับของวันนี้ สถานะ `Printed` เรียงตามเวลาพิมพ์ (= เที่ยวที่ 1, 2, …) · ใบที่จบแล้ว (`Completed`) อยู่ท้ายแบบจาง · ไม่แสดง `Draft` / `Cancelled`
@@ -372,7 +372,7 @@ Admin-tunable business rules on the **ตั้งค่าระบบ** page (
 
 ### 3.6 Users, Roles & Authentication
 
-> Designed 2026-10-25, not yet built. Full detail (entities, API, messages): DESIGN "Users, Roles & Authentication".
+> Designed 2026-10-25, UI built on the mock API 2026-12-01; backend not built. Full detail (entities, API, messages): DESIGN "Users, Roles & Authentication".
 
 | Role | ใคร | ขอบเขต |
 |------|-----|--------|
@@ -454,7 +454,7 @@ Admin-tunable business rules on the **ตั้งค่าระบบ** page (
 
 ### 3.7 LINE Integration
 
-> Designed 2026-10-25, not yet built. Full detail: DESIGN "LINE Integration".
+> Designed 2026-10-25, UI built on the mock API 2026-12-01; backend not built. Full detail: DESIGN "LINE Integration".
 
 | ฟิลด์ (บน User) | หมายเหตุ |
 |------|---------|
@@ -488,7 +488,7 @@ Admin-tunable business rules on the **ตั้งค่าระบบ** page (
 
 ### 3.8 Notifications (In-app & LINE)
 
-> Designed 2026-10-25, not yet built. Full detail (entities, API): DESIGN "Notifications (In-app & LINE)".
+> Designed 2026-10-25, UI built on the mock API 2026-12-01; backend not built. Full detail (entities, API): DESIGN "Notifications (In-app & LINE)".
 
 **หลักการ**
 - **1 เหตุการณ์ → 1 `Notification`** (เนื้อหา) **→ ผู้รับหลายคน** (`NotificationRecipient` = กล่องแจ้งเตือนในระบบของแต่ละคน) **→ การส่งต่อช่องทาง** (`NotificationDelivery` ต่อผู้รับต่อช่องทาง — ตอนนี้มีช่องทางเดียวคือ `line`) **→ ทุกครั้งที่เรียก LINE** (`NotificationDeliveryAttempt`)
@@ -557,7 +557,7 @@ pending ──▶ skipped (line_disabled | not_linked | blocked | user_inactive 
 
 ### 3.9 Audit Log
 
-> Designed 2026-10-26, not yet built. Full detail (entity, API): DESIGN "Audit Log".
+> Designed 2026-10-26, UI built on the mock API 2026-12-01; backend not built. Full detail (entity, API): DESIGN "Audit Log".
 
 บันทึกว่า **ใคร ทำอะไร กับข้อมูลไหน เมื่อไร เปลี่ยนจากอะไรเป็นอะไร** ให้ admin ตรวจสอบย้อนหลัง
 
@@ -799,22 +799,22 @@ pending ──▶ skipped (line_disabled | not_linked | blocked | user_inactive 
 
 | Menu | Screen | Route | Roles | Status |
 |------|--------|-------|-------|--------|
-| — | เข้าสู่ระบบ / ตั้งรหัสใหม่ครั้งแรก | `/login` | public | 📝 |
-| — | โปรไฟล์ (เปลี่ยนรหัส, เชื่อม LINE) | `/profile` | ทุก role | 📝 |
-| — | แจ้งเตือน: กระดิ่งที่ topbar (ไม่มีหน้าแยก) | — | ทุก role | 📝 |
+| — | เข้าสู่ระบบ / ตั้งรหัสใหม่ครั้งแรก | `/login` | public | ✅ (mock) |
+| — | โปรไฟล์ (เปลี่ยนรหัส, เชื่อม LINE) | `/profile` | ทุก role | ✅ (mock; LINE จำลอง) |
+| — | แจ้งเตือน: กระดิ่งที่ topbar (ไม่มีหน้าแยก) | — | ทุก role | ✅ (mock) |
 | แดชบอร์ด | ภาพรวม + การ์ดความเสี่ยง | `/` | admin, staff | ✅ |
 | จัดซื้อ | แผนจัดซื้อ: รายการ · สร้าง (หน้า 1: ที่มาข้อมูล 3 แบบ [ประวัติการขาย / คำสั่งซื้อ / เลือกสินค้าเอง] → แผนการจัดซื้อ แก้จำนวน/ลบได้ → ประมาณวัตถุดิบ; หน้า 2: ตรวจสอบและสร้าง) · รายละเอียด | `/procurement/plans` · `/procurement/plans/new/step-1`, `/step-2` · `/procurement/plans/{id}` | admin, staff | ✅ |
 | | ใบสั่งซื้อ: รายการ · รายละเอียด | `/procurement/purchase-orders` · `/procurement/purchase-orders/{id}` | admin, staff | ✅ |
 | | ซัพพลายเออร์: รายการ · รายละเอียด (จุดรับ, วัตถุดิบที่ขาย) | `/procurement/suppliers` · `/procurement/suppliers/{id}` | admin, staff | ✅ |
-| งานวันนี้ | งานวันนี้ของคนขับ: ใบวิ่งรถ + ใบส่งของของวันนี้ เรียงตามเที่ยว (มือถือ, §3.4.2) | `/my-jobs` | driver | 📝 |
-| ขนส่ง | ใบวิ่งรถ (ขารับ): รายการ · ออกใบ · รายละเอียด/พิมพ์ · บันทึกรับของ | `/logistics/run-sheets` · `/logistics/run-sheets/generate` · `/logistics/run-sheets/{id}` · `/logistics/run-sheets/{id}/record-receipt` | admin, staff · driver ดูเฉพาะของตัวเอง (ไม่มีบันทึกรับของ) | ✅ (เลือกคนขับ 📝) |
-| | ใบส่งของ (ขาส่ง): รายการ · ออกใบ · รายละเอียด/พิมพ์ | `/logistics/delivery-sheets` · `/logistics/delivery-sheets/new` · `/logistics/delivery-sheets/{id}` | admin, staff · driver ดูเฉพาะของตัวเอง | ✅ (mock; สิทธิ์ driver 📝) |
+| งานวันนี้ | งานวันนี้ของคนขับ: ใบวิ่งรถ + ใบส่งของของวันนี้ เรียงตามเที่ยว (มือถือ, §3.4.2) | `/my-jobs` | driver | ✅ (mock) |
+| ขนส่ง | ใบวิ่งรถ (ขารับ): รายการ · ออกใบ · รายละเอียด/พิมพ์ · บันทึกรับของ | `/logistics/run-sheets` · `/logistics/run-sheets/generate` · `/logistics/run-sheets/{id}` · `/logistics/run-sheets/{id}/record-receipt` | admin, staff · driver ดูเฉพาะของตัวเอง (ไม่มีบันทึกรับของ) | ✅ (mock; หน้าพิมพ์ A4 ⏳) |
+| | ใบส่งของ (ขาส่ง): รายการ · ออกใบ · รายละเอียด/พิมพ์ | `/logistics/delivery-sheets` · `/logistics/delivery-sheets/new` · `/logistics/delivery-sheets/{id}` | admin, staff · driver ดูเฉพาะของตัวเอง | ✅ (mock; หน้าพิมพ์ A4 ⏳) |
 | | รถ | `/logistics/vehicles` | admin, staff | ✅ |
 | | เส้นทางรถ | `/logistics/routes` | admin, staff | ✅ |
 | ผลิต | วางแผนผลิต (+ ความต้องการตามวันส่ง: ยอดประเมินทุกสาย + คำสั่งซื้อ ✅ mock) | `/production/planning` | admin, staff · production ดู | ✅ |
 | | ใบสั่งผลิต: รายการ · รายละเอียด | `/production/orders` · `/production/orders/{id}` | admin, staff · production ทำงานตามใบ | ✅ |
 | | สินค้าสำเร็จรูป (สต็อก + LOT) | `/production/finished-goods` | admin, staff · production ดู | ✅ |
-| | สต็อกวัตถุดิบ (คงเหลือ, จอง, ความเคลื่อนไหว) — แท็บถัดจากสินค้าสำเร็จรูป | `/production/raw-materials` | admin, staff · production ดู | 📝 (ตอนนี้ดูได้ในหน้าวางแผนผลิต) |
+| | สต็อกวัตถุดิบ (คงเหลือ, จอง, ความเคลื่อนไหว) — แท็บถัดจากสินค้าสำเร็จรูป | `/production/raw-materials` | admin, staff · production ดู | ✅ (mock; ความเคลื่อนไหวจากใบสั่งผลิต) |
 | | ไลน์ผลิต | `/production/lines` | admin, staff · production เปิด/ปิดซ่อม | ✅ |
 | ขาย | คำสั่งซื้อ: รายการ (+ นำเข้าจากอีเมล) · รายละเอียด | `/sales/orders` · `/sales/orders/{id}` | admin, staff | ✅ |
 | | เข้าร้าน: รายการ · สแกน/เซ็น | `/sales/visits` · `/sales/visits/{id}` | admin, staff · driver เฉพาะงานที่ถูกมอบหมาย | ✅ (สร้างจากใบส่งของ ✅ mock) |
@@ -827,10 +827,10 @@ pending ──▶ skipped (line_disabled | not_linked | blocked | user_inactive 
 | ข้อมูลหลัก | สินค้าสำเร็จรูป: รายการ · รายละเอียด + สูตร (BOM) | `/catalog/finished-goods` · `/catalog/finished-goods/{id}` | admin, staff · production ดู | ✅ |
 | | วัตถุดิบ | `/catalog/raw-materials` | admin, staff · production ดู | ✅ |
 | | ตระกูลวัตถุดิบ | `/catalog/families` | admin, staff · production ดู | ✅ |
-| ผู้ดูแลระบบ | จัดการผู้ใช้ | `/admin/users` | admin | 📝 |
-| | ตั้งค่าระบบ: เกณฑ์เตือน ✅ · LINE OA 📝 | `/admin/settings` (โค้ดตอนนี้ `/settings`) | admin | ✅ / 📝 |
-| | ประวัติการส่ง LINE | `/admin/line-deliveries` | admin | 📝 |
-| | Audit Log | `/admin/audit-log` | admin | 📝 |
+| ผู้ดูแลระบบ | จัดการผู้ใช้ | `/admin/users` | admin | ✅ (mock) |
+| | ตั้งค่าระบบ: เกณฑ์เตือน · LINE OA | `/admin/settings` | admin | ✅ (mock) |
+| | ประวัติการส่ง LINE | `/admin/line-deliveries` | admin | ✅ (mock) |
+| | Audit Log | `/admin/audit-log` | admin | ✅ (mock) |
 | (dev only) | UI Kit | `/ui-kit` | — (development build เท่านั้น) | ✅ |
 
 - **เมนูผู้ดูแลระบบ** แสดงเฉพาะ `admin` เป็นเมนูเดียวมี 4 แท็บ (จัดการผู้ใช้ · ตั้งค่าระบบ · ประวัติการส่ง LINE · Audit Log) แบบเดียวกับเมนูฝ่ายอื่น แทนปุ่มเฟืองเดิม
@@ -845,13 +845,13 @@ The numbered screens below (Screen 1–10) are the original detailed screen desi
 - Screen 4: Template Detail - Raw Materials View (select suppliers)
 - Screen 5: Purchase Orders Summary
 
-### Edit / delete actions (⏳ UI not built, rules in §3.1.2)
+### Edit / delete actions (✅ built on mock data 2026-12-01 except purchase plans, rules in §3.1.2)
 - Suppliers list and detail: edit / delete supplier; edit / delete pickup point; add / edit / delete offered raw material
 - Vehicles: edit / delete · Vehicle routes: edit name, description, run days, activate/deactivate
 - Customers: add / edit / activate-deactivate / delete
 - Production lines: add / edit
-- Purchase plans: edit / delete / archive (proposed)
-- Delivery sheet: A4 print page (§3.4.1)
+- Purchase plans: edit / delete / archive (proposed) ⏳ not built
+- Delivery sheet and run sheet: A4 print page (§3.4.1) ⏳ not built
 
 ### Master Data (menu "ข้อมูลหลัก", `/catalog`)
 - Finished goods list (add / edit / activate-deactivate / delete) and detail page with versioned BOM (create draft, edit draft, activate, delete draft)
@@ -898,7 +898,7 @@ The numbered screens below (Screen 1–10) are the original detailed screen desi
 - LINE OA card — see §3.7
 - One card per group (ขาย / จัดซื้อ / คลังสินค้า / ผลิต): number field with unit and hint per value, "คืนค่าเริ่มต้น" when it differs from the default, Save / discard edits
 - Change history table (when, value, from, to, by) — read from Audit Log
-- Entry: tab ตั้งค่าระบบ in the ผู้ดูแลระบบ menu, shown only to admins (current code: gear button in the lower sidebar group, `/settings`)
+- Entry: tab ตั้งค่าระบบ in the ผู้ดูแลระบบ menu, shown only to admins
 
 ---
 

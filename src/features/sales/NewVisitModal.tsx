@@ -1,7 +1,9 @@
+import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { fullName } from '@/features/users/utils'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { IconMapPin } from '@/components/icons'
-import { Button, DatePicker, Modal, Select, TextField } from '@/components/ui'
+import { Button, DatePicker, Modal, Select } from '@/components/ui'
 import { toast } from '@/stores/toastStore'
 import { useSalesStore } from './store'
 import { fromDateInput, toDateInput } from './utils'
@@ -20,18 +22,19 @@ export function NewVisitModal({ open, onClose, customerId: presetCustomerId }: N
   const createVisit = useSalesStore((s) => s.createVisit)
   const [customerId, setCustomerId] = useState(presetCustomerId ?? '')
   const [visitDate, setVisitDate] = useState(toDateInput(new Date().toISOString()))
-  const [driverName, setDriverName] = useState('')
+  const [driverUserId, setDriverUserId] = useState('')
+  const users = useUsersStore((s) => s.users)
 
   useEffect(() => {
     if (open) setCustomerId(presetCustomerId ?? '')
   }, [open, presetCustomerId])
 
   const submit = () => {
-    if (!customerId || !driverName.trim()) {
+    if (!customerId || !driverUserId) {
       toast.error('เลือกร้านและกรอกชื่อคนขับ')
       return
     }
-    const res = createVisit({ customerId, visitDate: fromDateInput(visitDate, '12:00').toISOString(), driverName: driverName.trim() })
+    const res = createVisit({ customerId, visitDate: fromDateInput(visitDate, '12:00').toISOString(), driverUserId })
     if (!res.ok) {
       toast.error(res.message)
       return
@@ -67,7 +70,7 @@ export function NewVisitModal({ open, onClose, customerId: presetCustomerId }: N
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <DatePicker label="วันที่เข้าร้าน" required value={visitDate} onChange={setVisitDate} />
-        <TextField label="คนขับ" required placeholder="เช่น สมชาย ร." value={driverName} onChange={(e) => setDriverName(e.target.value)} />
+        <Select label="คนขับ" required placeholder="เลือกคนขับ..." value={driverUserId} onChange={setDriverUserId} options={activeDrivers(users).map((u) => ({ value: u.id, label: fullName(u) }))} />
       </div>
     </Modal>
   )

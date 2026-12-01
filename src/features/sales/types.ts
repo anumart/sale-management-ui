@@ -126,6 +126,8 @@ export interface ConsignmentVisit {
   visitNumber: string
   customerId: string
   visitDate: string
+  /** Copied from the delivery sheet, or picked when staff open the visit by hand */
+  driverUserId: string
   driverName: string
   /** Delivery sheet (consignment route) that created this visit; null for a visit started by hand */
   deliverySheetId?: string | null
