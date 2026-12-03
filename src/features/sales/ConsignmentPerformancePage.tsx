@@ -4,7 +4,7 @@ import { IconBox, IconCart, IconMoneyBag, IconTruck, IconWarning } from '@/compo
 import { Alert, Card, CardHeader, DataTable, SegmentedControl, Select, StatusPill, Tooltip, type DataTableColumn, type PillTone } from '@/components/ui'
 import { StatCard } from '@/features/dashboard/components/StatCard'
 import { getFinishedGoods } from '@/features/catalog/store'
-import { useSettingsStore } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/api'
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { cn } from '@/lib/cn'
 import { formatCurrency, formatNumber } from '@/lib/format'
@@ -46,7 +46,7 @@ export function ConsignmentPerformancePage() {
   const visits = useSalesStore((s) => s.visits)
   const reports = useSalesStore((s) => s.reports)
   // Thresholds from /settings; tiny deliveries aren't ranked because a few spoiled units would read as a huge rate
-  const { wasteWarnPercent, wasteDangerPercent, wasteMinDelivered } = useSettingsStore((s) => s.values)
+  const { wasteWarnPercent, wasteDangerPercent, wasteMinDelivered } = useSettings()
   const wasteTone = (rate: number | null): PillTone =>
     rate === null ? 'gray' : rate >= wasteDangerPercent ? 'danger' : rate >= wasteWarnPercent ? 'warning' : 'success'
   const [range, setRange] = useState<Range>('8')

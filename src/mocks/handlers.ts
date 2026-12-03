@@ -5,6 +5,8 @@
 import type { LoginRequest, User } from '@/features/auth/types'
 import { useNotificationStore } from '@/features/notifications/store'
 import type { Inbox } from '@/features/notifications/types'
+import { settingDefinitions, validateSettings, type SettingKey, type Settings } from '@/features/settings/definitions'
+import { useSettingsStore } from '@/features/settings/store'
 import { useUsersStore, userById } from '@/features/users/store'
 import { roles, type AppUser, type Role, type UserInput } from '@/features/users/types'
 import { isLocked, normalizePhone } from '@/features/users/utils'
@@ -275,6 +277,55 @@ export const handlers: Record<string, Handler> = {
       throw new MockHttpError(409, res.message, 'CONFLICT')
     }
     return {}
+  },
+
+  'GET /settings': () => {
+    const user = optionalMockUser()
+    if (!user && !session.isSignedIn()) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    if (user && !user.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    const values = useSettingsStore.getState().values
+    return settingDefinitions.map((d) => ({
+      key: d.key,
+      group: d.group,
+      value: values[d.key],
+      defaultValue: d.defaultValue,
+      unit: d.unit,
+      min: d.min,
+      max: d.max,
+    }))
+  },
+  'PUT /settings': ({ body }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const incoming = (body as { values?: Partial<Record<SettingKey, number>> } | undefined)?.values
+    if (!incoming || typeof incoming !== 'object') {
+      throw new MockHttpError(400, 'ข้อมูลการตั้งค่าไม่ถูกต้อง', 'VALIDATION_ERROR')
+    }
+    const merged: Settings = { ...useSettingsStore.getState().values }
+    for (const d of settingDefinitions) {
+      if (d.key in incoming) {
+        const raw = incoming[d.key]
+        merged[d.key] = typeof raw === 'number' ? raw : Number(raw)
+      }
+    }
+    const errors = validateSettings(merged)
+    const details = Object.entries(errors)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+      .map(([field, message]) => ({ field, message }))
+    if (details.length > 0) {
+      throw new MockHttpError(400, details[0].message, 'VALIDATION_ERROR', details)
+    }
+    useSettingsStore.getState().save(merged)
+    const saved = useSettingsStore.getState().values
+    return settingDefinitions.map((d) => ({
+      key: d.key,
+      group: d.group,
+      value: saved[d.key],
+      defaultValue: d.defaultValue,
+      unit: d.unit,
+      min: d.min,
+      max: d.max,
+    }))
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

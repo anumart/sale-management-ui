@@ -7,7 +7,7 @@ import { roundQty } from '@/features/production/utils'
 import { formatDate } from '@/features/sales/utils'
 import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
-import { useSettingsStore } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/api'
 import type { DashboardData } from '../useDashboard'
 
 /** How many items a risk spells out before it only counts the rest */
@@ -24,7 +24,7 @@ interface Risk {
 
 /** The risks the spec calls out (receipt variance, bottleneck raw materials, low yield) plus late and expiring items. */
 export function RisksCard({ data }: { data: DashboardData }) {
-  const { receiptVariancePercent, expiryWarningDays, lowYieldPercent } = useSettingsStore((s) => s.values)
+  const { receiptVariancePercent, expiryWarningDays, lowYieldPercent } = useSettings()
   const risks: Risk[] = [
     ...data.lineDown.map((l) => ({ key: `line-${l.id}`, level: 'danger' as const, title: `${l.name} ปิดซ่อม`, detail: 'ผลิตไม่ได้จนกว่าจะเปิดไลน์', to: '/production/lines' })),
     ...(data.shortages.length

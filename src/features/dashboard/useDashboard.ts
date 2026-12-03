@@ -8,7 +8,7 @@ import { useProductionStore } from '@/features/production/store'
 import type { RmAllocation } from '@/features/production/types'
 import { fgPosition, rmRequirementFor, rmShortages } from '@/features/production/utils'
 import { useSalesStore } from '@/features/sales/store'
-import { useSettingsStore } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/api'
 import { invoiceTotal, orderStage } from '@/features/sales/utils'
 
 const DAY = 86_400_000
@@ -33,7 +33,7 @@ export function useDashboard() {
   const reports = useSalesStore((s) => s.reports)
   const invoices = useSalesStore((s) => s.invoices)
   // Risk thresholds from /settings: received-vs-ordered gap, LOT expiry warning, low yield
-  const { receiptVariancePercent, expiryWarningDays, lowYieldPercent } = useSettingsStore((s) => s.values)
+  const { receiptVariancePercent, expiryWarningDays, lowYieldPercent } = useSettings()
 
   return useMemo(() => {
     const now = Date.now()
