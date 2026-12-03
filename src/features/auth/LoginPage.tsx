@@ -34,7 +34,10 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
     session.start(tokens, remember)
     queryClient.clear()
     if (tokens.mustChangePassword) setMustChange(true)
-    else router.history.replace(safeTarget(redirectTo))
+    else {
+      setPassword('')
+      router.history.replace(safeTarget(redirectTo))
+    }
   }, [tokens, remember, redirectTo, router, queryClient])
 
   const phoneError = submitted && !phone.trim() ? 'กรุณากรอกเบอร์โทร' : undefined
@@ -48,6 +51,7 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
   }
 
   const finishPassword = () => {
+    setPassword('')
     queryClient.clear()
     router.history.replace(safeTarget(redirectTo))
   }
@@ -72,7 +76,7 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
         <span aria-hidden="true" className="absolute -right-38 -bottom-62 hidden size-100 rounded-full bg-theme/6 sm:block split:right-auto split:-bottom-65 split:-left-20" />
 
         {mustChange ? (
-          <SetPasswordForm onDone={finishPassword} onCancel={abandonPassword} />
+          <SetPasswordForm currentPassword={tokens?.mustChangePassword ? password : undefined} onDone={finishPassword} onCancel={abandonPassword} />
         ) : (
         <form onSubmit={submit} noValidate className="relative flex w-full max-w-130 flex-col gap-4 sm:gap-4.5 split:max-w-115 split:gap-5.5">
           <header className="flex flex-col gap-1 split:mb-2.5">

@@ -1,8 +1,7 @@
 import { create } from 'zustand'
-import { userById } from '@/features/users/store'
+import { getCurrentMe } from '@/features/auth/api'
 import type { AppUser } from '@/features/users/types'
 import { loadSaved, saveLocal } from '@/lib/localState'
-import { session } from '@/lib/session'
 import { seedAudit } from './mockData'
 import type { AuditAction, AuditChange, AuditLog } from './types'
 
@@ -11,6 +10,8 @@ const LIMIT = 500
 
 export const useAuditStore = create<{ logs: AuditLog[] }>(() => ({ logs: loadSaved(STORAGE_KEY, seedAudit, Array.isArray) }))
 
+type AuditActor = Pick<AppUser, 'id' | 'firstName' | 'lastName' | 'role'>
+
 export interface AuditInput {
   action: AuditAction
   entityType: string
@@ -18,12 +19,12 @@ export interface AuditInput {
   entityLabel?: string | null
   summary: string
   changes?: AuditChange[]
-  /** Defaults to the signed-in user; null for the system or an unknown visitor */
-  actor?: AppUser | null
+  /** Defaults to the signed-in user from GET /me cache; null for the system or an unknown visitor */
+  actor?: AuditActor | null
 }
 
 export function logAudit({ actor, entityId = null, entityLabel = null, changes = [], ...rest }: AuditInput) {
-  const who = actor === undefined ? userById(session.userId()) : actor
+  const who = actor === undefined ? getCurrentMe() : actor
   const entry: AuditLog = {
     ...rest,
     id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

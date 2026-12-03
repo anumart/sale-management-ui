@@ -107,9 +107,29 @@ function toUserDto(u: AppUser) {
   }
 }
 
-/** The signed-in account; a deactivated one is signed out at once. With VITE_SKIP_LOGIN and no token it is the first admin. */
+const MOCK_TOKEN_PREFIX = 'mock-access-token:'
+
+/** Extracts the mock user id only from mock tokens; returns null for real JWT tokens. */
+function mockTokenUserId(): string | null {
+  const token = session.accessToken()
+  return token?.startsWith(MOCK_TOKEN_PREFIX) ? token.slice(MOCK_TOKEN_PREFIX.length) : null
+}
+
+/**
+ * Resolves the signed-in mock user when using mock tokens (or VITE_SKIP_LOGIN with no token).
+ * Returns null when signed in with a real API JWT so remaining mock handlers do not throw 401.
+ */
+function optionalMockUser(): AppUser | null {
+  if (session.accessToken()) {
+    const id = mockTokenUserId()
+    return id ? (userById(id) ?? null) : null
+  }
+  return env.skipLogin ? (userById('u-1') ?? null) : null
+}
+
+/** The signed-in mock account; a deactivated one is signed out at once. With VITE_SKIP_LOGIN and no token it is the first admin. */
 function currentUser(): AppUser {
-  const user = userById(session.userId() ?? (env.skipLogin ? 'u-1' : null))
+  const user = optionalMockUser()
   if (!user?.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
   return user
 }
@@ -140,15 +160,15 @@ export const handlers: Record<string, Handler> = {
     return tokensFor(id!)
   },
   'POST /auth/logout': () => {
-    const user = userById(session.userId())
+    const user = optionalMockUser()
     if (user) logAudit({ action: 'logout', entityType: 'User', entityId: user.id, entityLabel: `${user.firstName} ${user.lastName}`, summary: 'ออกจากระบบ' })
     return {}
   },
   'POST /auth/change-password': ({ body }) => {
     const { newPassword, currentPassword } = body as { newPassword: string; currentPassword?: string }
     const user = currentUser()
-    // Only a forced change may skip the current password
-    const res = useUsersStore.getState().changePassword(user.id, newPassword, user.mustChangePassword ? undefined : (currentPassword ?? ''))
+    // D-06: both regular and forced password changes send currentPassword (the temporary password on first login).
+    const res = useUsersStore.getState().changePassword(user.id, newPassword, currentPassword ?? '')
     // 422, not 401: a wrong current password must not sign the user out
     if (!res.ok) throw new MockHttpError(422, res.message, 'VALIDATION_ERROR')
     return {}
@@ -233,20 +253,38 @@ export const handlers: Record<string, Handler> = {
   },
 
   'GET /notifications': ({ query }): Inbox => {
-    const { id } = currentUser()
+    const user = optionalMockUser()
+    // When auth uses real API (JWT token), return an empty inbox instead of 401 so the session stays intact.
+    if (!user) {
+      if (session.isSignedIn()) return { items: [], unread: 0, hasMore: false }
+      throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    }
+    if (!user.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
     const { notifications, recipients } = useNotificationStore.getState()
-    const mine = new Map(recipients.filter((r) => r.userId === id).map((r) => [r.notificationId, r]))
+    const mine = new Map(recipients.filter((r) => r.userId === user.id).map((r) => [r.notificationId, r]))
     const all = notifications.filter((n) => mine.has(n.id)).map((n) => ({ ...n, read: !!mine.get(n.id)!.readAt }))
     const list = (query.tab === 'unread' ? all.filter((n) => !n.read) : all).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     const limit = Number(query.limit ?? 20)
     return { items: list.slice(0, limit), unread: all.filter((n) => !n.read).length, hasMore: list.length > limit }
   },
   'POST /notifications/:id/read': ({ params }) => {
-    useNotificationStore.getState().markRead(currentUser().id, params.id)
+    const user = optionalMockUser()
+    if (!user) {
+      if (session.isSignedIn()) return {}
+      throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    }
+    if (!user.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    useNotificationStore.getState().markRead(user.id, params.id)
     return {}
   },
   'POST /notifications/read-all': () => {
-    useNotificationStore.getState().markAllRead(currentUser().id)
+    const user = optionalMockUser()
+    if (!user) {
+      if (session.isSignedIn()) return {}
+      throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    }
+    if (!user.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+    useNotificationStore.getState().markAllRead(user.id)
     return {}
   },
 }
