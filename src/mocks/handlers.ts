@@ -97,6 +97,7 @@ function toUserDto(u: AppUser) {
     email: u.email,
     role: u.role,
     status: userStatus(u),
+    lockedUntil: u.lockedUntil ?? null,
     mustChangePassword: u.mustChangePassword,
     lastLoginAt: u.lastLoginAt,
     createdAt: u.createdAt,

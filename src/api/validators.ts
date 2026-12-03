@@ -15,6 +15,7 @@ export const userDtoSchema = z.object({
   email: z.string().nullable(),
   role: z.string(),
   status: z.string(),
+  lockedUntil: z.string().nullable(),
   mustChangePassword: z.boolean(),
   lastLoginAt: z.string().nullable(),
   createdAt: z.string(),

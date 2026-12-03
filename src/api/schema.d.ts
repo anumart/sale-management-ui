@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["users_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings": {
         parameters: {
             query?: never;
@@ -2512,6 +2528,13 @@ export interface components {
             user: components["schemas"]["UserDto"];
             mustChangePassword: boolean;
         };
+        LookupUserItem: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            lastName: string;
+            phone: string;
+        };
         MaterialFamilyDto: {
             /** Format: uuid */
             id: string;
@@ -2534,6 +2557,8 @@ export interface components {
             email: null | string;
             role: string;
             status: string;
+            /** Format: date-time */
+            lockedUntil: null | string;
             mustChangePassword: boolean;
             /** Format: date-time */
             lastLoginAt: null | string;
@@ -3468,6 +3493,8 @@ export interface components {
             email: null | string;
             role: string;
             status: string;
+            /** Format: date-time */
+            lockedUntil: null | string;
             mustChangePassword: boolean;
             /** Format: date-time */
             lastLoginAt: null | string;
@@ -3568,6 +3595,55 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    users_lookup: {
+        parameters: {
+            query?: {
+                role?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupUserItem"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

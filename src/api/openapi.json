@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:53173/"
+      "url": "http://127.0.0.1:50366/"
     }
   ],
   "paths": {
@@ -39,6 +39,68 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/lookup": {
+      "get": {
+        "tags": [
+          "SaleManagement.Api"
+        ],
+        "operationId": "users_lookup",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LookupUserItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -14454,6 +14516,30 @@
           }
         }
       },
+      "LookupUserItem": {
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "phone"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
       "MaterialFamilyDto": {
         "required": [
           "id",
@@ -14511,6 +14597,7 @@
           "email",
           "role",
           "status",
+          "lockedUntil",
           "mustChangePassword",
           "lastLoginAt",
           "createdAt",
@@ -14545,6 +14632,13 @@
           },
           "status": {
             "type": "string"
+          },
+          "lockedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "mustChangePassword": {
             "type": "boolean"
@@ -18394,6 +18488,7 @@
           "email",
           "role",
           "status",
+          "lockedUntil",
           "mustChangePassword",
           "lastLoginAt",
           "createdAt",
@@ -18427,6 +18522,13 @@
           },
           "status": {
             "type": "string"
+          },
+          "lockedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "mustChangePassword": {
             "type": "boolean"
