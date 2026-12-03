@@ -17,9 +17,14 @@ Front-end ของระบบ Bangkok Flower Sale Management: Vite, React, Typ
 - ข้อความที่ผู้ใช้เห็นเป็นภาษาไทย ชื่อในโค้ดและคอมเมนต์เป็นภาษาอังกฤษ
 
 ## กติกาการเรียก API
-- ใช้ `http` จาก `src/lib/http.ts` เท่านั้น แต่ละ feature มี `api.ts` ของตัวเอง (แม่แบบ `src/features/auth/api.ts`)
-- สัญญาคือ `../sale-management-api/docs/reference/API.md` ถ้า API จริงไม่ตรง ให้หยุดและแจ้ง ห้ามแก้ด้วยการเดา
-- endpoint ที่ย้ายแล้วยังต้องมี mock handler ใน `src/mocks/handlers.ts` โหมด mock ต้องใช้งานได้เสมอ
+**อ่าน [docs/api-integration-rules.md](docs/api-integration-rules.md) ให้จบก่อนแตะโค้ดที่เกี่ยวกับ API** (กฎ R1-R27 ข้อละไม่กี่บรรทัด) สรุปสั้น:
+- ใช้ `http` จาก `src/lib/http.ts` เท่านั้น แต่ละ feature มี `api.ts` (แม่แบบ `src/features/auth/api.ts`)
+- ข้อมูลจาก API อยู่ใน React Query เท่านั้น ห้ามเก็บใน zustand
+- สัญญาคือ OpenAPI ของ API จริง (`src/api/schema.d.ts` เมื่อมี) รองลงมา `../sale-management-api/docs/reference/API.md` ถ้าไม่ตรงกัน ให้หยุดและแจ้ง ห้ามแก้ด้วยการเดา
+- endpoint ที่ย้ายแล้วยังต้องมี mock handler ใน `src/mocks/handlers.ts` ที่ตอบรูปเดียวกับ API จริง โหมด mock ต้องใช้งานได้เสมอ
+
+## หยุดแล้วถาม เมื่อ
+schema/API.md/mock ขัดกัน · ใบงานขัดกับกฎ · กฎธุรกิจไม่ชัด · ข้อ D-xx ยังรอคำตอบ · ต้องเพิ่ม package · ต้องแก้นอกขอบเขตใบงาน · ตัวตรวจ fail และแก้ไม่ได้โดยไม่ผ่อนกฎ
 
 ## ขอบเขตและความปลอดภัย
 - ทำเฉพาะสิ่งที่ใบงานระบุ ไม่ refactor ส่วนอื่น ไม่เดากฎธุรกิจ ถ้าไม่แน่ใจให้ถาม
@@ -29,6 +34,7 @@ Front-end ของระบบ Bangkok Flower Sale Management: Vite, React, Typ
 
 ## ตรวจก่อนบอกว่าเสร็จ
 ```
-npm run build
+npm run build        # ตอนนี้มีแค่นี้ เมื่อใบ 06 เสร็จให้ใช้ npm run verify แทน (api:check, typecheck, lint, test, build)
 ```
-ทำขั้นทดสอบด้วยมือในใบงาน แล้วรายงานตามจริง: ไฟล์ที่แก้ ผลทดสอบ ข้อที่ไม่ได้ทดสอบ และสิ่งที่ยังไม่ทำ (repo นี้ไม่มีชุด test อัตโนมัติ)
+ห้ามผ่อนกฎ lint/test หรือใช้ `eslint-disable`/`@ts-ignore` เพื่อให้ผ่าน
+ทำขั้นทดสอบด้วยมือในใบงาน แล้วรายงานตามแม่แบบ `../sale-management-api/docs/tasks/_TEMPLATE.md`: ไฟล์ที่แก้ · ผล verify · ผลทดสอบมือรายข้อ · ข้อที่ไม่ได้ทดสอบ · สิ่งที่ยังไม่ทำ · คำถามค้าง
