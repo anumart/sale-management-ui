@@ -1,4 +1,4 @@
-import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { useUserLookup } from '@/features/users/api'
 import { fullName } from '@/features/users/utils'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -31,12 +31,11 @@ export function NewDeliverySheetPage() {
   const [deliveryDate, setDeliveryDate] = useState(ymdFromToday(1))
   const [vehicleId, setVehicleId] = useState('')
   const [driverUserId, setDriverUserId] = useState('')
-  const users = useUsersStore((s) => s.users)
+  const { data: drivers = [] } = useUserLookup('driver')
   const [routeId, setRouteId] = useState('')
   const [orderIds, setOrderIds] = useState<string[]>([])
 
   const activeVehicles = vehicles.filter((v) => v.status === 'active')
-  const drivers = activeDrivers(users)
   const runningRoutes = routes.filter((r) => r.isActive && routeRunsOn(r, deliveryDate))
   const route = runningRoutes.find((r) => r.id === routeId)
   const estimate = estimates.find((e) => e.consignmentRouteId === routeId && e.deliveryDate === deliveryDate && e.status !== 'cancelled')

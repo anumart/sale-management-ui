@@ -1,3 +1,4 @@
+import { findCachedUser } from '@/features/users/api'
 import { userById } from '@/features/users/store'
 import { fullName } from '@/features/users/utils'
 import { create } from 'zustand'
@@ -103,7 +104,7 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
   },
 
   startProduction: (orderId, operatorUserId) => {
-    const operator = userById(operatorUserId)
+    const operator = findCachedUser(operatorUserId) ?? userById(operatorUserId)
     if (!operator) return
     const order = get().orders.find((o) => o.id === orderId)
     if (!order || order.status !== 'confirmed') return

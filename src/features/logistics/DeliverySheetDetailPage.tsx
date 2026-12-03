@@ -1,4 +1,4 @@
-import { useUsersStore } from '@/features/users/store'
+import { useUserLookup } from '@/features/users/api'
 import { fullName } from '@/features/users/utils'
 import { useDriverId } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
@@ -162,7 +162,7 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
   const route = useConsignmentStore((s) => s.routes.find((r) => r.id === sheet?.consignmentRouteId))
   const [failing, setFailing] = useState<DeliveryStop | null>(null)
   const [addId, setAddId] = useState('')
-  const users = useUsersStore((s) => s.users)
+  const { data: driverList = [] } = useUserLookup('driver')
   // Drivers read their own sheet
   const driverId = useDriverId()
 
@@ -182,8 +182,10 @@ export function DeliverySheetDetailPage({ sheetId }: { sheetId: string }) {
   const isOpen = !driverId && (sheet.status === 'draft' || sheet.status === 'printed')
   const vehicle = vehicleById(sheet.vehicleId)
   const stops = [...sheet.stops].sort((a, b) => a.sequence - b.sequence)
-  // The current driver stays listed even if the account was deactivated since
-  const driverOptions = users.filter((u) => u.id === sheet.driverUserId || (u.role === 'driver' && u.isActive)).map((u) => ({ value: u.id, label: fullName(u) }))
+  // The current driver stays listed even if deactivated or from mock sample data (D-01)
+  const driverOptions = driverList.some((u) => u.id === sheet.driverUserId)
+    ? driverList.map((u) => ({ value: u.id, label: fullName(u) }))
+    : [{ value: sheet.driverUserId, label: sheet.driverName }, ...driverList.map((u) => ({ value: u.id, label: fullName(u) }))]
 
   // What can still be added while the sheet is a draft
   const addOptions =

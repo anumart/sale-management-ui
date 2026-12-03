@@ -1,4 +1,4 @@
-import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { useUserLookup } from '@/features/users/api'
 import { fullName } from '@/features/users/utils'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -23,7 +23,7 @@ export function NewVisitModal({ open, onClose, customerId: presetCustomerId }: N
   const [customerId, setCustomerId] = useState(presetCustomerId ?? '')
   const [visitDate, setVisitDate] = useState(toDateInput(new Date().toISOString()))
   const [driverUserId, setDriverUserId] = useState('')
-  const users = useUsersStore((s) => s.users)
+  const { data: drivers = [] } = useUserLookup('driver', open)
 
   useEffect(() => {
     if (open) setCustomerId(presetCustomerId ?? '')
@@ -70,7 +70,7 @@ export function NewVisitModal({ open, onClose, customerId: presetCustomerId }: N
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <DatePicker label="วันที่เข้าร้าน" required value={visitDate} onChange={setVisitDate} />
-        <Select label="คนขับ" required placeholder="เลือกคนขับ..." value={driverUserId} onChange={setDriverUserId} options={activeDrivers(users).map((u) => ({ value: u.id, label: fullName(u) }))} />
+        <Select label="คนขับ" required placeholder="เลือกคนขับ..." value={driverUserId} onChange={setDriverUserId} options={drivers.map((u) => ({ value: u.id, label: fullName(u) }))} />
       </div>
     </Modal>
   )
