@@ -6,8 +6,8 @@ import type { LoginRequest, User } from '@/features/auth/types'
 import { useNotificationStore } from '@/features/notifications/store'
 import type { Inbox } from '@/features/notifications/types'
 import { useUsersStore, userById } from '@/features/users/store'
-import type { AppUser, Role } from '@/features/users/types'
-import { isLocked } from '@/features/users/utils'
+import { roles, type AppUser, type Role, type UserInput } from '@/features/users/types'
+import { isLocked, normalizePhone } from '@/features/users/utils'
 import { logAudit } from '@/features/audit/store'
 import { env } from '@/config/env'
 import { session } from '@/lib/session'
@@ -175,7 +175,8 @@ export const handlers: Record<string, Handler> = {
   },
 
   'GET /users': ({ query }) => {
-    currentUser()
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
     const q = String(query.q ?? '').trim().toLowerCase()
     const role = String(query.role ?? '').trim()
     const status = String(query.status ?? '').trim()
@@ -198,6 +199,82 @@ export const handlers: Record<string, Handler> = {
       page,
       limit,
     }
+  },
+  'GET /users/lookup': ({ query }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin' && actor.role !== 'staff') {
+      throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    }
+    const role = String(query.role ?? '').trim() as Role
+    if (!roles.includes(role)) {
+      throw new MockHttpError(400, 'กรุณาระบุ role ที่ถูกต้อง', 'VALIDATION_ERROR', [{ field: 'role', message: 'กรุณาระบุ role ที่ถูกต้อง' }])
+    }
+    return useUsersStore
+      .getState()
+      .users.filter((u) => u.isActive && u.role === role)
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'th'))
+      .map(({ id, firstName, lastName, phone }) => ({ id, firstName, lastName, phone }))
+  },
+  'POST /users': ({ body }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const input = body as UserInput
+    const res = useUsersStore.getState().createUser(input)
+    if (!res.ok) {
+      const isConflict = res.message.includes('ถูกใช้แล้ว') || res.message.includes('มีผู้ใช้แล้ว')
+      throw new MockHttpError(isConflict ? 409 : 400, res.message, isConflict ? 'CONFLICT' : 'VALIDATION_ERROR')
+    }
+    const phone = normalizePhone(input.phone)
+    const created = useUsersStore.getState().users.find((u) => u.phone === phone)
+    if (!created) throw new MockHttpError(500, 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง', 'INTERNAL_ERROR')
+    return { user: toUserDto(created), temporaryPassword: res.password }
+  },
+  'PUT /users/:id': ({ params, body }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const res = useUsersStore.getState().updateUser(params.id, body as UserInput)
+    if (!res.ok) {
+      if (res.message === 'ไม่พบผู้ใช้') throw new MockHttpError(404, res.message, 'NOT_FOUND')
+      const isConflict = res.message.includes('ถูกใช้แล้ว') || res.message.includes('มีผู้ใช้แล้ว') || res.message.includes('ตัวเอง') || res.message.includes('ผู้ดูแลระบบ')
+      throw new MockHttpError(isConflict ? 409 : 400, res.message, isConflict ? 'CONFLICT' : 'VALIDATION_ERROR')
+    }
+    const updated = userById(params.id)
+    if (!updated) throw new MockHttpError(404, 'ไม่พบผู้ใช้', 'NOT_FOUND')
+    return toUserDto(updated)
+  },
+  'POST /users/:id/reset-password': ({ params }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const res = useUsersStore.getState().resetPassword(params.id)
+    if (!res.ok) throw new MockHttpError(404, res.message, 'NOT_FOUND')
+    return { temporaryPassword: res.password }
+  },
+  'POST /users/:id/unlock': ({ params }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    if (!userById(params.id)) throw new MockHttpError(404, 'ไม่พบผู้ใช้', 'NOT_FOUND')
+    useUsersStore.getState().unlockUser(params.id)
+    return {}
+  },
+  'POST /users/:id/deactivate': ({ params }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const res = useUsersStore.getState().setActive(params.id, false)
+    if (!res.ok) {
+      if (res.message === 'ไม่พบผู้ใช้') throw new MockHttpError(404, res.message, 'NOT_FOUND')
+      throw new MockHttpError(409, res.message, 'CONFLICT')
+    }
+    return {}
+  },
+  'POST /users/:id/activate': ({ params }) => {
+    const actor = currentUser()
+    if (actor.role !== 'admin') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+    const res = useUsersStore.getState().setActive(params.id, true)
+    if (!res.ok) {
+      if (res.message === 'ไม่พบผู้ใช้') throw new MockHttpError(404, res.message, 'NOT_FOUND')
+      throw new MockHttpError(409, res.message, 'CONFLICT')
+    }
+    return {}
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

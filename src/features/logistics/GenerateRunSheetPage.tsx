@@ -4,7 +4,7 @@ import { PageHeading } from '@/components/layout/PageHeading'
 import { Button, Card, CardHeader, DatePicker, Select } from '@/components/ui'
 import { formatCurrency } from '@/lib/format'
 import { useProcurementStore } from '@/features/procurement/store'
-import { activeDrivers, useUsersStore } from '@/features/users/store'
+import { useUserLookup } from '@/features/users/api'
 import { fullName } from '@/features/users/utils'
 import { toast } from '@/stores/toastStore'
 import { pickupPointById } from './mockData'
@@ -24,7 +24,7 @@ export function GenerateRunSheetPage() {
   const [vehicleId, setVehicleId] = useState('')
   const [routeId, setRouteId] = useState('')
   const [driverUserId, setDriverUserId] = useState('')
-  const users = useUsersStore((s) => s.users)
+  const { data: drivers = [] } = useUserLookup('driver')
   const [runDate, setRunDate] = useState(today)
 
   const activeVehicles = vehicles.filter((v) => v.status === 'active')
@@ -90,7 +90,7 @@ export function GenerateRunSheetPage() {
             placeholder="เลือกคนขับ..."
             value={driverUserId}
             onChange={setDriverUserId}
-            options={activeDrivers(users).map((u) => ({ value: u.id, label: fullName(u) }))}
+            options={drivers.map((u) => ({ value: u.id, label: fullName(u) }))}
           />
           <DatePicker label="วันที่วิ่ง" required value={runDate} onChange={setRunDate} />
         </div>

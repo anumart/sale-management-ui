@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { diffChanges, logAudit } from '@/features/audit/store'
+import { getCurrentMe } from '@/features/auth/api'
 import { loadSaved, saveLocal } from '@/lib/localState'
 import { session } from '@/lib/session'
+import { findCachedUser } from './api'
 import { initialUsers } from './mockData'
 import type { AppUser, UserInput } from './types'
 import { fullName, isLocked, MIN_PASSWORD, normalizePhone, roleLabel } from './utils'
@@ -109,8 +111,9 @@ export const useUsersStore = create<UsersState>((set, get) => {
       const checked = check(input, id)
       if (!checked.ok) return checked
       const next = checked.value
+      const selfId = getCurrentMe()?.id ?? session.userId()
       if (next.role !== user.role) {
-        if (id === session.userId()) return { ok: false, message: 'เปลี่ยน role ของตัวเองไม่ได้' }
+        if (id === selfId) return { ok: false, message: 'เปลี่ยน role ของตัวเองไม่ได้' }
         if (user.role === 'admin' && user.isActive && !otherActiveAdmin(id)) return { ok: false, message: 'ต้องเหลือผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน' }
       }
       const changes = diffChanges(user, next, fieldLabels)
@@ -138,7 +141,8 @@ export const useUsersStore = create<UsersState>((set, get) => {
     setActive: (id, isActive) => {
       const user = find(id)
       if (!user) return { ok: false, message: 'ไม่พบผู้ใช้' }
-      if (!isActive && id === session.userId()) return { ok: false, message: 'ปิดบัญชีของตัวเองไม่ได้' }
+      const selfId = getCurrentMe()?.id ?? session.userId()
+      if (!isActive && id === selfId) return { ok: false, message: 'ปิดบัญชีของตัวเองไม่ได้' }
       if (!isActive && user.role === 'admin' && !otherActiveAdmin(id)) return { ok: false, message: 'ต้องเหลือผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน' }
       patch(id, { isActive })
       log(user, isActive ? 'activate' : 'deactivate', isActive ? 'เปิดบัญชี' : 'ปิดบัญชี')
@@ -177,8 +181,8 @@ export const userById = (id: string | null | undefined) => useUsersStore.getStat
 /** Active drivers, for the pickers on run sheets and delivery sheets */
 export const activeDrivers = (users: AppUser[]) => users.filter((u) => u.role === 'driver' && u.isActive)
 
-/** Driver id plus the name / phone copied onto a document for printing */
+/** Driver id plus the name / phone copied onto a document for printing (checks API lookup cache first, then mock store). */
 export function driverSnapshot(userId: string) {
-  const u = userById(userId)
+  const u = findCachedUser(userId) ?? userById(userId)
   return u ? { driverUserId: u.id, driverName: fullName(u), driverPhone: u.phone } : null
 }

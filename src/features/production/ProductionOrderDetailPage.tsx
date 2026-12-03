@@ -1,8 +1,8 @@
 import { useMe } from '@/features/auth/api'
-import { useUsersStore } from '@/features/users/store'
+import { useUserLookup } from '@/features/users/api'
 import { fullName } from '@/features/users/utils'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconCheck, IconPower } from '@/components/icons'
 import { Alert, Button, Card, CardHeader, SegmentedControl, Select, StatusPill, TextField } from '@/components/ui'
@@ -34,8 +34,15 @@ export function ProductionOrderDetailPage({ orderId }: ProductionOrderDetailPage
   const estimate = useConsignmentStore((s) => s.estimates.find((e) => e.id === order?.consignmentEstimateId))
 
   const { data: me } = useMe()
-  const users = useUsersStore((s) => s.users)
-  const operators = users.filter((u) => u.isActive && (u.role === 'production' || u.id === me?.id))
+  // useUserLookup skips the HTTP call for non-office roles (e.g. production) so no 403 occurs
+  const { data: productionUsers = [] } = useUserLookup('production')
+  const operators = useMemo(() => {
+    const list = [...productionUsers]
+    if (me && !list.some((u) => u.id === me.id)) {
+      list.push({ id: me.id, firstName: me.firstName, lastName: me.lastName, phone: me.phone })
+    }
+    return list
+  }, [productionUsers, me])
   const [pickedOperator, setPickedOperator] = useState('')
   // Production staff start orders under their own name unless they pick someone else
   const operatorUserId = pickedOperator || (me?.role === 'production' ? me.id : '')

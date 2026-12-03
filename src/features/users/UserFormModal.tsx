@@ -1,16 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { IconUsers } from '@/components/icons'
 import { Alert, Button, focusFirstInvalid, FormStatus, guardDiscard, Modal, Select, TextField } from '@/components/ui'
+import { toApiError } from '@/lib/http'
 import { toast } from '@/stores/toastStore'
-import { useUsersStore } from './store'
-import { roles, type AppUser, type Role, type UserInput } from './types'
-import { normalizePhone, roleLabel } from './utils'
+import { useCreateUser, useUpdateUser, userKeys } from './api'
+import { roles, type Role, type UserInput, type UserRecord } from './types'
+import { fullName, normalizePhone, roleLabel } from './utils'
 
 export interface UserFormModalProps {
   open: boolean
   onClose: () => void
   /** Editing this user; omit to add one */
-  user?: AppUser
+  user?: UserRecord
   /** A new account's temporary password, to be shown once */
   onCreated: (name: string, password: string) => void
 }
@@ -18,15 +20,18 @@ export interface UserFormModalProps {
 const emptyForm = { firstName: '', lastName: '', phone: '', email: '', role: '' as Role | '' }
 type Key = keyof typeof emptyForm
 const keys = Object.keys(emptyForm) as Key[]
+const formKeySet = new Set<string>(keys)
 
 export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalProps) {
-  const users = useUsersStore((s) => s.users)
-  const createUser = useUsersStore((s) => s.createUser)
-  const updateUser = useUsersStore((s) => s.updateUser)
+  const queryClient = useQueryClient()
+  const createUser = useCreateUser()
+  const updateUser = useUpdateUser()
   const [form, setForm] = useState(emptyForm)
   const [initial, setInitial] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({})
   const [failure, setFailure] = useState('')
+
+  const saving = createUser.isPending || updateUser.isPending
 
   useEffect(() => {
     if (!open) return
@@ -45,28 +50,55 @@ export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalP
   }
   const requestClose = guardDiscard(keys.some((k) => form[k] !== initial[k]), onClose)
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return
     const phone = normalizePhone(form.phone)
     const next: typeof errors = {}
     if (!form.firstName.trim()) next.firstName = 'กรุณากรอกชื่อ'
     if (!form.lastName.trim()) next.lastName = 'กรุณากรอกนามสกุล'
     if (!phone) next.phone = 'ตัวเลข 10 หลัก ขึ้นต้นด้วย 0'
-    else if (users.some((u) => u.id !== user?.id && u.phone === phone)) next.phone = 'เบอร์โทรนี้ถูกใช้แล้ว'
     if (!form.role) next.role = 'กรุณาเลือก role'
     setErrors(next)
     if (Object.keys(next).length > 0) return focusFirstInvalid()
 
-    const input: UserInput = { ...form, email: form.email || null, role: form.role as Role }
-    if (user) {
-      const res = updateUser(user.id, input)
-      if (!res.ok) return setFailure(res.message)
-      toast.success('บันทึกข้อมูลผู้ใช้แล้ว')
-      onClose()
-    } else {
-      const res = createUser(input)
-      if (!res.ok) return setFailure(res.message)
-      onClose()
-      onCreated(`${form.firstName} ${form.lastName}`, res.password)
+    const input: UserInput = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      phone: phone!,
+      email: form.email.trim() || null,
+      role: form.role as Role,
+    }
+
+    try {
+      if (user) {
+        await updateUser.mutateAsync({ id: user.id, input })
+        toast.success('บันทึกข้อมูลผู้ใช้แล้ว')
+        onClose()
+      } else {
+        const res = await createUser.mutateAsync(input)
+        onClose()
+        onCreated(fullName(res.user), res.temporaryPassword)
+      }
+    } catch (err) {
+      const apiErr = toApiError(err)
+      const mapped: Partial<Record<Key, string>> = {}
+      let hasFieldError = false
+      for (const [field, msg] of Object.entries(apiErr.fieldErrors)) {
+        if (formKeySet.has(field)) {
+          mapped[field as Key] = msg
+          hasFieldError = true
+        }
+      }
+      if (hasFieldError) {
+        setErrors(mapped)
+        focusFirstInvalid()
+      }
+      if (!hasFieldError || apiErr.status === 409) {
+        setFailure(apiErr.message)
+      }
+      if (apiErr.status === 409) {
+        void queryClient.invalidateQueries({ queryKey: userKeys.all })
+      }
     }
   }
 
@@ -80,10 +112,12 @@ export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalP
       footer={
         <>
           <FormStatus errorCount={Object.values(errors).filter(Boolean).length} />
-          <Button variant="soft" onClick={requestClose}>
+          <Button variant="soft" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>บันทึก</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            บันทึก
+          </Button>
         </>
       }
     >
@@ -92,7 +126,7 @@ export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalP
         <TextField label="ชื่อ" required value={form.firstName} onChange={(e) => set('firstName')(e.target.value)} error={errors.firstName} />
         <TextField label="นามสกุล" required value={form.lastName} onChange={(e) => set('lastName')(e.target.value)} error={errors.lastName} />
         <TextField label="เบอร์โทร" required type="tel" hint="ใช้เข้าสู่ระบบ" value={form.phone} onChange={(e) => set('phone')(e.target.value)} error={errors.phone} />
-        <TextField label="อีเมล" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} />
+        <TextField label="อีเมล" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
         <Select label="Role" required placeholder="เลือก role" value={form.role} onChange={set('role')} options={roles.map((r) => ({ value: r, label: roleLabel[r] }))} error={errors.role} containerClassName="sm:col-span-2" />
       </div>
     </Modal>
