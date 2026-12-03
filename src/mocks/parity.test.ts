@@ -134,4 +134,26 @@ describe('mock parity against Zod response schemas', () => {
       fieldErrors: { name: 'กรุณากรอกชื่อ' },
     })
   })
+
+  it('returns empty inbox (200, not 401) for mock notifications when holding a real API JWT', async () => {
+    session.start({ accessToken: 'eyJhbGciOiJIUzI1NiJ9.payload.sig', refreshToken: 'real-refresh-token' }, false)
+
+    const inboxRes = await callMock('GET', '/notifications', { params: { tab: 'all', limit: 20 } })
+    expect(inboxRes.status).toBe(200)
+    expect(inboxRes.data).toEqual({ items: [], unread: 0, hasMore: false })
+
+    const readRes = await callMock('POST', '/notifications/read-all')
+    expect(readRes.status).toBe(200)
+  })
+
+  it('supports mock login and notification bell inbox when VITE_REAL_API is empty', async () => {
+    const loginRes = await authApi.login({ phone: admin.phone, password: DEMO_PASSWORD })
+    session.start(loginRes, false)
+
+    const inboxRes = await callMock('GET', '/notifications', { params: { tab: 'all', limit: 20 } })
+    expect(inboxRes.status).toBe(200)
+    const inbox = inboxRes.data as { items: unknown[]; unread: number; hasMore: boolean }
+    expect(Array.isArray(inbox.items)).toBe(true)
+    expect(typeof inbox.unread).toBe('number')
+  })
 })

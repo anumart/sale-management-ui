@@ -67,31 +67,34 @@ function PasswordCard() {
 /** Every user's own page: who they are, their password and their LINE link */
 export function ProfilePage() {
   const { data: me } = useMe()
-  const user = useUsersStore((s) => s.users.find((u) => u.id === me?.id))
+  const mockUser = useUsersStore((s) => s.users.find((u) => u.id === me?.id))
   const { linkLine, unlinkLine } = useUsersStore.getState()
   const basicId = useLineConfigStore((s) => s.config.basicId)
 
   const link = async () => {
     const ok = await confirm({ title: 'เชื่อมต่อ LINE?', message: 'ระบบจริงจะพาไปยืนยันที่ LINE Login ตอนนี้เป็นการจำลอง', confirmLabel: 'เชื่อมต่อ', tone: 'primary' })
-    if (!ok || !user) return
-    linkLine(user.id)
+    if (!ok || !mockUser) return
+    linkLine(mockUser.id)
     toast.success('เชื่อมต่อ LINE แล้ว')
   }
 
   const unlink = async () => {
     const ok = await confirm({ title: 'ยกเลิกการเชื่อม LINE?', message: 'คุณจะได้รับแจ้งเตือนในระบบเท่านั้น', confirmLabel: 'ยกเลิกการเชื่อม', tone: 'danger' })
-    if (!ok || !user) return
-    unlinkLine(user.id)
+    if (!ok || !mockUser) return
+    unlinkLine(mockUser.id)
     toast.success('ยกเลิกการเชื่อม LINE แล้ว')
   }
 
-  if (!user) return <Topbar title="โปรไฟล์ของฉัน" />
+  if (!me) return <Topbar title="โปรไฟล์ของฉัน" />
 
   const details = [
-    ['ชื่อ-นามสกุล', fullName(user)],
-    ['เบอร์โทร', formatPhone(user.phone)],
-    ['Role', roleLabel[user.role]],
+    ['ชื่อ-นามสกุล', fullName(me)],
+    ['เบอร์โทร', formatPhone(me.phone)],
+    ['Role', roleLabel[me.role]],
   ]
+
+  const lineStatus = mockUser ? mockUser.lineStatus : 'unlinked'
+  const linePillText = mockUser ? lineStatusLabel[mockUser.lineStatus] : 'ยังไม่เชื่อมต่อ'
 
   return (
     <>
@@ -110,18 +113,25 @@ export function ProfilePage() {
             </dl>
           </Card>
           <Card inset>
-            <CardHeader title="LINE" subtitle="ใช้รับแจ้งเตือน ไม่ใช้เข้าสู่ระบบ" action={<StatusPill tone={lineStatusTone[user.lineStatus]}>{lineStatusLabel[user.lineStatus]}</StatusPill>} />
-            {user.lineStatus === 'unlinked' ? (
+            <CardHeader title="LINE" subtitle="ใช้รับแจ้งเตือน ไม่ใช้เข้าสู่ระบบ" action={<StatusPill tone={lineStatusTone[lineStatus]}>{linePillText}</StatusPill>} />
+            {!mockUser ? (
+              <div className="flex flex-col items-start gap-2">
+                <Button variant="success" disabled>
+                  เชื่อมต่อ LINE
+                </Button>
+                <p className="text-sm text-muted">การเชื่อมต่อ LINE ยังไม่เปิดใช้งานสำหรับบัญชีนี้</p>
+              </div>
+            ) : mockUser.lineStatus === 'unlinked' ? (
               <Button variant="success" onClick={link}>
                 เชื่อมต่อ LINE
               </Button>
             ) : (
               <>
                 <p className="mb-3">
-                  เชื่อมกับ <strong>{user.lineDisplayName}</strong>
-                  {user.lineLinkedAt && <span className="text-muted"> ตั้งแต่ {formatDateTime(user.lineLinkedAt)}</span>}
+                  เชื่อมกับ <strong>{mockUser.lineDisplayName}</strong>
+                  {mockUser.lineLinkedAt && <span className="text-muted"> ตั้งแต่ {formatDateTime(mockUser.lineLinkedAt)}</span>}
                 </p>
-                {user.lineStatus === 'blocked' && <Alert tone="warning" title="คุณบล็อก LINE OA อยู่ เพิ่มเพื่อนอีกครั้งเพื่อรับแจ้งเตือน" className="mb-3" />}
+                {mockUser.lineStatus === 'blocked' && <Alert tone="warning" title="คุณบล็อก LINE OA อยู่ เพิ่มเพื่อนอีกครั้งเพื่อรับแจ้งเตือน" className="mb-3" />}
                 <Button variant="danger" outlined onClick={unlink}>
                   ยกเลิกการเชื่อม
                 </Button>

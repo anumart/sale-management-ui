@@ -6,13 +6,25 @@ import { MIN_PASSWORD } from '@/features/users/utils'
 import { toApiError } from '@/lib/http'
 import { authApi } from '../api'
 
-/** Forced first step after signing in with a temporary password */
-export function SetPasswordForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+export interface SetPasswordFormProps {
+  /** Temporary password kept in LoginPage memory (D-06). When omitted (e.g. after reload), the form asks for it. */
+  currentPassword?: string
+  onDone: () => void
+  onCancel: () => void
+}
+
+/** Forced first step after signing in with a temporary password (D-06) */
+export function SetPasswordForm({ currentPassword, onDone, onCancel }: SetPasswordFormProps) {
+  const [tempPassword, setTempPassword] = useState('')
   const [password, setPassword] = useState('')
   const [repeat, setRepeat] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const change = useMutation({ mutationFn: authApi.changePassword, onSuccess: onDone })
 
+  const needsTempPassword = !currentPassword
+  const effectiveCurrent = currentPassword ?? tempPassword
+
+  const currentError = submitted && needsTempPassword && !tempPassword ? 'กรุณากรอกรหัสชั่วคราว' : undefined
   const passwordError = submitted && password.length < MIN_PASSWORD ? `อย่างน้อย ${MIN_PASSWORD} ตัวอักษร` : undefined
   const repeatError = submitted && repeat !== password ? 'รหัสผ่านไม่ตรงกัน' : undefined
 
@@ -20,7 +32,9 @@ export function SetPasswordForm({ onDone, onCancel }: { onDone: () => void; onCa
     e.preventDefault()
     if (change.isPending) return
     setSubmitted(true)
-    if (password.length >= MIN_PASSWORD && repeat === password) change.mutate({ newPassword: password })
+    if (effectiveCurrent && password.length >= MIN_PASSWORD && repeat === password) {
+      change.mutate({ currentPassword: effectiveCurrent, newPassword: password })
+    }
   }
 
   return (
@@ -30,8 +44,48 @@ export function SetPasswordForm({ onDone, onCancel }: { onDone: () => void; onCa
         <p className="text-[0.9375rem] text-muted">คุณเข้าสู่ระบบด้วยรหัสชั่วคราว ต้องตั้งรหัสใหม่ก่อนใช้งาน</p>
       </header>
       {change.isError && <Alert tone="danger" title={toApiError(change.error).message} />}
-      <TextField label="รหัสผ่านใหม่" type="password" autoComplete="new-password" prefix={<IconLock />} className="h-13 pl-12" hint={`อย่างน้อย ${MIN_PASSWORD} ตัวอักษร`} value={password} error={passwordError} onChange={(e) => setPassword(e.target.value)} />
-      <TextField label="ยืนยันรหัสผ่านใหม่" type="password" autoComplete="new-password" prefix={<IconLock />} className="h-13 pl-12" value={repeat} error={repeatError} onChange={(e) => setRepeat(e.target.value)} />
+      {needsTempPassword && (
+        <TextField
+          label="รหัสชั่วคราว"
+          type="password"
+          autoComplete="current-password"
+          prefix={<IconLock />}
+          className="h-13 pl-12"
+          value={tempPassword}
+          error={currentError}
+          onChange={(e) => {
+            setTempPassword(e.target.value)
+            change.reset()
+          }}
+        />
+      )}
+      <TextField
+        label="รหัสผ่านใหม่"
+        type="password"
+        autoComplete="new-password"
+        prefix={<IconLock />}
+        className="h-13 pl-12"
+        hint={`อย่างน้อย ${MIN_PASSWORD} ตัวอักษร`}
+        value={password}
+        error={passwordError}
+        onChange={(e) => {
+          setPassword(e.target.value)
+          change.reset()
+        }}
+      />
+      <TextField
+        label="ยืนยันรหัสผ่านใหม่"
+        type="password"
+        autoComplete="new-password"
+        prefix={<IconLock />}
+        className="h-13 pl-12"
+        value={repeat}
+        error={repeatError}
+        onChange={(e) => {
+          setRepeat(e.target.value)
+          change.reset()
+        }}
+      />
       <Button type="submit" variant="cta" tone="theme" wide loading={change.isPending}>
         บันทึกและเข้าใช้งาน
       </Button>

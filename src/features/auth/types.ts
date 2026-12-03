@@ -8,7 +8,13 @@ export interface LoginRequest {
 export interface LoginResponse {
   accessToken: string
   refreshToken: string
+  user?: User
   mustChangePassword: boolean
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
 }
 
 /** The signed-in user (GET /me) */

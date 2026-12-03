@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { logAudit } from '@/features/audit/store'
+import { getCurrentMe } from '@/features/auth/api'
 import { useLineConfigStore } from '@/features/line/configStore'
 import { userById } from '@/features/users/store'
 import { fullName } from '@/features/users/utils'
-import { session } from '@/lib/session'
 import { seedDeliveries, seedNotifications, seedRecipients } from './mockData'
 import type { DeliveryAttempt, LineDelivery, Notification, Recipient, SkipReason } from './types'
 
@@ -85,7 +85,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     const old = deliveries.find((d) => d.id === deliveryId)
     const recipient = recipients.find((r) => r.id === old?.recipientId)
     if (!old || !recipient || old.status !== 'failed' || deliveries.some((d) => d.resentFromDeliveryId === old.id)) return false
-    const next = { ...pushToLine(recipient.id, recipient.userId), resentFromDeliveryId: old.id, resentByUserId: session.userId() }
+    const next = { ...pushToLine(recipient.id, recipient.userId), resentFromDeliveryId: old.id, resentByUserId: getCurrentMe()?.id ?? null }
     set({ deliveries: [next, ...deliveries] })
     const user = userById(recipient.userId)
     logAudit({ action: 'resend', entityType: 'NotificationDelivery', entityId: next.id, entityLabel: user ? fullName(user) : null, summary: 'ส่ง LINE ใหม่ด้วยมือ' })
