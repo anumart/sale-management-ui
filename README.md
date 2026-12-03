@@ -39,8 +39,22 @@ npm run dev              # http://localhost:5173
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `VITE_API_URL` | `http://localhost:3000/api` | Backend base URL used by Axios |
-| `VITE_USE_MOCK` | `true` | `true` = requests are answered by the in-memory mock API in `src/mocks`, so the app runs without a backend. Set it to `false` to call the real API. |
+| `VITE_API_URL` | `http://localhost:5120` | Backend base URL used by Axios (no `/api` prefix) |
+| `VITE_USE_MOCK` | `true` | `true` = requests default to the in-memory mock API in `src/mocks`. Set to `false` to route every request to `VITE_API_URL`. |
+| `VITE_REAL_API` | *(empty)* | Comma-separated path groups routed to `VITE_API_URL` while `VITE_USE_MOCK=true` (empty = all mock). Supported groups: `auth` (`/auth/*`, `/me`), `users` (`/users*`), `settings` (`/settings`, excluding `/settings/line*`). |
+
+### Running with the real API
+
+1. Start `sale-management-api` locally (default `http://localhost:5120`).
+2. In `.env`, ensure `VITE_API_URL=http://localhost:5120`.
+3. Enable real API calls per group while keeping everything else mocked:
+   ```dotenv
+   VITE_USE_MOCK=true
+   VITE_REAL_API=auth
+   # or multiple groups: VITE_REAL_API=auth,users,settings
+   ```
+   Or send every request to the real API with `VITE_USE_MOCK=false`.
+4. Restart `npm run dev` after changing `.env`.
 
 ## Folder structure
 

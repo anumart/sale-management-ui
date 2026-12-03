@@ -1,16 +1,35 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { validateApiResponse } from '@/api/validators'
-import { env } from '@/config/env'
+import { env, shouldUseRealApi, type ApiGroup } from '@/config/env'
 import { mockAdapter } from '@/mocks/adapter'
 import { session, type Tokens } from './session'
+
+const defaultNetworkAdapter = axios.getAdapter(axios.defaults.adapter)
+
+/** Routes each request to the real Axios network adapter or mockAdapter based on VITE_USE_MOCK and VITE_REAL_API (R24). */
+export function createSwitchingAdapter(options?: {
+  useMock?: boolean
+  realApiGroups?: ReadonlySet<ApiGroup>
+  realAdapter?: AxiosAdapter
+}): AxiosAdapter {
+  const realAdapter = options?.realAdapter ?? defaultNetworkAdapter
+  return (config) => {
+    const useReal = shouldUseRealApi(config.url, {
+      useMock: options?.useMock ?? env.useMock,
+      realApiGroups: options?.realApiGroups ?? env.realApiGroups,
+    })
+    return useReal ? realAdapter(config) : mockAdapter(config)
+  }
+}
 
 /** Shared Axios instance. Feature API modules import this, never axios directly. */
 export const http = axios.create({
   baseURL: env.apiUrl,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
-  // In mock mode every request is answered by the in-memory API in src/mocks
-  ...(env.useMock ? { adapter: mockAdapter } : {}),
+  // When VITE_USE_MOCK=false all requests hit the real network adapter;
+  // when VITE_USE_MOCK=true each request is routed per path group via VITE_REAL_API.
+  ...(env.useMock ? { adapter: createSwitchingAdapter() } : {}),
 })
 
 http.interceptors.request.use((config) => {

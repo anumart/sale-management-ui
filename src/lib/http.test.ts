@@ -1,7 +1,8 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
+import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { validateApiResponse } from '@/api/validators'
-import { toApiError } from './http'
+import { parseRealApiGroups } from '@/config/env'
+import { createSwitchingAdapter, toApiError } from './http'
 
 function makeAxiosError(status: number | undefined, data?: unknown, code = 'ERR_BAD_REQUEST'): AxiosError {
   const config: InternalAxiosRequestConfig = { headers: new AxiosHeaders() }
@@ -177,5 +178,66 @@ describe('validateApiResponse', () => {
     } finally {
       spy.mockRestore()
     }
+  })
+})
+
+describe('createSwitchingAdapter', () => {
+  const makeConfig = (method: string, url: string): InternalAxiosRequestConfig => ({
+    method,
+    url,
+    headers: new AxiosHeaders(),
+  })
+
+  it('routes auth paths to realAdapter while keeping other paths on mockAdapter', async () => {
+    const realAdapter = vi.fn<AxiosAdapter>(async (config) => ({
+      data: { from: 'real', url: config.url },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }))
+
+    const adapter = createSwitchingAdapter({
+      useMock: true,
+      realApiGroups: parseRealApiGroups('auth'),
+      realAdapter,
+    })
+
+    const meRes = await adapter(makeConfig('get', '/me'))
+    expect(meRes.data).toEqual({ from: 'real', url: '/me' })
+    expect(realAdapter).toHaveBeenCalledTimes(1)
+
+    const loginRes = await adapter(makeConfig('post', '/auth/login'))
+    expect(loginRes.data).toEqual({ from: 'real', url: '/auth/login' })
+    expect(realAdapter).toHaveBeenCalledTimes(2)
+
+    // Non-auth path (/locations) still resolves via mockAdapter
+    const locationsRes = await adapter(makeConfig('get', '/locations'))
+    expect(Array.isArray(locationsRes.data)).toBe(true)
+    expect(realAdapter).toHaveBeenCalledTimes(2)
+
+    // /media must NOT match /me (stays on mockAdapter -> 404 mock route)
+    await expect(adapter(makeConfig('get', '/media'))).rejects.toThrow()
+    expect(realAdapter).toHaveBeenCalledTimes(2)
+  })
+
+  it('routes all requests to realAdapter when useMock is false', async () => {
+    const realAdapter = vi.fn<AxiosAdapter>(async (config) => ({
+      data: { from: 'real', url: config.url },
+      status: 200,
+      statusText: 'OK',
+      headers: {},
+      config,
+    }))
+
+    const adapter = createSwitchingAdapter({
+      useMock: false,
+      realApiGroups: parseRealApiGroups(''),
+      realAdapter,
+    })
+
+    const res = await adapter(makeConfig('get', '/locations'))
+    expect(res.data).toEqual({ from: 'real', url: '/locations' })
+    expect(realAdapter).toHaveBeenCalledTimes(1)
   })
 })
