@@ -29,6 +29,11 @@ npm run dev              # http://localhost:5173
 | `npm run build` | Type-check (`tsc -b`) + production build to `dist/` |
 | `npm run preview` | Serve the production build |
 | `npm run typecheck` | Type-check only |
+| `npm run api:gen` | Generate `src/api/schema.d.ts` from `src/api/openapi.json` |
+| `npm run api:check` | Verify `src/api/schema.d.ts` matches `src/api/openapi.json` (fails if stale) |
+| `npm run lint` | Run ESLint rules enforcing `docs/api-integration-rules.md` |
+| `npm run test` | Run Vitest unit & mock-parity test suite |
+| `npm run verify` | Full check before submitting work (`api:check`, `typecheck`, `lint`, `test`, `build`) |
 
 ### Environment
 

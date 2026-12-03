@@ -1,7 +1,11 @@
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
-import { handlers, MockHttpError, type MockRequest } from './handlers'
+import { handlers, MockHttpError, type MockErrorEnvelope, type MockRequest, type MockValidationError } from './handlers'
 
 const LATENCY_MS = 350
+
+function errorEnvelope(code: string, message: string, details: MockValidationError[] | null = null): MockErrorEnvelope {
+  return { error: { code, message, details } }
+}
 
 /** Match "/notifications/5/read" against "/notifications/:id/read" */
 function matchRoute(method: string, path: string) {
@@ -21,11 +25,22 @@ function matchRoute(method: string, path: string) {
   return null
 }
 
+function parseQuery(url: string | undefined, params: unknown): Record<string, unknown> {
+  const fromUrl: Record<string, unknown> = {}
+  const qs = (url ?? '').split('?')[1]
+  if (qs) {
+    for (const [key, value] of new URLSearchParams(qs).entries()) {
+      fromUrl[key] = value
+    }
+  }
+  return { ...fromUrl, ...((params ?? {}) as Record<string, unknown>) }
+}
+
 /** Axios adapter that answers requests from the in-memory mock API */
 export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
   await new Promise((r) => setTimeout(r, LATENCY_MS))
   const method = (config.method ?? 'get').toUpperCase()
-  const path = (config.url ?? '').split('?')[0].replace(/^https?:\/\/[^/]+/, '').replace(/^\/api/, '')
+  const path = (config.url ?? '').split('?')[0].replace(/^https?:\/\/[^/]+/, '').replace(/^\/api(?=\/|$)/, '')
   const route = matchRoute(method, path)
 
   const respond = (status: number, data: unknown): AxiosResponse => ({
@@ -37,13 +52,14 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   })
 
   if (!route) {
-    const res = respond(404, { message: `Mock route not found: ${method} ${path}` })
-    throw new AxiosError(res.data.message, 'ERR_BAD_REQUEST', config, null, res)
+    const message = 'ไม่พบข้อมูลที่ต้องการ'
+    const res = respond(404, errorEnvelope('NOT_FOUND', message, null))
+    throw new AxiosError(message, 'ERR_BAD_REQUEST', config, null, res)
   }
 
   const req: MockRequest = {
     params: route.params,
-    query: (config.params ?? {}) as Record<string, unknown>,
+    query: parseQuery(config.url, config.params),
     body: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
   }
 
@@ -52,7 +68,10 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     return respond(200, structuredClone(route.handler(req)))
   } catch (e) {
     const status = e instanceof MockHttpError ? e.status : 500
-    const res = respond(status, { message: e instanceof Error ? e.message : 'Mock error' })
-    throw new AxiosError(res.data.message, String(status), config, null, res)
+    const code = e instanceof MockHttpError ? e.code : 'INTERNAL_ERROR'
+    const message = e instanceof MockHttpError ? e.message : 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง'
+    const details = e instanceof MockHttpError ? e.details : null
+    const res = respond(status, errorEnvelope(code, message, details))
+    throw new AxiosError(message, String(status), config, null, res)
   }
 }

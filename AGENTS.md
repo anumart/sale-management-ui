@@ -34,7 +34,7 @@ schema/API.md/mock ขัดกัน · ใบงานขัดกับกฎ
 
 ## ตรวจก่อนบอกว่าเสร็จ
 ```
-npm run build        # ตอนนี้มีแค่นี้ เมื่อใบ 06 เสร็จให้ใช้ npm run verify แทน (api:check, typecheck, lint, test, build)
+npm run verify       # api:check, typecheck, lint, test, build
 ```
 ห้ามผ่อนกฎ lint/test หรือใช้ `eslint-disable`/`@ts-ignore` เพื่อให้ผ่าน
 ทำขั้นทดสอบด้วยมือในใบงาน แล้วรายงานตามแม่แบบ `../sale-management-api/docs/tasks/_TEMPLATE.md`: ไฟล์ที่แก้ · ผล verify · ผลทดสอบมือรายข้อ · ข้อที่ไม่ได้ทดสอบ · สิ่งที่ยังไม่ทำ · คำถามค้าง
