@@ -164,6 +164,8 @@ erDiagram
         string status "draft | ordered | archived"
         int source_month
         int source_year
+        string source "sales_history | customer_orders | finished_goods; nullable (แผนเก่า treat เป็น sales_history)"
+        string[] sources "ทุกแหล่งที่ demand ของแผนถูกดึงมา; nullable"
         string created_by_user_id FK
         timestamptz created_at
     }
@@ -503,8 +505,7 @@ erDiagram
     VEHICLE_ROUTE ||--o{ RUN_SHEET : follows
     RUN_SHEET ||--|{ RUN_SHEET_STOP : stops
     SUPPLIER_ROUTE ||--o{ RUN_SHEET_STOP : "pickup point"
-    RUN_SHEET_STOP ||--o{ RUN_SHEET_RECEIPT_LINE : receives
-    PURCHASE_ORDER_LINE ||--o{ RUN_SHEET_RECEIPT_LINE : "picked up as"
+    RUN_SHEET_STOP ||--o{ PURCHASE_ORDER_LINE : "receipt results recorded on"
     VEHICLE ||--o{ DELIVERY_SHEET : drives
     CONSIGNMENT_ROUTE |o--o{ DELIVERY_SHEET : follows
     CONSIGNMENT_ESTIMATE |o--o| DELIVERY_SHEET : "loads from"
@@ -543,6 +544,9 @@ erDiagram
         string run_sheet_number UK
         string vehicle_id FK
         string vehicle_route_id FK
+        string driver_user_id FK "snapshot source; role=driver"
+        string driver_name "snapshot"
+        string driver_phone "snapshot"
         date run_date
         string status "draft | printed | in_progress | completed"
         timestamptz created_at
@@ -557,12 +561,6 @@ erDiagram
         string supplier_route_id FK
         string received_notes
         datetime checked_at "null until the stop is saved as checked"
-    }
-    RUN_SHEET_RECEIPT_LINE {
-        string id PK
-        string run_sheet_stop_id FK
-        string purchase_order_line_id FK
-        decimal actual_received_quantity "null until received"
     }
     DELIVERY_SHEET {
         string id PK
@@ -597,7 +595,7 @@ erDiagram
     }
 ```
 
-The mock UI keeps pickup points (`PickupPoint`) and receipt lines in a separate dataset joined by a display-only PO number. In this model a pickup point is a `supplier_route` and a receipt line points at a `purchase_order_line`, which is the target design in the spec (Phase C).
+The mock UI keeps pickup points (`PickupPoint`) and receipt lines in a separate dataset joined by a display-only PO number. In this model a pickup point is a `supplier_route` and a receipt line points at a `purchase_order_line`, which is the target design in the spec (Phase C). **D-10 (decided 2026-12-02):** receipt results are stored on `purchase_order_line` only (received_* fields) — the separate `run_sheet_receipt_line` table is dropped. **D-10 (decided 2026-12-02):** receipt results are stored on `purchase_order_line` only (received_* fields) — the separate `run_sheet_receipt_line` table is dropped.
 
 ## 6. Users and cross-cutting
 
