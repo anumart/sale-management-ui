@@ -1,0 +1,172 @@
+import tseslint from 'typescript-eslint'
+
+const NO_AXIOS_PATH = {
+  name: 'axios',
+  message: 'R1 (docs/api-integration-rules.md): ห้าม import axios นอก src/lib/http.ts — ใช้ http จาก @/lib/http แทน',
+}
+
+const NO_MOCKS_PATTERN = {
+  group: ['@/mocks/*', '@/mocks', '../mocks/*', '../../mocks/*', './mocks/*'],
+  message: 'R1 (docs/api-integration-rules.md): ห้าม import @/mocks/* นอก src/lib/http.ts, src/main.tsx และ src/mocks/',
+}
+
+const NO_FETCH_AND_XHR_SYNTAX = [
+  {
+    selector: 'CallExpression[callee.name="fetch"]',
+    message: 'R1 (docs/api-integration-rules.md): ห้ามเรียก fetch() โดยตรง — ใช้ http จาก @/lib/http แทน',
+  },
+  {
+    selector: 'CallExpression[callee.property.name="fetch"][callee.object.name=/^(window|globalThis|self)$/]',
+    message: 'R1 (docs/api-integration-rules.md): ห้ามเรียก fetch() โดยตรง — ใช้ http จาก @/lib/http แทน',
+  },
+  {
+    selector: 'Identifier[name="XMLHttpRequest"]',
+    message: 'R1 (docs/api-integration-rules.md): ห้ามใช้ XMLHttpRequest — ใช้ http จาก @/lib/http แทน',
+  },
+]
+
+const NO_DANGEROUS_SYNTAX = [
+  {
+    selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+    message: 'R19 (docs/api-integration-rules.md): ห้ามใช้ dangerouslySetInnerHTML กับข้อมูลจาก API',
+  },
+  {
+    selector: 'Property[key.name="dangerouslySetInnerHTML"]',
+    message: 'R19 (docs/api-integration-rules.md): ห้ามใช้ dangerouslySetInnerHTML กับข้อมูลจาก API',
+  },
+  {
+    selector: 'CallExpression[callee.name="eval"]',
+    message: 'R19 (docs/api-integration-rules.md): ห้ามใช้ eval()',
+  },
+]
+
+const NO_STORAGE_SYNTAX = [
+  {
+    selector: 'MemberExpression[object.name=/^(window|globalThis|self)$/][property.name="localStorage"]',
+    message: 'R4, R18 (docs/api-integration-rules.md): ห้ามใช้ localStorage นอก src/lib/',
+  },
+  {
+    selector: 'MemberExpression[object.name=/^(window|globalThis|self)$/][property.name="sessionStorage"]',
+    message: 'R4, R18 (docs/api-integration-rules.md): ห้ามใช้ sessionStorage นอก src/lib/',
+  },
+]
+
+const NO_STORAGE_GLOBALS = [
+  {
+    name: 'localStorage',
+    message: 'R4, R18 (docs/api-integration-rules.md): ห้ามใช้ localStorage นอก src/lib/',
+  },
+  {
+    name: 'sessionStorage',
+    message: 'R4, R18 (docs/api-integration-rules.md): ห้ามใช้ sessionStorage นอก src/lib/',
+  },
+]
+
+export default tseslint.config(
+  {
+    ignores: ['dist/**', 'node_modules/**', 'src/routeTree.gen.ts', 'src/api/schema.d.ts', 'scripts/**'],
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: {
+        ecmaVersion: 'latest',
+        sourceType: 'module',
+        ecmaFeatures: { jsx: true },
+      },
+    },
+    plugins: {
+      '@typescript-eslint': tseslint.plugin,
+    },
+    linterOptions: {
+      // R26 (docs/api-integration-rules.md): forbid unused eslint-disable directives
+      reportUnusedDisableDirectives: 'error',
+    },
+    rules: {
+      // R1: forbid direct axios and @/mocks/* imports
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN],
+        },
+      ],
+      // R4, R18: forbid localStorage/sessionStorage outside src/lib/
+      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      // R1, R4, R18, R19: forbid fetch, XMLHttpRequest, window.*Storage, dangerouslySetInnerHTML, eval
+      'no-restricted-syntax': [
+        'error',
+        ...NO_FETCH_AND_XHR_SYNTAX,
+        ...NO_STORAGE_SYNTAX,
+        ...NO_DANGEROUS_SYNTAX,
+      ],
+      // R19: forbid indirect/direct eval
+      'no-eval': 'error',
+      // R26: forbid @ts-ignore / @ts-nocheck
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-ignore': true,
+          'ts-nocheck': true,
+          'ts-expect-error': 'allow-with-description',
+        },
+      ],
+    },
+  },
+  // Allowed: src/lib/** may access localStorage/sessionStorage (R4, R18)
+  {
+    files: ['src/lib/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': 'off',
+      'no-restricted-syntax': ['error', ...NO_FETCH_AND_XHR_SYNTAX, ...NO_DANGEROUS_SYNTAX],
+    },
+  },
+  // Allowed: src/lib/http.ts (and its unit test) may import axios and @/mocks/* (R1)
+  {
+    files: ['src/lib/http.ts', 'src/lib/http.test.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  // Allowed: src/main.tsx and src/mocks/** may import @/mocks/*, but still cannot import axios (R1)
+  {
+    files: ['src/main.tsx', 'src/mocks/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NO_AXIOS_PATH] }],
+    },
+  },
+  // legacy: ย้ายแล้วลบรายการนี้ — mock Axios adapter infrastructure imports AxiosError/types from axios
+  {
+    files: ['src/mocks/adapter.ts'],
+    rules: {
+      'no-restricted-imports': 'off',
+    },
+  },
+  // legacy: ย้ายแล้วลบรายการนี้ — settings store still persists to localStorage until migrated to API
+  {
+    files: ['src/features/settings/store.ts'],
+    rules: {
+      'no-restricted-globals': 'off',
+      'no-restricted-syntax': ['error', ...NO_FETCH_AND_XHR_SYNTAX, ...NO_DANGEROUS_SYNTAX],
+    },
+  },
+  // legacy: ย้ายแล้วลบรายการนี้ — pre-existing eslint-disable-next-line react-hooks/exhaustive-deps comments
+  {
+    files: [
+      'src/components/ui/Select.tsx',
+      'src/features/procurement/PlanSourcePickers.tsx',
+      'src/features/production/CapacityPage.tsx',
+    ],
+    linterOptions: {
+      reportUnusedDisableDirectives: 'off',
+    },
+    plugins: {
+      'react-hooks': {
+        rules: {
+          'exhaustive-deps': { create: () => ({}) },
+        },
+      },
+    },
+  },
+)

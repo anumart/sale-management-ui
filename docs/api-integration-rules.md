@@ -68,8 +68,8 @@ src/features/<name>/
 ## สถานะตัวตรวจ (อัปเดตทุกครั้งที่ใบงาน tooling เสร็จ)
 | ตัวตรวจ | ข้อกฎ | สถานะ |
 |---|---|---|
-| `npm run api:gen` / `api:check` | 0 | ยังไม่มี (ใบ 06, 07) |
-| ESLint (`no-restricted-*`, `dangerouslySetInnerHTML`) | R1, R5, R19 | ยังไม่มี (ใบ 06) |
-| zod ตรวจ response ตอน dev | R23 | ยังไม่มี (ใบ 06) |
-| vitest: mapper, mock parity, smoke กับ API จริง | R2, R23 | ยังไม่มี (ใบ 06) |
-| `npm run verify` | R25 | ยังไม่มี (ใบ 06) มีแค่ `npm run build` |
+| `npm run api:gen` / `api:check` | 0 | มีแล้ว (`src/api/schema.d.ts` สร้างจาก `src/api/openapi.json` และตรวจเทียบอัตโนมัติ) |
+| ESLint (`no-restricted-*`, `dangerouslySetInnerHTML`, `ban-ts-comment`, `reportUnusedDisableDirectives`) | R1, R4, R18, R19, R26 | มีแล้ว (`eslint.config.js`, `npm run lint` · กฎห้าม `mockData` ราย feature เพิ่มเมื่อย้ายแต่ละ feature) |
+| zod ตรวจ response ตอน dev | R23 | มีแล้ว (`src/api/validators.ts` + interceptor ใน `src/lib/http.ts` สำหรับ `/auth/login`, `/me`, `/users`) |
+| vitest: `toApiError`, mock parity, `api:check` | R12, R23 | มีแล้ว (`npm run test` · mapper และ smoke กับ API จริงเพิ่มตามใบงาน feature) |
+| `npm run verify` | R25 | มีแล้ว (`api:check`, `typecheck`, `lint`, `test`, `build`) |

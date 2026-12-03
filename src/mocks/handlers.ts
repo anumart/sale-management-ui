@@ -1,12 +1,13 @@
 /**
  * Mock REST endpoints. Each handler receives parsed params/body and returns the JSON body.
- * Throw MockHttpError to return an error status.
+ * Throw MockHttpError to return an error status with the standard ErrorEnvelope.
  */
 import type { LoginRequest, User } from '@/features/auth/types'
 import { useNotificationStore } from '@/features/notifications/store'
 import type { Inbox } from '@/features/notifications/types'
 import { useUsersStore, userById } from '@/features/users/store'
-import type { AppUser } from '@/features/users/types'
+import type { AppUser, Role } from '@/features/users/types'
+import { isLocked } from '@/features/users/utils'
 import { logAudit } from '@/features/audit/store'
 import { env } from '@/config/env'
 import { session } from '@/lib/session'
@@ -14,12 +15,52 @@ import type { NewProperty, Property, PropertyQuery } from '@/features/properties
 import type { Paged } from '@/types/api'
 import * as db from './db'
 
+export interface MockValidationError {
+  field: string
+  message: string
+}
+
+export interface MockErrorEnvelope {
+  error: {
+    code: string
+    message: string
+    details: MockValidationError[] | null
+  }
+}
+
+function defaultErrorCode(status: number): string {
+  switch (status) {
+    case 400:
+    case 422:
+      return 'VALIDATION_ERROR'
+    case 401:
+      return 'UNAUTHORIZED'
+    case 403:
+      return 'FORBIDDEN'
+    case 404:
+      return 'NOT_FOUND'
+    case 409:
+      return 'CONFLICT'
+    case 429:
+      return 'RATE_LIMITED'
+    default:
+      return 'INTERNAL_ERROR'
+  }
+}
+
 export class MockHttpError extends Error {
+  public readonly code: string
+  public readonly details: MockValidationError[] | null
+
   constructor(
     public status: number,
     message: string,
+    code?: string,
+    details: MockValidationError[] | null = null,
   ) {
     super(message)
+    this.code = code ?? defaultErrorCode(status)
+    this.details = details
   }
 }
 
@@ -33,14 +74,50 @@ type Handler = (req: MockRequest) => unknown
 
 const tokensFor = (userId: string) => ({ accessToken: `mock-access-token:${userId}`, refreshToken: `mock-refresh-token:${userId}` })
 
+const rolePermissions: Record<Role, string[]> = {
+  admin: ['*'],
+  staff: ['catalog:edit', 'procurement:edit', 'logistics:edit', 'production:edit', 'sales:edit'],
+  driver: ['my_jobs:view', 'logistics:view', 'sales_visits:edit'],
+  production: ['catalog:view', 'production:edit'],
+}
+
+function userStatus(u: AppUser): 'active' | 'inactive' | 'locked' {
+  if (!u.isActive) return 'inactive'
+  if (isLocked(u)) return 'locked'
+  return 'active'
+}
+
+/** Projects a mock AppUser to the OpenAPI UserDto shape while keeping all existing fields intact. */
+function toUserDto(u: AppUser) {
+  return {
+    id: u.id,
+    firstName: u.firstName,
+    lastName: u.lastName,
+    phone: u.phone,
+    email: u.email,
+    role: u.role,
+    status: userStatus(u),
+    lockedUntil: u.lockedUntil ?? null,
+    mustChangePassword: u.mustChangePassword,
+    lastLoginAt: u.lastLoginAt,
+    createdAt: u.createdAt,
+    lineUserId: u.lineStatus === 'linked' ? `U-mock-${u.id}` : null,
+    lineDisplayName: u.lineDisplayName,
+    linePictureUrl: null,
+  }
+}
+
 /** The signed-in account; a deactivated one is signed out at once. With VITE_SKIP_LOGIN and no token it is the first admin. */
 function currentUser(): AppUser {
   const user = userById(session.userId() ?? (env.skipLogin ? 'u-1' : null))
-  if (!user?.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ')
+  if (!user?.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
   return user
 }
 
-const toMe = ({ id, firstName, lastName, phone, email, role, mustChangePassword }: AppUser): User => ({ id, firstName, lastName, phone, email, role, mustChangePassword })
+const toMe = (u: AppUser): User & ReturnType<typeof toUserDto> & { permissions: string[] } => ({
+  ...toUserDto(u),
+  permissions: rolePermissions[u.role],
+})
 
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
@@ -50,12 +127,16 @@ export const handlers: Record<string, Handler> = {
   'POST /auth/login': ({ body }) => {
     const { phone, password } = body as LoginRequest
     const res = useUsersStore.getState().authenticate(phone, password)
-    if (!res.ok) throw new MockHttpError(401, res.message)
-    return { ...tokensFor(res.user.id), mustChangePassword: res.user.mustChangePassword }
+    if (!res.ok) throw new MockHttpError(401, res.message, 'UNAUTHORIZED')
+    return {
+      ...tokensFor(res.user.id),
+      user: toUserDto(res.user),
+      mustChangePassword: res.user.mustChangePassword,
+    }
   },
   'POST /auth/refresh': ({ body }) => {
     const id = (body as { refreshToken?: string } | undefined)?.refreshToken?.split(':')[1]
-    if (!userById(id)?.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ')
+    if (!userById(id)?.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
     return tokensFor(id!)
   },
   'POST /auth/logout': () => {
@@ -69,8 +150,34 @@ export const handlers: Record<string, Handler> = {
     // Only a forced change may skip the current password
     const res = useUsersStore.getState().changePassword(user.id, newPassword, user.mustChangePassword ? undefined : (currentPassword ?? ''))
     // 422, not 401: a wrong current password must not sign the user out
-    if (!res.ok) throw new MockHttpError(422, res.message)
+    if (!res.ok) throw new MockHttpError(422, res.message, 'VALIDATION_ERROR')
     return {}
+  },
+
+  'GET /users': ({ query }) => {
+    currentUser()
+    const q = String(query.q ?? '').trim().toLowerCase()
+    const role = String(query.role ?? '').trim()
+    const status = String(query.status ?? '').trim()
+    const page = Math.max(1, Number(query.page ?? 1) || 1)
+    const limit = Math.max(1, Number(query.limit ?? 20) || 20)
+
+    const filtered = useUsersStore.getState().users.filter((u) => {
+      if (role && u.role !== role) return false
+      if (status && userStatus(u) !== status) return false
+      if (q) {
+        const haystack = `${u.firstName} ${u.lastName} ${u.phone} ${u.email ?? ''}`.toLowerCase()
+        if (!haystack.includes(q)) return false
+      }
+      return true
+    })
+
+    return {
+      items: filtered.slice((page - 1) * limit, page * limit).map(toUserDto),
+      total: filtered.length,
+      page,
+      limit,
+    }
   },
 
   'GET /properties': ({ query }): Paged<Property> => {
@@ -93,7 +200,9 @@ export const handlers: Record<string, Handler> = {
 
   'POST /properties': ({ body }) => {
     const input = body as NewProperty
-    if (!input?.name?.trim()) throw new MockHttpError(422, 'กรุณากรอกชื่อ')
+    if (!input?.name?.trim()) {
+      throw new MockHttpError(422, 'กรุณากรอกชื่อ', 'VALIDATION_ERROR', [{ field: 'name', message: 'กรุณากรอกชื่อ' }])
+    }
     const id = Math.max(0, ...db.properties.map((p) => p.id)) + 1
     const property: Property = {
       id,
