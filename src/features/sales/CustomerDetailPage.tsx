@@ -1,15 +1,21 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconChart, IconCheck, IconEdit, IconEye, IconMapPin, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, DataTable, Select, StatusPill, TextField, type DataTableColumn } from '@/components/ui'
-import { getFinishedGoods } from '@/features/catalog/store'
+import { Alert, Button, Card, CardHeader, DataTable, QueryErrorState, Select, Skeleton, StatusPill, TextField, type DataTableColumn } from '@/components/ui'
+import { useFinishedGoodList } from '@/features/catalog/api'
+// Shop stock / ledger below are not migrated yet (ใบงาน C3): they still name products from the procurement mock
 import { finishedGoodById } from '@/features/procurement/mockData'
 import { useProductionStore } from '@/features/production/store'
 import { formatDateTime } from '@/lib/format'
+import { toApiError } from '@/lib/http'
+import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { customerKeys, notifySalesError, useCreateSkuMap, useCustomerDetail, useDeleteSkuMap, useSkuMaps, useUpdateCustomer, useUpdateSkuMap } from './api'
 import { CustomerFormModal } from './CustomerFormModal'
 import { useCustomerActions } from './customerActions'
+import { customerToInput } from './mappers'
 import { NewSalesReportModal } from './NewSalesReportModal'
 import { NewVisitModal } from './NewVisitModal'
 import { useSalesStore } from './store'
@@ -43,37 +49,159 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-const emptyProfile = (email: string): ImportFormatProfile => ({
+type ProfileDraft = Omit<ImportFormatProfile, 'skuMap'>
+
+const emptyProfile = (email: string): ProfileDraft => ({
   senderEmail: email,
   fileType: 'xlsx',
   headerRow: 1,
   productColumn: '',
   quantityColumn: '',
   deliveryDateCell: '',
-  skuMap: [],
 })
+
+const toDraft = (c: Customer): ProfileDraft => {
+  if (!c.importProfile) return emptyProfile(c.email)
+  const { senderEmail, fileType, headerRow, productColumn, quantityColumn, deliveryDateCell } = c.importProfile
+  return { senderEmail, fileType, headerRow, productColumn, quantityColumn, deliveryDateCell }
+}
+
+/** API maximum page size: the SKU picker lists finished goods from the first 200 (enough for today's catalog). */
+const FINISHED_GOOD_PICKER_LIMIT = 200
+
+/**
+ * Customer codes mapped to our products, saved one row at a time through /customers/{id}/sku-maps (ใบงาน C3).
+ * A code cannot be renamed (the API refuses it) — delete the row and add it again (Q9).
+ */
+function SkuMapEditor({ customerId }: { customerId: string }) {
+  const queryClient = useQueryClient()
+  const maps = useSkuMaps(customerId)
+  const goods = useFinishedGoodList({ page: 1, limit: FINISHED_GOOD_PICKER_LIMIT })
+  const createMap = useCreateSkuMap()
+  const updateMap = useUpdateSkuMap()
+  const deleteMap = useDeleteSkuMap()
+  const busy = createMap.isPending || updateMap.isPending || deleteMap.isPending
+  const [newSku, setNewSku] = useState('')
+  const [newGoodId, setNewGoodId] = useState('')
+
+  /** Active products, plus the one already mapped even when it was deactivated since */
+  const goodOptions = (current?: string) =>
+    (goods.data?.items ?? []).filter((g) => g.isActive || g.id === current).map((g) => ({ value: g.id, label: g.name }))
+
+  const fail = (err: unknown) => notifySalesError(err, queryClient, customerKeys.all)
+
+  const changeGood = async (customerSku: string, finishedGoodId: string) => {
+    try {
+      await updateMap.mutateAsync({ customerId, input: { customerSku, finishedGoodId } })
+      toast.success(`บันทึกรหัส ${customerSku} แล้ว (Saved)`)
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  const remove = async (customerSku: string) => {
+    const ok = await confirm({ title: `ลบรหัส ${customerSku}? (Delete code)`, message: 'รายการที่ใช้รหัสนี้จะถูกส่งไปรอตรวจ (Lines with this code will need review)', confirmLabel: 'ลบ', tone: 'danger' })
+    if (!ok) return
+    try {
+      await deleteMap.mutateAsync({ customerId, customerSku })
+      toast.success(`ลบรหัส ${customerSku} แล้ว (Deleted)`)
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  const add = async () => {
+    if (!newSku.trim() || !newGoodId) {
+      toast.error('กรอกรหัสของลูกค้าและเลือกสินค้าของเรา (Enter the code and pick a product)')
+      return
+    }
+    try {
+      const saved = await createMap.mutateAsync({ customerId, input: { customerSku: newSku, finishedGoodId: newGoodId } })
+      toast.success(`เพิ่มรหัส ${saved.customerSku} แล้ว (Added)`)
+      setNewSku('')
+      setNewGoodId('')
+    } catch (err) {
+      fail(err)
+    }
+  }
+
+  return (
+    <>
+      <p className="mb-2 text-control font-medium text-ink-2">รหัสสินค้า</p>
+      {goods.isError && <Alert tone="danger" title="โหลดรายการสินค้าไม่สำเร็จ (Failed to load products)" className="mb-3" />}
+      {maps.isError ? (
+        <QueryErrorState message={toApiError(maps.error).message} onRetry={() => void maps.refetch()} retrying={maps.isFetching} />
+      ) : maps.isPending ? (
+        <Skeleton className="h-14" />
+      ) : maps.data.length === 0 ? (
+        <p className="text-sm text-muted">ยังไม่มีรหัสสินค้า รายการที่รหัสไม่ตรงจะถูกส่งไปรอตรวจ</p>
+      ) : (
+        <ul className="space-y-2">
+          {maps.data.map((m) => (
+            <li key={m.customerSku} className="flex flex-wrap items-center gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
+              <span className="w-48 font-medium break-all" title="แก้รหัสไม่ได้ ให้ลบแล้วเพิ่มใหม่ (Delete and add again to change the code)">
+                {m.customerSku}
+              </span>
+              <span className="text-muted">→</span>
+              <Select
+                aria-label={`สินค้าของเราสำหรับ ${m.customerSku}`}
+                placeholder="สินค้าของเรา"
+                value={m.finishedGoodId}
+                disabled={busy}
+                onChange={(finishedGoodId) => void changeGood(m.customerSku, finishedGoodId)}
+                options={goodOptions(m.finishedGoodId)}
+                containerClassName="mb-0 min-w-56 flex-1"
+              />
+              <Button size="sm" variant="danger" iconOnly outlined aria-label={`ลบรหัส ${m.customerSku}`} title="ลบรหัส" disabled={busy} onClick={() => void remove(m.customerSku)}>
+                <IconTrash />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <TextField aria-label="รหัสสินค้าของลูกค้า" placeholder="รหัสของลูกค้า" value={newSku} onChange={(e) => setNewSku(e.target.value)} containerClassName="mb-0 w-48" />
+        <span className="pb-3 text-muted">→</span>
+        <Select
+          aria-label="สินค้าของเรา"
+          placeholder="สินค้าของเรา"
+          value={newGoodId}
+          onChange={setNewGoodId}
+          options={goodOptions()}
+          containerClassName="mb-0 min-w-56 flex-1"
+        />
+        <Button size="sm" variant="outline" loading={createMap.isPending} disabled={busy && !createMap.isPending} onClick={() => void add()}>
+          <IconPlus />
+          เพิ่มรหัส
+        </Button>
+      </div>
+    </>
+  )
+}
 
 /** The fixed attachment layout this customer always sends — how the cron job reads its orders. */
 function ImportProfileCard({ customer }: { customer: Customer }) {
-  const saveImportProfile = useSalesStore((s) => s.saveImportProfile)
-  const [draft, setDraft] = useState<ImportFormatProfile>(customer.importProfile ?? emptyProfile(customer.email))
+  const queryClient = useQueryClient()
+  const updateCustomer = useUpdateCustomer()
+  const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(customer))
 
-  useEffect(() => setDraft(customer.importProfile ?? emptyProfile(customer.email)), [customer])
+  useEffect(() => setDraft(toDraft(customer)), [customer])
 
-  const set = (patch: Partial<ImportFormatProfile>) => setDraft((d) => ({ ...d, ...patch }))
-  const setSku = (i: number, patch: Partial<ImportFormatProfile['skuMap'][number]>) => set({ skuMap: draft.skuMap.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
+  const set = (patch: Partial<ProfileDraft>) => setDraft((d) => ({ ...d, ...patch }))
 
-  const save = () => {
-    if (!draft.senderEmail.trim() || !draft.productColumn.trim() || !draft.quantityColumn.trim()) {
-      toast.error('ต้องกรอกอีเมลผู้ส่ง คอลัมน์สินค้า และคอลัมน์จำนวน')
+  // The profile is part of the customer: PUT the whole customer with the new profile (SKU maps have their own endpoints)
+  const save = async () => {
+    if (!draft.senderEmail.trim() || !draft.productColumn.trim() || !draft.quantityColumn.trim() || !draft.deliveryDateCell.trim()) {
+      toast.error('ต้องกรอกอีเมลผู้ส่ง คอลัมน์สินค้า คอลัมน์จำนวน และช่องวันที่ส่ง (Sender email, product, quantity and delivery date cell are required)')
       return
     }
-    if (draft.skuMap.some((m) => !m.customerSku.trim() || !m.finishedGoodId)) {
-      toast.error('ทุกรหัสสินค้าต้องจับคู่กับสินค้าของเรา')
-      return
+    try {
+      await updateCustomer.mutateAsync({ id: customer.id, input: { ...customerToInput(customer), importProfile: { ...draft, skuMap: [] } } })
+      toast.success('บันทึก format แล้ว การนำเข้าครั้งถัดไปจะใช้ค่านี้')
+    } catch (err) {
+      notifySalesError(err, queryClient, customerKeys.all)
     }
-    saveImportProfile(customer.id, { ...draft, skuMap: draft.skuMap.map((m) => ({ ...m, customerSku: m.customerSku.trim().toUpperCase() })) })
-    toast.success('บันทึก format แล้ว การนำเข้าครั้งถัดไปจะใช้ค่านี้')
   }
 
   return (
@@ -82,7 +210,7 @@ function ImportProfileCard({ customer }: { customer: Customer }) {
         title="Format ไฟล์แนบในอีเมล"
         subtitle="ลูกค้าแต่ละรายส่งไฟล์รูปแบบเดิมทุกครั้ง ระบบจะจับคู่จากอีเมลผู้ส่งแล้วอ่านไฟล์ตามค่าที่ตั้งไว้นี้"
         action={
-          <Button onClick={save}>
+          <Button onClick={() => void save()} loading={updateCustomer.isPending}>
             <IconCheck />
             บันทึก Format
           </Button>
@@ -103,39 +231,10 @@ function ImportProfileCard({ customer }: { customer: Customer }) {
         <TextField label="แถวหัวตาราง" type="number" min={1} value={draft.headerRow} onChange={(e) => set({ headerRow: Math.max(1, Number(e.target.value) || 1) })} />
         <TextField label="คอลัมน์สินค้า" required value={draft.productColumn} onChange={(e) => set({ productColumn: e.target.value })} />
         <TextField label="คอลัมน์จำนวน" required value={draft.quantityColumn} onChange={(e) => set({ quantityColumn: e.target.value })} />
-        <TextField label="ช่องวันที่ส่ง" value={draft.deliveryDateCell} onChange={(e) => set({ deliveryDateCell: e.target.value })} />
+        <TextField label="ช่องวันที่ส่ง" required value={draft.deliveryDateCell} onChange={(e) => set({ deliveryDateCell: e.target.value })} />
       </div>
 
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-control font-medium text-ink-2">รหัสสินค้า</p>
-        <Button size="sm" variant="outline" onClick={() => set({ skuMap: [...draft.skuMap, { customerSku: '', finishedGoodId: '' }] })}>
-          <IconPlus />
-          เพิ่มรหัส
-        </Button>
-      </div>
-      {draft.skuMap.length === 0 ? (
-        <p className="text-sm text-muted">ยังไม่มีรหัสสินค้า รายการที่รหัสไม่ตรงจะถูกส่งไปรอตรวจ</p>
-      ) : (
-        <ul className="space-y-2">
-          {draft.skuMap.map((m, i) => (
-            <li key={i} className="flex flex-wrap items-center gap-3 rounded-[0.875rem] border border-line px-3.5 py-2.5">
-              <TextField aria-label="รหัสสินค้าของลูกค้า" placeholder="รหัสของลูกค้า" value={m.customerSku} onChange={(e) => setSku(i, { customerSku: e.target.value })} containerClassName="mb-0 w-48" />
-              <span className="text-muted">→</span>
-              <Select
-                aria-label="สินค้าของเรา"
-                placeholder="สินค้าของเรา"
-                value={m.finishedGoodId}
-                onChange={(finishedGoodId) => setSku(i, { finishedGoodId })}
-                options={getFinishedGoods(true).map((fg) => ({ value: fg.id, label: fg.name }))}
-                containerClassName="mb-0 min-w-56 flex-1"
-              />
-              <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบรหัส" title="ลบรหัส" onClick={() => set({ skuMap: draft.skuMap.filter((_, j) => j !== i) })}>
-                <IconTrash />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <SkuMapEditor customerId={customer.id} />
     </Card>
   )
 }
@@ -305,21 +404,37 @@ function ConsignmentSections({ customer }: { customer: Customer }) {
 
 export function CustomerDetailPage({ customerId }: { customerId: string }) {
   const navigate = useNavigate()
-  const customer = useSalesStore((s) => s.customers.find((c) => c.id === customerId))
+  const detail = useCustomerDetail(customerId)
+  // Invoices are not migrated yet (ใบงาน C3): still read from the mock sales store
   const invoices = useSalesStore((s) => s.invoices)
-  const { toggleCustomer, removeCustomer } = useCustomerActions()
+  const { toggleCustomer, removeCustomer, pending } = useCustomerActions()
   const [editOpen, setEditOpen] = useState(false)
 
-  if (!customer) {
+  const heading = <PageHeading section="ขาย" parent={{ label: 'ลูกค้า', to: '/sales/customers' }} title="ลูกค้า" />
+  if (detail.isPending) {
     return (
       <>
-        <PageHeading section="ขาย" parent={{ label: 'ลูกค้า', to: '/sales/customers' }} title="ลูกค้า" />
-        <Card>
-          <p className="text-muted">ไม่พบลูกค้า</p>
-        </Card>
+        {heading}
+        <Skeleton className="h-40" />
       </>
     )
   }
+  if (detail.isError) {
+    const apiErr = toApiError(detail.error)
+    return (
+      <>
+        {heading}
+        {apiErr.status === 404 ? (
+          <Card>
+            <p className="text-muted">ไม่พบลูกค้า</p>
+          </Card>
+        ) : (
+          <QueryErrorState message={apiErr.message} onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+        )}
+      </>
+    )
+  }
+  const customer = detail.data
 
   const customerInvoices = invoices.filter((i) => i.customerId === customer.id)
   const invoiceColumns: DataTableColumn<Invoice>[] = [
@@ -344,11 +459,19 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 <IconEdit />
                 แก้ไข
               </Button>
-              <Button size="sm" variant={customer.isActive ? 'danger' : 'accent'} outlined onClick={() => toggleCustomer(customer)}>
+              <Button size="sm" variant={customer.isActive ? 'danger' : 'accent'} outlined disabled={pending} onClick={() => void toggleCustomer(customer)}>
                 <IconPower />
                 {customer.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
               </Button>
-              <Button size="sm" variant="danger" outlined onClick={async () => { if (await removeCustomer(customer)) navigate({ to: '/sales/customers' }) }}>
+              <Button
+                size="sm"
+                variant="danger"
+                outlined
+                disabled={pending}
+                onClick={async () => {
+                  if (await removeCustomer(customer)) void navigate({ to: '/sales/customers' })
+                }}
+              >
                 <IconTrash />
                 ลบ
               </Button>
@@ -358,7 +481,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
         <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="ผู้ติดต่อ">{customer.contactPerson}</Field>
           <Field label="โทรศัพท์">{customer.phone}</Field>
-          <Field label="อีเมล">{customer.email}</Field>
+          <Field label="อีเมล">{customer.email || '—'}</Field>
           <Field label={customer.type === 'consignment' ? 'ที่อยู่ร้าน' : 'ที่อยู่จัดส่ง'}>{customer.address}</Field>
         </div>
       </Card>

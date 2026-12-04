@@ -72,7 +72,7 @@ export const catalogKeys = {
 }
 
 /** Loads every page of a paged list at the API maximum page size. */
-async function fetchAllPages<T>(fetchPage: (page: number, limit: number) => Promise<Page<T>>): Promise<T[]> {
+export async function fetchAllPages<T>(fetchPage: (page: number, limit: number) => Promise<Page<T>>): Promise<T[]> {
   const first = await fetchPage(1, MAX_LIMIT)
   const items = [...first.items]
   let page = 2

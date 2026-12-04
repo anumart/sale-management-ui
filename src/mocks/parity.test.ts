@@ -19,6 +19,12 @@ import {
   supplierRouteDetailDtoSchema,
   supplierRouteDtoSchema,
   supplierRouteListSchema,
+  consignmentRouteDtoSchema,
+  customerDtoSchema,
+  pagedConsignmentRoutesSchema,
+  pagedCustomersSchema,
+  skuMapDtoSchema,
+  skuMapListSchema,
 } from '@/api/validators'
 import { authApi } from '@/features/auth/api'
 import { DEMO_PASSWORD, initialUsers } from '@/features/users/mockData'
@@ -500,5 +506,154 @@ describe('supplier mock parity (ใบงาน C2)', () => {
     const loginRes = await callMock('POST', '/auth/login', { data: { phone: production.phone, password: DEMO_PASSWORD } })
     session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
     expect(toApiError(await callError('POST', '/suppliers', { data: companyBody }))).toMatchObject({ status: 403 })
+  })
+})
+
+describe('sales master data mock parity (ใบงาน C3)', () => {
+  const admin = initialUsers[0]
+  const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+  async function callError(method: string, url: string, options: { data?: unknown; params?: Record<string, unknown> } = {}) {
+    try {
+      await callMock(method, url, options)
+    } catch (err) {
+      return err
+    }
+    throw new Error(`${method} ${url} was expected to fail`)
+  }
+
+  function expectParsed(schema: { safeParse: (v: unknown) => { success: boolean; error?: { issues: unknown } } }, data: unknown) {
+    const parsed = schema.safeParse(data)
+    expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error?.issues)).toBe(true)
+  }
+
+  const customerBody = (code: string) => ({
+    code,
+    name: 'ลูกค้าทดสอบ',
+    nameEn: null,
+    type: 'direct',
+    chain: null,
+    gpPercent: null,
+    contactPerson: 'คุณทดสอบ',
+    phone: '0800000000',
+    email: null,
+    address: 'กรุงเทพฯ',
+    addressEn: null,
+    country: null,
+    isActive: true,
+    importProfile: { senderEmail: 'po@example.com', fileType: 'xlsx', headerRow: 1, productColumn: 'b', quantityColumn: 'c', deliveryDateCell: 'd2' },
+  })
+
+  beforeEach(async () => {
+    session.clear()
+    const loginRes = await callMock('POST', '/auth/login', { data: { phone: admin.phone, password: DEMO_PASSWORD } })
+    session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
+  })
+
+  it('GET endpoints match their Zod schemas; skuMap is filled only in the customer detail', async () => {
+    const list = await callMock('GET', '/customers', { params: { page: 1, limit: 3 } })
+    expectParsed(pagedCustomersSchema, list.data)
+    expect(list.data).toMatchObject({ page: 1, limit: 3 })
+    const listed = (await callMock('GET', '/customers', { params: { search: 'C-D001' } })).data as { items: { importProfile: { skuMap: unknown } | null }[] }
+    expect(listed.items[0].importProfile?.skuMap).toBeNull()
+
+    const detail = await callMock('GET', '/customers/cus-lotus')
+    expectParsed(customerDtoSchema, detail.data)
+    expect((detail.data as { importProfile: { skuMap: unknown[] } }).importProfile.skuMap.length).toBeGreaterThan(0)
+
+    expectParsed(skuMapListSchema, (await callMock('GET', '/customers/cus-lotus/sku-maps')).data)
+    // Like the API: an unknown customer has no maps (no 404)
+    expect((await callMock('GET', '/customers/nope/sku-maps')).data).toEqual([])
+
+    const routes = await callMock('GET', '/consignment-routes', { params: { page: 1, limit: 200 } })
+    expectParsed(pagedConsignmentRoutesSchema, routes.data)
+    expectParsed(consignmentRouteDtoSchema, (await callMock('GET', '/consignment-routes/cr-1')).data)
+  })
+
+  it('filters customers on type / search (not email) and routes on runsOn 1-7', async () => {
+    const shops = (await callMock('GET', '/customers', { params: { type: 'consignment', limit: 200 } })).data as { items: { type: string }[] }
+    expect(shops.items.length).toBeGreaterThan(0)
+    expect(shops.items.every((c) => c.type === 'consignment')).toBe(true)
+    const byEmail = (await callMock('GET', '/customers', { params: { search: '@' } })).data as { total: number }
+    expect(byEmail.total).toBe(0)
+
+    const sunday = (await callMock('GET', '/consignment-routes', { params: { runsOn: 7, limit: 200 } })).data as { items: { daysOfWeek: number[] }[] }
+    expect(sunday.items.every((r) => r.daysOfWeek.includes(7))).toBe(true)
+    expect(toApiError(await callError('GET', '/consignment-routes', { params: { runsOn: 8 } }))).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+  })
+
+  it('creates a customer with a GUID id, upper-cases profile columns and answers 400 with API field names', async () => {
+    const created = await callMock('POST', '/customers', { data: customerBody('C-P001') })
+    expectParsed(customerDtoSchema, created.data)
+    expect((created.data as { id: string }).id).toMatch(GUID)
+    expect(created.data).toMatchObject({ importProfile: { productColumn: 'B', deliveryDateCell: 'D2', skuMap: null } })
+
+    const invalid = toApiError(await callError('POST', '/customers', { data: { ...customerBody(''), gpPercent: 120, importProfile: { ...customerBody('').importProfile, senderEmail: '' } } }))
+    expect(invalid).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+    expect(invalid.fieldErrors).toMatchObject({ Code: 'กรอกรหัสลูกค้า', GpPercent: 'GP% ต้องอยู่ระหว่าง 0 ถึง 100', 'ImportProfile.SenderEmail': 'กรอกอีเมลผู้ส่ง' })
+  })
+
+  it('sku-map responses match their schemas; the path code is decoded', async () => {
+    const created = await callMock('POST', '/customers/cus-siamevent/sku-maps', { data: { customerSku: 'SE/1 #A', finishedGoodId: 'fg-rose' } })
+    expectParsed(skuMapDtoSchema, created.data)
+    const updated = await callMock('PUT', `/customers/cus-siamevent/sku-maps/${encodeURIComponent('SE/1 #A')}`, { data: { customerSku: 'SE/1 #A', finishedGoodId: 'fg-tulip' } })
+    expect(updated.data).toEqual({ customerSku: 'SE/1 #A', finishedGoodId: 'fg-tulip' })
+    expect(toApiError(await callError('POST', '/customers/cus-siamevent/sku-maps', { data: { customerSku: 'SE/1 #A', finishedGoodId: 'fg-rose' } }))).toMatchObject({
+      status: 409,
+      message: 'รหัสสินค้าของลูกค้านี้มีอยู่แล้ว',
+    })
+    await callMock('DELETE', `/customers/cus-siamevent/sku-maps/${encodeURIComponent('SE/1 #A')}`)
+    expect(toApiError(await callError('PUT', '/customers/cus-siamevent/sku-maps/NOPE', { data: { customerSku: 'NOPE', finishedGoodId: 'fg-rose' } }))).toMatchObject({
+      status: 404,
+      message: 'ไม่พบการผูกรหัสสินค้านี้',
+    })
+  })
+
+  it('routes: GUID id, stops in order with new ids, 409 rules and 400 for a day outside 1-7', async () => {
+    const created = await callMock('POST', '/consignment-routes', { data: { code: 'CR-P1', name: 'สายทดสอบ', daysOfWeek: [6, 1], stops: ['cus-ari', 'cus-sathorn'], isActive: true } })
+    expectParsed(consignmentRouteDtoSchema, created.data)
+    const route = created.data as { id: string; daysOfWeek: number[]; stops: { id: string; sequence: number; customerId: string }[] }
+    expect(route.id).toMatch(GUID)
+    expect(route.daysOfWeek).toEqual([1, 6])
+    expect(route.stops.map((s) => [s.sequence, s.customerId])).toEqual([
+      [1, 'cus-ari'],
+      [2, 'cus-sathorn'],
+    ])
+
+    const body = { code: 'CR-P1', name: 'สายทดสอบ', daysOfWeek: [1], stops: ['cus-ari'], isActive: true }
+    expect(toApiError(await callError('POST', '/consignment-routes', { data: body }))).toMatchObject({ status: 409, message: 'รหัสสายนี้มีอยู่แล้ว' })
+    expect(toApiError(await callError('PUT', `/consignment-routes/${route.id}`, { data: { ...body, stops: ['cus-ari', 'cus-ari'] } }))).toMatchObject({
+      status: 409,
+      message: 'ร้านซ้ำในสายนี้',
+    })
+    expect(toApiError(await callError('PUT', `/consignment-routes/${route.id}`, { data: { ...body, daysOfWeek: [] } }))).toMatchObject({
+      status: 409,
+      message: 'ต้องเลือกวันในสัปดาห์อย่างน้อย 1 วัน',
+    })
+    const badDay = toApiError(await callError('PUT', `/consignment-routes/${route.id}`, { data: { ...body, daysOfWeek: [0] } }))
+    expect(badDay).toMatchObject({ status: 400 })
+    expect(badDay.fieldErrors).toHaveProperty('DaysOfWeek')
+    const missing = toApiError(await callError('PUT', `/consignment-routes/${route.id}`, { data: { ...body, stops: ['cus-nope'] } }))
+    expect(missing).toMatchObject({ status: 400 })
+    expect(missing.fieldErrors).toHaveProperty('stops')
+
+    const updated = (await callMock('PUT', `/consignment-routes/${route.id}`, { data: { ...body, stops: ['cus-sathorn', 'cus-ari'] } })).data as typeof route
+    expect(updated.stops.map((s) => s.customerId)).toEqual(['cus-sathorn', 'cus-ari'])
+    expect(updated.stops.some((s) => route.stops.some((old) => old.id === s.id))).toBe(false)
+  })
+
+  it('unknown ids are 404 envelopes; sign-in (401) and an editor role (403) are required', async () => {
+    expect(toApiError(await callError('GET', '/customers/nope'))).toMatchObject({ status: 404, message: 'ไม่พบลูกค้า' })
+    expect(toApiError(await callError('GET', '/consignment-routes/nope'))).toMatchObject({ status: 404, message: 'ไม่พบสายฝากขาย' })
+    expect(toApiError(await callError('DELETE', '/customers/cus-ari'))).toMatchObject({ status: 409 })
+
+    session.clear()
+    session.start({ accessToken: 'mock-access-token:u-missing', refreshToken: 'mock-refresh-token:u-missing' }, false)
+    expect(toApiError(await callError('GET', '/customers'))).toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
+
+    const production = initialUsers.find((u) => u.role === 'production' && u.isActive)!
+    const loginRes = await callMock('POST', '/auth/login', { data: { phone: production.phone, password: DEMO_PASSWORD } })
+    session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
+    expect(toApiError(await callError('POST', '/customers', { data: customerBody('C-P403') }))).toMatchObject({ status: 403 })
   })
 })

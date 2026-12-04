@@ -1,19 +1,23 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconArrowDown, IconArrowUp, IconEdit, IconPlus, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, Checkbox, Modal, Select, StatusPill, Switch, TextField } from '@/components/ui'
+import { Button, Card, CardHeader, Checkbox, EmptyState, Modal, QueryErrorState, Select, Skeleton, StatusPill, Switch, TextField } from '@/components/ui'
 import { dayLabel, daysOfWeek, type DayOfWeek } from '@/features/logistics/types'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
-import { useConsignmentStore } from './consignmentStore'
-import { useSalesStore } from './store'
-import type { ConsignmentRoute } from './types'
+import { consignmentRouteKeys, notifySalesError, useConsignmentCustomers, useConsignmentRoutes, useCreateConsignmentRoute, useUpdateConsignmentRoute } from './api'
+import { routeToInput, type ConsignmentRouteInput } from './mappers'
+import type { ConsignmentRoute, Customer } from './types'
 
 const allDays: DayOfWeek[] = [...daysOfWeek]
 
 function RouteFormModal({ route, open, onClose }: { route: ConsignmentRoute | null; open: boolean; onClose: () => void }) {
-  const addRoute = useConsignmentStore((s) => s.addRoute)
-  const updateRoute = useConsignmentStore((s) => s.updateRoute)
+  const queryClient = useQueryClient()
+  const createRoute = useCreateConsignmentRoute()
+  const updateRoute = useUpdateConsignmentRoute()
+  const saving = createRoute.isPending || updateRoute.isPending
   const [code, setCode] = useState(route?.code ?? '')
   const [name, setName] = useState(route?.name ?? '')
   const [days, setDays] = useState<DayOfWeek[]>(route?.daysOfWeek ?? allDays)
@@ -21,15 +25,22 @@ function RouteFormModal({ route, open, onClose }: { route: ConsignmentRoute | nu
 
   const toggleDay = (day: DayOfWeek) => setDays((d) => (d.includes(day) ? d.filter((x) => x !== day) : [...d, day]))
 
-  const save = () => {
-    const input = { code, name, daysOfWeek: allDays.filter((d) => days.includes(d)) }
-    const res = route ? updateRoute(route.id, input) : addRoute(input)
-    if (!res.ok) {
-      setError(res.message)
-      return
+  const save = async () => {
+    if (!code.trim()) return setError('กรอกรหัสสาย')
+    if (!name.trim()) return setError('กรอกชื่อสาย')
+    // Duplicate code and "no day picked" are the API's 409 rules — its Thai message is shown below (ใบงาน C3 ข้อ 8)
+    const input: ConsignmentRouteInput = route
+      ? { ...routeToInput(route), code, name, daysOfWeek: days }
+      : { code, name, daysOfWeek: days, customerIds: [], isActive: true }
+    try {
+      const saved = route ? await updateRoute.mutateAsync({ id: route.id, input }) : await createRoute.mutateAsync(input)
+      toast.success(route ? 'บันทึกสายแล้ว' : `สร้างสาย ${saved.code} แล้ว เพิ่มร้านต่อได้เลย`)
+      onClose()
+    } catch (err) {
+      const apiErr = toApiError(err)
+      setError(apiErr.message)
+      if (apiErr.status === 409 || apiErr.status === 404) void queryClient.invalidateQueries({ queryKey: consignmentRouteKeys.all })
     }
-    toast.success(route ? 'บันทึกสายแล้ว' : `สร้างสาย ${code.trim().toUpperCase()} แล้ว เพิ่มร้านต่อได้เลย`)
-    onClose()
   }
 
   return (
@@ -40,10 +51,12 @@ function RouteFormModal({ route, open, onClose }: { route: ConsignmentRoute | nu
       description="สายคือร้านฝากขายที่รถเข้าส่งตามลำดับในวันที่วิ่ง ไม่ผูกกับรถหรือคนขับ เลือกตอนออกใบส่งของ"
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={save}>{route ? 'บันทึก' : 'สร้างสาย'}</Button>
+          <Button onClick={() => void save()} loading={saving}>
+            {route ? 'บันทึก' : 'สร้างสาย'}
+          </Button>
         </>
       }
     >
@@ -67,28 +80,64 @@ function RouteFormModal({ route, open, onClose }: { route: ConsignmentRoute | nu
   )
 }
 
-function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => void }) {
-  const routes = useConsignmentStore((s) => s.routes)
-  const toggleRouteActive = useConsignmentStore((s) => s.toggleRouteActive)
-  const addRouteStop = useConsignmentStore((s) => s.addRouteStop)
-  const removeRouteStop = useConsignmentStore((s) => s.removeRouteStop)
-  const moveRouteStop = useConsignmentStore((s) => s.moveRouteStop)
-  const customers = useSalesStore((s) => s.customers)
+interface RouteCardProps {
+  route: ConsignmentRoute
+  routes: ConsignmentRoute[]
+  /** Every consignment shop, active or not */
+  customers: Customer[]
+  onEdit: () => void
+}
+
+function RouteCard({ route, routes, customers, onEdit }: RouteCardProps) {
+  const queryClient = useQueryClient()
+  const updateRoute = useUpdateConsignmentRoute()
+  const busy = updateRoute.isPending
   const [addId, setAddId] = useState('')
 
   const stops = [...route.stops].sort((a, b) => a.sequence - b.sequence)
-  const shops = customers.filter((c) => c.type === 'consignment' && c.isActive && !stops.some((s) => s.customerId === c.id))
+  const customerIds = stops.map((s) => s.customerId)
+  const shops = customers.filter((c) => c.isActive && !customerIds.includes(c.id))
   const otherRoutes = (customerId: string) => routes.filter((r) => r.id !== route.id && r.stops.some((s) => s.customerId === customerId))
 
-  const remove = async (stopId: string, shopName: string) => {
-    const ok = await confirm({ title: 'เอาร้านออกจากสาย?', message: `"${shopName}" จะถูกเอาออกจาก ${route.code}`, confirmLabel: 'เอาออก', tone: 'danger' })
-    if (ok) removeRouteStop(route.id, stopId)
+  // Every stop action replaces the whole route by PUT (no stop endpoints; master data has no version, R16 — no optimistic update)
+  const save = async (patch: Partial<ConsignmentRouteInput>) => {
+    try {
+      await updateRoute.mutateAsync({ id: route.id, input: { ...routeToInput(route), ...patch } })
+      return true
+    } catch (err) {
+      notifySalesError(err, queryClient, consignmentRouteKeys.all)
+      return false
+    }
   }
 
-  const add = () => {
-    const res = addRouteStop(route.id, addId)
-    if (!res.ok) toast.error(res.message)
-    else setAddId('')
+  const toggleActive = async () => {
+    if (route.isActive) {
+      const ok = await confirm({
+        title: `ปิดใช้งานสาย ${route.code}? (Deactivate route)`,
+        message: 'สายนี้จะเลือกทำยอดประเมินและใบส่งของใหม่ไม่ได้ เอกสารเดิมไม่เปลี่ยน (New estimates and delivery sheets cannot use it)',
+        confirmLabel: 'ปิดใช้งาน',
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
+    if (await save({ isActive: !route.isActive })) toast.success(`สาย ${route.code} เปลี่ยนเป็น${route.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+  }
+
+  const remove = async (customerId: string, shopName: string) => {
+    const ok = await confirm({ title: 'เอาร้านออกจากสาย?', message: `"${shopName}" จะถูกเอาออกจาก ${route.code}`, confirmLabel: 'เอาออก', tone: 'danger' })
+    if (ok) await save({ customerIds: customerIds.filter((id) => id !== customerId) })
+  }
+
+  const move = (index: number, direction: 'up' | 'down') => {
+    const target = direction === 'up' ? index - 1 : index + 1
+    if (target < 0 || target >= customerIds.length) return
+    const next = [...customerIds]
+    ;[next[index], next[target]] = [next[target], next[index]]
+    void save({ customerIds: next })
+  }
+
+  const add = async () => {
+    if (await save({ customerIds: [...customerIds, addId] })) setAddId('')
   }
 
   return (
@@ -110,8 +159,8 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
         }
         action={
           <div className="flex items-center gap-3">
-            <Switch label="ใช้งาน" checked={route.isActive} onChange={() => toggleRouteActive(route.id)} />
-            <Button size="sm" variant="outline" iconOnly aria-label="แก้ไขสาย" tooltip="แก้ไขสาย" onClick={onEdit}>
+            <Switch label="ใช้งาน" checked={route.isActive} disabled={busy} onChange={() => void toggleActive()} />
+            <Button size="sm" variant="outline" iconOnly aria-label="แก้ไขสาย" tooltip="แก้ไขสาย" disabled={busy} onClick={onEdit}>
               <IconEdit />
             </Button>
           </div>
@@ -124,10 +173,11 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
           const shop = customers.find((c) => c.id === stop.customerId)
           const others = otherRoutes(stop.customerId)
           return (
-            <div key={stop.id} className="flex items-center gap-3 rounded-control border border-field-edge bg-field p-3.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary-fg">{stop.sequence}</span>
+            // Stop ids are recreated on every PUT, so the shop is the key (ใบงาน C3)
+            <div key={stop.customerId} className="flex items-center gap-3 rounded-control border border-field-edge bg-field p-3.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary-fg">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{shop?.name}</p>
+                <p className="truncate font-medium">{shop?.name ?? 'ไม่พบร้าน (Shop not found)'}</p>
                 <p className="truncate text-sm text-muted">
                   {shop?.chain} · {shop?.address}
                 </p>
@@ -143,13 +193,13 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
                 </span>
               )}
               <div className="flex shrink-0 gap-1.5">
-                <Button size="sm" variant="outline" iconOnly aria-label="เลื่อนขึ้น" disabled={i === 0} onClick={() => moveRouteStop(route.id, stop.id, 'up')}>
+                <Button size="sm" variant="outline" iconOnly aria-label="เลื่อนขึ้น" disabled={busy || i === 0} onClick={() => move(i, 'up')}>
                   <IconArrowUp />
                 </Button>
-                <Button size="sm" variant="outline" iconOnly aria-label="เลื่อนลง" disabled={i === stops.length - 1} onClick={() => moveRouteStop(route.id, stop.id, 'down')}>
+                <Button size="sm" variant="outline" iconOnly aria-label="เลื่อนลง" disabled={busy || i === stops.length - 1} onClick={() => move(i, 'down')}>
                   <IconArrowDown />
                 </Button>
-                <Button size="sm" variant="outline" iconOnly aria-label="เอาร้านออก" onClick={() => remove(stop.id, shop?.name ?? '')}>
+                <Button size="sm" variant="outline" iconOnly aria-label="เอาร้านออก" disabled={busy} onClick={() => void remove(stop.customerId, shop?.name ?? '')}>
                   <IconTrash />
                 </Button>
               </div>
@@ -167,7 +217,7 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
               placeholder="เลือกร้านฝากขาย..."
               options={shops.map((c) => ({ value: c.id, label: `${c.name}${c.chain ? ` (${c.chain})` : ''}` }))}
             />
-            <Button variant="outline" disabled={!addId} onClick={add}>
+            <Button variant="outline" disabled={!addId} loading={busy} onClick={() => void add()}>
               <IconPlus />
               เพิ่มร้านในสาย
             </Button>
@@ -179,8 +229,14 @@ function RouteCard({ route, onEdit }: { route: ConsignmentRoute; onEdit: () => v
 }
 
 export function ConsignmentRoutesPage() {
-  const routes = useConsignmentStore((s) => s.routes)
+  // Cards, not a paged table: every route is loaded (all pages) because each card shows its stops and the
+  // "also on another route" badge needs every route (ใบงาน C3 Q4)
+  const routes = useConsignmentRoutes()
+  const customers = useConsignmentCustomers()
   const [form, setForm] = useState<{ route: ConsignmentRoute | null } | null>(null)
+  const failed = routes.isError ? routes : customers.isError ? customers : null
+  const routeList = routes.data
+  const shopList = customers.data
 
   return (
     <>
@@ -193,12 +249,24 @@ export function ConsignmentRoutesPage() {
         </Button>
       </div>
 
-      <div className="flex flex-col gap-6">
-        {routes.length === 0 && <p className="text-muted">ยังไม่มีสายฝากขาย</p>}
-        {routes.map((route) => (
-          <RouteCard key={route.id} route={route} onEdit={() => setForm({ route })} />
-        ))}
-      </div>
+      {failed ? (
+        <QueryErrorState message={toApiError(failed.error).message} onRetry={() => void failed.refetch()} retrying={failed.isFetching} />
+      ) : !routeList || !shopList ? (
+        <div className="flex flex-col gap-6" aria-busy="true" aria-label="กำลังโหลดสายฝากขาย (Loading routes)">
+          <Skeleton className="h-48" />
+          <Skeleton className="h-48" />
+        </div>
+      ) : routeList.length === 0 ? (
+        <Card>
+          <EmptyState title="ยังไม่มีสายฝากขาย" description="กด &quot;เพิ่มสาย&quot; เพื่อเริ่มต้น (Add a route to get started)" />
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-6">
+          {routeList.map((route) => (
+            <RouteCard key={route.id} route={route} routes={routeList} customers={shopList} onEdit={() => setForm({ route })} />
+          ))}
+        </div>
+      )}
 
       {form && <RouteFormModal key={form.route?.id ?? 'new'} route={form.route} open onClose={() => setForm(null)} />}
     </>

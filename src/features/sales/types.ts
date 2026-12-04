@@ -36,6 +36,8 @@ export interface Customer {
   country?: string | null
   nameEn?: string | null
   addressEn?: string | null
+  /** From the API (ใบงาน C3); mock seed rows have none */
+  createdAt?: string
 }
 
 export type EmailImportStatus = 'parsed' | 'needs_review' | 'failed'
@@ -221,7 +223,10 @@ export interface ConsignmentRoute {
   /** Required, at least one day (all seven = daily) */
   daysOfWeek: DayOfWeek[]
   isActive: boolean
+  /** Stop ids are recreated by the API on every PUT — never use them as a key or keep a reference */
   stops: ConsignmentRouteStop[]
+  /** From the API (ใบงาน C3); mock seed rows have none */
+  createdAt?: string
 }
 
 export type EstimateStatus = 'draft' | 'confirmed' | 'cancelled'
