@@ -11,6 +11,11 @@ import { useUsersStore, userById } from '@/features/users/store'
 import { roles, type AppUser, type Role, type UserInput } from '@/features/users/types'
 import { isLocked, normalizePhone } from '@/features/users/utils'
 import { logAudit } from '@/features/audit/store'
+import { useCatalogStore } from '@/features/catalog/store'
+import { getSupplierOffers } from '@/features/procurement/store'
+import type { BomItem, BomVersion, Category, CategoryKind, FinishedGood, MaterialFamily, RawMaterial } from '@/features/procurement/types'
+import { useProductionStore } from '@/features/production/store'
+import { useSalesStore } from '@/features/sales/store'
 import { env } from '@/config/env'
 import { session } from '@/lib/session'
 import type { NewProperty, Property, PropertyQuery } from '@/features/properties/types'
@@ -140,6 +145,273 @@ const toMe = (u: AppUser): User & ReturnType<typeof toUserDto> & { permissions: 
   ...toUserDto(u),
   permissions: rolePermissions[u.role],
 })
+
+/* ---------- Catalog mock (API.md §2) ----------
+ * Data lives in features/catalog/store (kept as the mock database and for the pages not yet migrated, ใบงาน C1 ข้อ 3).
+ * Responses follow the real API: camelCase DTOs, `{ items, total, page, limit }`, 409 envelopes for references,
+ * validation `details[].field` named after the C# property (PascalCase) like the real API.
+ */
+
+/** Seed rows have no creation time in the store; new rows get theirs recorded here. */
+const SEED_CREATED_AT = '2025-01-01T00:00:00.000Z'
+const catalogCreatedAt = new Map<string, string>()
+const createdAtOf = (id: string) => catalogCreatedAt.get(id) ?? SEED_CREATED_AT
+
+const CATALOG_DEFAULT_LIMIT = 50
+const CATALOG_MAX_LIMIT = 200
+
+/** Any signed-in account may read master data (real-API JWT sessions included). */
+function requireCatalogReader() {
+  const user = optionalMockUser()
+  if (!user && !session.isSignedIn()) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+  // A mock token whose account no longer exists is not a session
+  if (!user && mockTokenUserId() !== null) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+  if (user && !user.isActive) throw new MockHttpError(401, 'กรุณาเข้าสู่ระบบ', 'UNAUTHORIZED')
+}
+
+/** Only admin and staff edit master data; with a real-API JWT the mock cannot tell the role, so it allows it. */
+function requireCatalogEditor() {
+  requireCatalogReader()
+  const user = optionalMockUser()
+  if (user && user.role !== 'admin' && user.role !== 'staff') throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+}
+
+function pageOf<T, R>(rows: T[], query: Record<string, unknown>, map: (row: T) => R) {
+  const page = Math.max(1, Math.trunc(Number(query.page ?? 1)) || 1)
+  const limit = Math.min(CATALOG_MAX_LIMIT, Math.max(1, Math.trunc(Number(query.limit ?? CATALOG_DEFAULT_LIMIT)) || CATALOG_DEFAULT_LIMIT))
+  return { items: rows.slice((page - 1) * limit, page * limit).map(map), total: rows.length, page, limit }
+}
+
+const textParam = (value: unknown) => (value === undefined || value === null ? '' : String(value).trim())
+const boolParam = (value: unknown): boolean | undefined => (value === undefined || value === null || value === '' ? undefined : String(value) === 'true')
+const containsText = (needle: string, ...fields: (string | undefined)[]) => fields.some((f) => f !== undefined && f.toLowerCase().includes(needle))
+const bySku = (a: { sku: string }, b: { sku: string }) => a.sku.localeCompare(b.sku)
+/** null/blank -> undefined (store model), other text trimmed */
+const optText = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+const optNumber = (value: unknown) => (value === null || value === undefined || value === '' ? undefined : Number(value))
+
+const toCategoryDto = (c: Category) => ({ id: c.id, kind: c.kind, name: c.name, sortOrder: c.sortOrder, parentCategoryId: c.parentCategoryId ?? null })
+
+const toFamilyDto = (f: MaterialFamily) => ({
+  id: f.id,
+  code: f.code,
+  nameTh: f.nameTh,
+  nameEn: f.nameEn ?? null,
+  categoryId: f.categoryId,
+  color: f.color ?? null,
+  isActive: f.isActive,
+  createdAt: createdAtOf(f.id),
+})
+
+const toRawMaterialDto = (r: RawMaterial) => ({
+  id: r.id,
+  sku: r.sku,
+  familyId: r.familyId ?? null,
+  nameTh: r.nameTh,
+  nameEn: r.nameEn ?? null,
+  customerName: r.customerName ?? null,
+  categoryId: r.categoryId,
+  unit: r.unit,
+  grade: r.grade ?? null,
+  size: r.size ?? null,
+  color: r.color ?? null,
+  description: r.description ?? null,
+  barcode: r.barcode ?? null,
+  reorderPoint: r.reorderPoint ?? null,
+  standardCost: r.standardCost ?? null,
+  isSellable: r.isSellable,
+  sellPrice: r.sellPrice ?? null,
+  onHandQuantity: r.onHandQuantity,
+  isActive: r.isActive,
+  createdAt: createdAtOf(r.id),
+})
+
+const toFinishedGoodDto = (g: FinishedGood) => ({
+  id: g.id,
+  sku: g.sku,
+  name: g.name,
+  categoryId: g.categoryId,
+  unit: g.unit,
+  standardPrice: g.standardPrice,
+  description: g.description ?? null,
+  imageUrl: g.imageUrl ?? null,
+  isActive: g.isActive,
+  createdAt: createdAtOf(g.id),
+})
+
+/** `effectiveFrom` is a date (`YYYY-MM-DD`); seed rows store an ISO datetime, so keep the date part. */
+const toBomVersionDto = (v: BomVersion) => ({
+  id: v.id,
+  finishedGoodId: v.finishedGoodId,
+  version: v.version,
+  status: v.status,
+  effectiveFrom: v.effectiveFrom.slice(0, 10),
+  note: v.note ?? null,
+  createdAt: v.createdAt,
+  items: v.items.map((i) => ({ rawMaterialId: i.rawMaterialId, quantityPerUnit: i.quantityPerUnit })),
+})
+
+function catalogValidation(details: MockValidationError[]): never {
+  throw new MockHttpError(400, details[0].message, 'VALIDATION_ERROR', details)
+}
+
+/** Category must exist and be of the expected kind (same checks/messages as the API). */
+function checkCategory(categoryId: unknown, kind: CategoryKind, kindMessage: string) {
+  const category = useCatalogStore.getState().categories.find((c) => c.id === categoryId)
+  if (!category) catalogValidation([{ field: 'CategoryId', message: 'ไม่พบหมวดสินค้าที่เลือก' }])
+  if (category.kind !== kind) catalogValidation([{ field: 'CategoryId', message: kindMessage }])
+}
+
+function requireText(details: MockValidationError[], value: unknown, field: string, message: string) {
+  if (typeof value !== 'string' || !value.trim()) details.push({ field, message })
+}
+
+function readFamilyRequest(body: unknown): Omit<MaterialFamily, 'id'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.code, 'Code', 'กรอกรหัสตระกูล')
+  requireText(details, b.nameTh, 'NameTh', 'กรอกชื่อตระกูล')
+  requireText(details, b.categoryId, 'CategoryId', 'เลือกหมวดสินค้า')
+  if (details.length) catalogValidation(details)
+  checkCategory(b.categoryId, 'raw_material', 'ตระกูลวัตถุดิบต้องอยู่ในหมวด raw_material')
+  return {
+    code: String(b.code).trim(),
+    nameTh: String(b.nameTh).trim(),
+    nameEn: optText(b.nameEn),
+    categoryId: String(b.categoryId),
+    color: optText(b.color),
+    isActive: b.isActive !== false,
+  }
+}
+
+/** `onHandQuantity` is not part of the request (it comes from Inventory). */
+function readRawMaterialRequest(body: unknown): Omit<RawMaterial, 'id' | 'onHandQuantity'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.sku, 'Sku', 'กรอก SKU')
+  requireText(details, b.nameTh, 'NameTh', 'กรอกชื่อวัตถุดิบ')
+  requireText(details, b.categoryId, 'CategoryId', 'เลือกหมวดสินค้า')
+  requireText(details, b.unit, 'Unit', 'กรอกหน่วย')
+  for (const [key, field, message] of [
+    ['reorderPoint', 'ReorderPoint', 'จุดสั่งซื้อต้องไม่ติดลบ'],
+    ['standardCost', 'StandardCost', 'ต้นทุนต้องไม่ติดลบ'],
+    ['sellPrice', 'SellPrice', 'ราคาขายต้องไม่ติดลบ'],
+  ] as const) {
+    const value = optNumber(b[key])
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) details.push({ field, message })
+  }
+  if (details.length) catalogValidation(details)
+  checkCategory(b.categoryId, 'raw_material', 'วัตถุดิบต้องอยู่ในหมวด raw_material')
+  const familyId = optText(b.familyId)
+  if (familyId && !useCatalogStore.getState().materialFamilies.some((f) => f.id === familyId)) {
+    catalogValidation([{ field: 'FamilyId', message: 'ไม่พบตระกูลวัตถุดิบที่เลือก' }])
+  }
+  return {
+    sku: String(b.sku).trim(),
+    familyId,
+    nameTh: String(b.nameTh).trim(),
+    nameEn: optText(b.nameEn),
+    customerName: optText(b.customerName),
+    categoryId: String(b.categoryId),
+    unit: String(b.unit).trim(),
+    grade: optText(b.grade),
+    size: optText(b.size),
+    color: optText(b.color),
+    description: optText(b.description),
+    barcode: optText(b.barcode),
+    reorderPoint: optNumber(b.reorderPoint),
+    standardCost: optNumber(b.standardCost),
+    isSellable: b.isSellable === true,
+    sellPrice: optNumber(b.sellPrice),
+    isActive: b.isActive !== false,
+  }
+}
+
+function readFinishedGoodRequest(body: unknown): Omit<FinishedGood, 'id'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.sku, 'Sku', 'กรอก SKU')
+  requireText(details, b.name, 'Name', 'กรอกชื่อสินค้า')
+  requireText(details, b.categoryId, 'CategoryId', 'เลือกหมวดสินค้า')
+  requireText(details, b.unit, 'Unit', 'กรอกหน่วย')
+  const price = Number(b.standardPrice)
+  if (!Number.isFinite(price) || price < 0) details.push({ field: 'StandardPrice', message: 'ราคาต้องไม่ติดลบ' })
+  if (details.length) catalogValidation(details)
+  checkCategory(b.categoryId, 'finished_good', 'สินค้าสำเร็จรูปต้องอยู่ในหมวด finished_good')
+  return {
+    sku: String(b.sku).trim(),
+    name: String(b.name).trim(),
+    categoryId: String(b.categoryId),
+    unit: String(b.unit).trim(),
+    standardPrice: price,
+    description: optText(b.description),
+    imageUrl: optText(b.imageUrl),
+    isActive: b.isActive !== false,
+  }
+}
+
+function readBomVersionRequest(body: unknown): { effectiveFrom: string; note?: string; items: BomItem[] } {
+  const b = (body ?? {}) as Record<string, unknown>
+  const effectiveFrom = typeof b.effectiveFrom === 'string' ? b.effectiveFrom : ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) catalogValidation([{ field: 'EffectiveFrom', message: 'กรุณาระบุวันที่เริ่มใช้' }])
+  const rawItems = Array.isArray(b.items) ? (b.items as Record<string, unknown>[]) : []
+  if (rawItems.length === 0) catalogValidation([{ field: 'Items', message: 'สูตรต้องมีวัตถุดิบอย่างน้อย 1 รายการ' }])
+  const items = rawItems.map((i) => ({ rawMaterialId: String(i.rawMaterialId ?? ''), quantityPerUnit: Number(i.quantityPerUnit) }))
+  const details: MockValidationError[] = []
+  items.forEach((item, index) => {
+    if (!item.rawMaterialId) details.push({ field: `Items[${index}].RawMaterialId`, message: 'เลือกวัตถุดิบ' })
+    if (!Number.isFinite(item.quantityPerUnit) || item.quantityPerUnit <= 0) details.push({ field: `Items[${index}].QuantityPerUnit`, message: 'จำนวนต่อหน่วยต้องมากกว่า 0' })
+  })
+  if (details.length) catalogValidation(details)
+  if (new Set(items.map((i) => i.rawMaterialId)).size !== items.length) catalogValidation([{ field: 'items', message: 'วัตถุดิบซ้ำกันในสูตรเดียว' }])
+  const known = new Set(useCatalogStore.getState().rawMaterials.map((r) => r.id))
+  const missing = items.filter((i) => !known.has(i.rawMaterialId))
+  if (missing.length) catalogValidation(missing.map((i) => ({ field: 'items', message: `ไม่พบวัตถุดิบ ${i.rawMaterialId}` })))
+  return { effectiveFrom, note: optText(b.note), items }
+}
+
+const findFamily = (id: string) => useCatalogStore.getState().materialFamilies.find((f) => f.id === id)
+const findRawMaterial = (id: string) => useCatalogStore.getState().rawMaterials.find((r) => r.id === id)
+const findFinishedGood = (id: string) => useCatalogStore.getState().finishedGoods.find((g) => g.id === id)
+const findBomVersion = (id: string) => useCatalogStore.getState().bomVersions.find((v) => v.id === id)
+
+/** Reasons a raw material cannot be deleted — the API's BOM check plus what the mock stores know (suppliers, production). */
+function rawMaterialReferences(id: string): string[] {
+  const references: string[] = []
+  const bomCount = useCatalogStore.getState().bomVersions.reduce((n, v) => n + v.items.filter((i) => i.rawMaterialId === id).length, 0)
+  if (bomCount > 0) references.push(`ถูกใช้ใน BOM ${bomCount} รายการ`)
+  if (getSupplierOffers().some((o) => o.rawMaterialId === id)) references.push('มีซัพพลายเออร์ขายอยู่')
+  if (useProductionStore.getState().orders.some((o) => o.rmAllocations.some((a) => a.rawMaterialId === id))) references.push('ถูกใช้ในใบสั่งผลิต')
+  return references
+}
+
+/** Reasons a finished good cannot be deleted — the API refuses one with any BOM version, plus orders/batches/sales. */
+function finishedGoodReferences(id: string): string[] {
+  const references: string[] = []
+  const bomCount = useCatalogStore.getState().bomVersions.filter((v) => v.finishedGoodId === id).length
+  if (bomCount > 0) references.push(`มี BOM ${bomCount} เวอร์ชัน`)
+  const production = useProductionStore.getState()
+  if (production.orders.some((o) => o.finishedGoodId === id)) references.push('มีใบสั่งผลิต')
+  if (production.batches.some((b) => b.finishedGoodId === id)) references.push('มี LOT สินค้า')
+  if (useSalesStore.getState().orders.some((o) => o.lines.some((l) => l.finishedGoodId === id))) references.push('อยู่ในคำสั่งซื้อลูกค้า')
+  return references
+}
+
+function requireDraft(id: string, conflictMessage: string): BomVersion {
+  const version = findBomVersion(id)
+  if (!version) throw new MockHttpError(404, 'ไม่พบ BOM version', 'NOT_FOUND')
+  if (version.status !== 'draft') throw new MockHttpError(409, conflictMessage, 'CONFLICT')
+  return version
+}
+
+/** GUID ids for rows created in mock mode (R23); `randomUUID` needs a secure context, so fall back on plain http LAN hosts. */
+const newCatalogId = (): string =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.floor(Math.random() * 16)
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+      })
 
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
@@ -326,6 +598,226 @@ export const handlers: Record<string, Handler> = {
       min: d.min,
       max: d.max,
     }))
+  },
+
+  'GET /categories': ({ query }) => {
+    requireCatalogReader()
+    const kind = textParam(query.kind)
+    return useCatalogStore
+      .getState()
+      .categories.filter((c) => !kind || c.kind === kind)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'th'))
+      .map(toCategoryDto)
+  },
+
+  'GET /material-families': ({ query }) => {
+    requireCatalogReader()
+    const search = textParam(query.search).toLowerCase()
+    const categoryId = textParam(query.categoryId)
+    const isActive = boolParam(query.isActive)
+    const rows = useCatalogStore
+      .getState()
+      .materialFamilies.filter(
+        (f) => (!search || containsText(search, f.code, f.nameTh, f.nameEn)) && (!categoryId || f.categoryId === categoryId) && (isActive === undefined || f.isActive === isActive),
+      )
+      .sort((a, b) => a.code.localeCompare(b.code))
+    return pageOf(rows, query, toFamilyDto)
+  },
+  'POST /material-families': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readFamilyRequest(body)
+    if (useCatalogStore.getState().materialFamilies.some((f) => f.code === fields.code)) throw new MockHttpError(409, 'รหัสตระกูลนี้มีอยู่แล้ว', 'CONFLICT')
+    const family: MaterialFamily = { id: newCatalogId(), ...fields }
+    catalogCreatedAt.set(family.id, new Date().toISOString())
+    useCatalogStore.getState().addFamily(family)
+    return toFamilyDto(family)
+  },
+  'PUT /material-families/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    if (!findFamily(params.id)) throw new MockHttpError(404, 'ไม่พบตระกูลวัตถุดิบ', 'NOT_FOUND')
+    const fields = readFamilyRequest(body)
+    if (useCatalogStore.getState().materialFamilies.some((f) => f.code === fields.code && f.id !== params.id)) throw new MockHttpError(409, 'รหัสตระกูลนี้มีอยู่แล้ว', 'CONFLICT')
+    useCatalogStore.getState().updateFamily(params.id, fields)
+    return toFamilyDto(findFamily(params.id)!)
+  },
+  'DELETE /material-families/:id': ({ params }) => {
+    requireCatalogEditor()
+    if (!findFamily(params.id)) throw new MockHttpError(404, 'ไม่พบตระกูลวัตถุดิบ', 'NOT_FOUND')
+    if (useCatalogStore.getState().rawMaterials.some((r) => r.familyId === params.id)) {
+      throw new MockHttpError(409, 'ครอบครัวนี้มี SKU แล้ว ปิดการใช้งานหรือย้าย SKU ออกก่อน', 'CONFLICT')
+    }
+    useCatalogStore.getState().deleteFamily(params.id)
+    return {}
+  },
+
+  'GET /raw-materials': ({ query }) => {
+    requireCatalogReader()
+    // Same fields as the API search: sku, nameTh, nameEn, customerName, barcode
+    const search = textParam(query.search).toLowerCase()
+    const categoryId = textParam(query.categoryId)
+    const familyId = textParam(query.familyId)
+    const isActive = boolParam(query.isActive)
+    const isSellable = boolParam(query.isSellable)
+    const rows = useCatalogStore
+      .getState()
+      .rawMaterials.filter(
+        (r) =>
+          (!search || containsText(search, r.sku, r.nameTh, r.nameEn, r.customerName, r.barcode)) &&
+          (!categoryId || r.categoryId === categoryId) &&
+          (!familyId || r.familyId === familyId) &&
+          (isActive === undefined || r.isActive === isActive) &&
+          (isSellable === undefined || r.isSellable === isSellable),
+      )
+      .sort(bySku)
+    return pageOf(rows, query, toRawMaterialDto)
+  },
+  'GET /raw-materials/:id': ({ params }) => {
+    requireCatalogReader()
+    const material = findRawMaterial(params.id)
+    if (!material) throw new MockHttpError(404, 'ไม่พบวัตถุดิบ', 'NOT_FOUND')
+    return toRawMaterialDto(material)
+  },
+  'GET /raw-materials/:id/bill-of-material': ({ params }) => {
+    requireCatalogReader()
+    const { bomVersions, finishedGoods } = useCatalogStore.getState()
+    return bomVersions
+      .flatMap((v) => {
+        const item = v.items.find((i) => i.rawMaterialId === params.id)
+        const good = finishedGoods.find((g) => g.id === v.finishedGoodId)
+        return item && good
+          ? [{ bomVersionId: v.id, version: v.version, status: v.status, finishedGoodId: good.id, sku: good.sku, name: good.name, quantityPerUnit: item.quantityPerUnit }]
+          : []
+      })
+      .sort((a, b) => a.sku.localeCompare(b.sku) || b.version - a.version)
+  },
+  // Same as the real API today: a stub that always answers [] (D-22 pending) — not "no supplier".
+  'GET /raw-materials/:id/suppliers': () => {
+    requireCatalogReader()
+    return []
+  },
+  'POST /raw-materials': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readRawMaterialRequest(body)
+    if (useCatalogStore.getState().rawMaterials.some((r) => r.sku === fields.sku)) throw new MockHttpError(409, 'SKU นี้มีอยู่แล้วในระบบ', 'CONFLICT')
+    const material: RawMaterial = { id: newCatalogId(), ...fields, onHandQuantity: 0 }
+    catalogCreatedAt.set(material.id, new Date().toISOString())
+    useCatalogStore.getState().addRawMaterial(material)
+    return toRawMaterialDto(material)
+  },
+  'PUT /raw-materials/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    if (!findRawMaterial(params.id)) throw new MockHttpError(404, 'ไม่พบวัตถุดิบ', 'NOT_FOUND')
+    const fields = readRawMaterialRequest(body)
+    if (useCatalogStore.getState().rawMaterials.some((r) => r.sku === fields.sku && r.id !== params.id)) throw new MockHttpError(409, 'SKU นี้มีอยู่แล้วในระบบ', 'CONFLICT')
+    useCatalogStore.getState().updateRawMaterial(params.id, fields)
+    return toRawMaterialDto(findRawMaterial(params.id)!)
+  },
+  'DELETE /raw-materials/:id': ({ params }) => {
+    requireCatalogEditor()
+    if (!findRawMaterial(params.id)) throw new MockHttpError(404, 'ไม่พบวัตถุดิบ', 'NOT_FOUND')
+    const references = rawMaterialReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    useCatalogStore.getState().deleteRawMaterial(params.id)
+    return {}
+  },
+
+  'GET /finished-goods': ({ query }) => {
+    requireCatalogReader()
+    const search = textParam(query.search).toLowerCase()
+    const categoryId = textParam(query.categoryId)
+    const isActive = boolParam(query.isActive)
+    const rows = useCatalogStore
+      .getState()
+      .finishedGoods.filter((g) => (!search || containsText(search, g.sku, g.name)) && (!categoryId || g.categoryId === categoryId) && (isActive === undefined || g.isActive === isActive))
+      .sort(bySku)
+    return pageOf(rows, query, toFinishedGoodDto)
+  },
+  'GET /finished-goods/:id': ({ params }) => {
+    requireCatalogReader()
+    const good = findFinishedGood(params.id)
+    if (!good) throw new MockHttpError(404, 'ไม่พบสินค้าสำเร็จรูป', 'NOT_FOUND')
+    return toFinishedGoodDto(good)
+  },
+  'POST /finished-goods': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readFinishedGoodRequest(body)
+    if (useCatalogStore.getState().finishedGoods.some((g) => g.sku === fields.sku)) throw new MockHttpError(409, 'SKU นี้มีอยู่แล้วในระบบ', 'CONFLICT')
+    const good: FinishedGood = { id: newCatalogId(), ...fields }
+    catalogCreatedAt.set(good.id, new Date().toISOString())
+    useCatalogStore.getState().addFinishedGood(good)
+    return toFinishedGoodDto(good)
+  },
+  'PUT /finished-goods/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    if (!findFinishedGood(params.id)) throw new MockHttpError(404, 'ไม่พบสินค้าสำเร็จรูป', 'NOT_FOUND')
+    const fields = readFinishedGoodRequest(body)
+    if (useCatalogStore.getState().finishedGoods.some((g) => g.sku === fields.sku && g.id !== params.id)) throw new MockHttpError(409, 'SKU นี้มีอยู่แล้วในระบบ', 'CONFLICT')
+    useCatalogStore.getState().updateFinishedGood(params.id, fields)
+    return toFinishedGoodDto(findFinishedGood(params.id)!)
+  },
+  'DELETE /finished-goods/:id': ({ params }) => {
+    requireCatalogEditor()
+    if (!findFinishedGood(params.id)) throw new MockHttpError(404, 'ไม่พบสินค้าสำเร็จรูป', 'NOT_FOUND')
+    const references = finishedGoodReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    useCatalogStore.getState().deleteFinishedGood(params.id)
+    return {}
+  },
+
+  'GET /finished-goods/:id/bom-versions': ({ params }) => {
+    requireCatalogReader()
+    return useCatalogStore
+      .getState()
+      .bomVersions.filter((v) => v.finishedGoodId === params.id)
+      .sort((a, b) => b.version - a.version)
+      .map(toBomVersionDto)
+  },
+  'POST /finished-goods/:id/bom-versions': ({ params, body }) => {
+    requireCatalogEditor()
+    if (!findFinishedGood(params.id)) throw new MockHttpError(404, 'ไม่พบสินค้าสำเร็จรูป', 'NOT_FOUND')
+    const request = readBomVersionRequest(body)
+    const mine = useCatalogStore.getState().bomVersions.filter((v) => v.finishedGoodId === params.id)
+    // Written directly (not createBomVersion) so effectiveFrom comes from the request, like the API
+    const version: BomVersion = {
+      id: newCatalogId(),
+      finishedGoodId: params.id,
+      version: Math.max(0, ...mine.map((v) => v.version)) + 1,
+      status: 'draft',
+      effectiveFrom: request.effectiveFrom,
+      note: request.note,
+      createdAt: new Date().toISOString(),
+      items: request.items,
+    }
+    useCatalogStore.setState((s) => ({ bomVersions: [...s.bomVersions, version] }))
+    return toBomVersionDto(version)
+  },
+  'PUT /bom-versions/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    requireDraft(params.id, 'แก้ไขได้เฉพาะ BOM สถานะ draft')
+    const request = readBomVersionRequest(body)
+    useCatalogStore.setState((s) => ({
+      bomVersions: s.bomVersions.map((v) => (v.id === params.id ? { ...v, effectiveFrom: request.effectiveFrom, note: request.note, items: request.items } : v)),
+    }))
+    return toBomVersionDto(findBomVersion(params.id)!)
+  },
+  'DELETE /bom-versions/:id': ({ params }) => {
+    requireCatalogEditor()
+    requireDraft(params.id, 'ลบได้เฉพาะ BOM สถานะ draft')
+    useCatalogStore.getState().deleteBomDraft(params.id)
+    return {}
+  },
+  // Draft -> active and the product's previous active -> archived; effectiveFrom is NOT changed (same as the API)
+  'POST /bom-versions/:id/activate': ({ params }) => {
+    requireCatalogEditor()
+    const target = requireDraft(params.id, 'เปิดใช้ได้เฉพาะ BOM สถานะ draft')
+    useCatalogStore.setState((s) => ({
+      bomVersions: s.bomVersions.map((v) => {
+        if (v.id === target.id) return { ...v, status: 'active' as const }
+        if (v.finishedGoodId === target.finishedGoodId && v.status === 'active') return { ...v, status: 'archived' as const }
+        return v
+      }),
+    }))
+    return toBomVersionDto(findBomVersion(params.id)!)
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

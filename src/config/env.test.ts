@@ -10,6 +10,7 @@ describe('parseRealApiGroups', () => {
 
   it('parses known groups with trimming, lowercasing, and ignoring unknown entries', () => {
     expect([...parseRealApiGroups(' auth , USERS,unknown, settings ')]).toEqual(['auth', 'users', 'settings'])
+    expect([...parseRealApiGroups('Catalog')]).toEqual(['catalog'])
   })
 })
 
@@ -56,6 +57,29 @@ describe('matchApiGroup', () => {
     expect(matchApiGroup('/settings/line/config')).toBeNull()
     expect(matchApiGroup('/settings-other')).toBeNull()
   })
+
+  it('matches catalog group for its five path roots and their subpaths only', () => {
+    expect(matchApiGroup('/categories')).toBe('catalog')
+    expect(matchApiGroup('/categories?kind=raw_material')).toBe('catalog')
+    expect(matchApiGroup('/material-families')).toBe('catalog')
+    expect(matchApiGroup('/material-families/abc')).toBe('catalog')
+    expect(matchApiGroup('/raw-materials?page=1&limit=20')).toBe('catalog')
+    expect(matchApiGroup('/raw-materials/abc')).toBe('catalog')
+    expect(matchApiGroup('/raw-materials/abc/suppliers')).toBe('catalog')
+    expect(matchApiGroup('/raw-materials/abc/bill-of-material')).toBe('catalog')
+    expect(matchApiGroup('/finished-goods')).toBe('catalog')
+    expect(matchApiGroup('/finished-goods/abc/bom-versions')).toBe('catalog')
+    expect(matchApiGroup('/bom-versions/abc')).toBe('catalog')
+    expect(matchApiGroup('/bom-versions/abc/activate')).toBe('catalog')
+    expect(matchApiGroup('/api/raw-materials')).toBe('catalog')
+
+    expect(matchApiGroup('/raw-materials-stock')).toBeNull()
+    expect(matchApiGroup('/categoriesx')).toBeNull()
+    expect(matchApiGroup('/suppliers/abc/raw-materials')).toBeNull()
+    expect(matchApiGroup('/inventory/raw-materials')).toBeNull()
+    expect(matchApiGroup('/finished-goods-batches')).toBeNull()
+    expect(matchApiGroup('/suppliers')).toBeNull()
+  })
 })
 
 describe('shouldUseRealApi', () => {
@@ -86,5 +110,11 @@ describe('shouldUseRealApi', () => {
     expect(shouldUseRealApi('/settings', { useMock: true, realApiGroups: settingsOnly })).toBe(true)
     expect(shouldUseRealApi('/settings/line', { useMock: true, realApiGroups: settingsOnly })).toBe(false)
     expect(shouldUseRealApi('/settings/line/test', { useMock: true, realApiGroups: settingsOnly })).toBe(false)
+
+    const catalogOnly = parseRealApiGroups('catalog')
+    expect(shouldUseRealApi('/raw-materials', { useMock: true, realApiGroups: catalogOnly })).toBe(true)
+    expect(shouldUseRealApi('/bom-versions/abc/activate', { useMock: true, realApiGroups: catalogOnly })).toBe(true)
+    expect(shouldUseRealApi('/suppliers', { useMock: true, realApiGroups: catalogOnly })).toBe(false)
+    expect(shouldUseRealApi('/users', { useMock: true, realApiGroups: catalogOnly })).toBe(false)
   })
 })

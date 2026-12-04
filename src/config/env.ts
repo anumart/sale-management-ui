@@ -1,8 +1,11 @@
-const KNOWN_API_GROUPS = ['auth', 'users', 'settings'] as const
+const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog'] as const
 
 export type ApiGroup = (typeof KNOWN_API_GROUPS)[number]
 
 const KNOWN_GROUP_SET: ReadonlySet<string> = new Set(KNOWN_API_GROUPS)
+
+/** Path roots owned by the catalog group (API.md §2): each root plus every subpath. */
+const CATALOG_ROOTS = ['/categories', '/material-families', '/raw-materials', '/finished-goods', '/bom-versions'] as const
 
 /** Parses comma-separated VITE_REAL_API value into a set of known API groups. */
 export function parseRealApiGroups(raw?: string): Set<ApiGroup> {
@@ -37,6 +40,8 @@ export function matchApiGroup(url?: string): ApiGroup | null {
   ) {
     return 'settings'
   }
+  // catalog: categories, material families, raw materials, finished goods (incl. their BOM versions) and /bom-versions/*
+  if (CATALOG_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'catalog'
   return null
 }
 

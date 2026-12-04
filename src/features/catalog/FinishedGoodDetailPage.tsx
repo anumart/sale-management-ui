@@ -1,16 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCanEdit } from '@/lib/permissions'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconCheck, IconEdit, IconPlus, IconTrash } from '@/components/icons'
-import { Button, Card, CardHeader, StatusPill } from '@/components/ui'
+import { Button, Card, CardHeader, QueryErrorState, Skeleton, StatusPill } from '@/components/ui'
 import type { BomVersion } from '@/features/procurement/types'
-import { formatCurrency, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/lib/format'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { useActivateBomVersion, useAllRawMaterials, useBomVersions, useCategories, useDeleteBomVersion, useFinishedGood } from './api'
 import { BomEditorModal } from './BomEditorModal'
 import { FinishedGoodFormModal } from './FinishedGoodFormModal'
-import { useCatalogStore } from './store'
-import { bomStatusLabel, bomStatusTone, categoryPath } from './utils'
+import { bomStatusLabel, bomStatusTone, categoryPath, notifyCatalogError } from './utils'
 
 export interface FinishedGoodDetailPageProps {
   finishedGoodId: string
@@ -18,27 +20,38 @@ export interface FinishedGoodDetailPageProps {
 
 export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPageProps) {
   const canEdit = useCanEdit()
-  const product = useCatalogStore((s) => s.finishedGoods.find((f) => f.id === finishedGoodId))
-  const categories = useCatalogStore((s) => s.categories)
-  const rawMaterials = useCatalogStore((s) => s.rawMaterials)
-  const allVersions = useCatalogStore((s) => s.bomVersions)
-  const activateBomVersion = useCatalogStore((s) => s.activateBomVersion)
-  const deleteBomDraft = useCatalogStore((s) => s.deleteBomDraft)
+  const queryClient = useQueryClient()
+  const productQuery = useFinishedGood(finishedGoodId)
+  const product = productQuery.data
+  const categories = useCategories().data ?? []
+  const rawMaterials = useAllRawMaterials().data ?? []
+  const bomQuery = useBomVersions(finishedGoodId)
+  const activateBomVersion = useActivateBomVersion()
+  const deleteBomVersion = useDeleteBomVersion()
   const [formOpen, setFormOpen] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingDraft, setEditingDraft] = useState<BomVersion | undefined>()
   const [copySource, setCopySource] = useState<BomVersion | undefined>()
 
-  const versions = allVersions.filter((v) => v.finishedGoodId === finishedGoodId).sort((a, b) => b.version - a.version)
+  const versions = [...(bomQuery.data ?? [])].sort((a, b) => b.version - a.version)
   const active = versions.find((v) => v.status === 'active')
 
   if (!product) {
+    const notFound = productQuery.isError && toApiError(productQuery.error).status === 404
     return (
       <>
         <PageHeading section="ข้อมูลหลัก" parent={{ label: 'สินค้าสำเร็จรูป', to: '/catalog/finished-goods' }} title="สินค้าสำเร็จรูป" />
-        <Card>
-          <p className="text-muted">ไม่พบสินค้า</p>
-        </Card>
+        {productQuery.isPending ? (
+          <Card>
+            <Skeleton className="h-24" />
+          </Card>
+        ) : productQuery.isError && !notFound ? (
+          <QueryErrorState message={toApiError(productQuery.error).message} onRetry={() => void productQuery.refetch()} retrying={productQuery.isFetching} />
+        ) : (
+          <Card>
+            <p className="text-muted">ไม่พบสินค้า</p>
+          </Card>
+        )}
       </>
     )
   }
@@ -60,15 +73,23 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
       tone: 'primary',
     })
     if (!ok) return
-    activateBomVersion(v.id)
-    toast.success(`${product.name} ใช้สูตรเวอร์ชัน ${v.version} แล้ว`)
+    try {
+      await activateBomVersion.mutateAsync(v.id)
+      toast.success(`${product.name} ใช้สูตรเวอร์ชัน ${v.version} แล้ว`)
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
   const handleDeleteDraft = async (v: BomVersion) => {
     const ok = await confirm({ title: `ลบร่างสูตรเวอร์ชัน ${v.version}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
     if (!ok) return
-    deleteBomDraft(v.id)
-    toast.success('ลบร่างสูตรแล้ว')
+    try {
+      await deleteBomVersion.mutateAsync(v.id)
+      toast.success('ลบร่างสูตรแล้ว')
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
   return (
@@ -132,7 +153,11 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
             )
           }
         />
-        {versions.length === 0 ? (
+        {bomQuery.isPending ? (
+          <Skeleton className="h-24" />
+        ) : bomQuery.isError ? (
+          <QueryErrorState message={toApiError(bomQuery.error).message} onRetry={() => void bomQuery.refetch()} retrying={bomQuery.isFetching} />
+        ) : versions.length === 0 ? (
           <p className="py-4 text-muted">ยังไม่มีสูตร — สินค้านี้ยังผลิตและวางแผนจัดซื้อไม่ได้จนกว่าจะมีสูตรที่ใช้งาน</p>
         ) : (
           <ul className="space-y-4">
@@ -142,7 +167,9 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
                   <div className="flex items-center gap-3">
                     <p className="font-semibold">เวอร์ชัน {v.version}</p>
                     <StatusPill tone={bomStatusTone[v.status]}>{bomStatusLabel[v.status]}</StatusPill>
-                    <span className="text-sm text-muted">{v.status === 'draft' ? `สร้าง ${formatDateTime(v.createdAt)}` : `เริ่มใช้ ${formatDateTime(v.effectiveFrom)}`}</span>
+                    <span className="text-sm text-muted">
+                      {v.status === 'draft' ? `สร้าง ${formatDateTime(v.createdAt)} · เริ่มใช้ ${formatDate(v.effectiveFrom)}` : `เริ่มใช้ ${formatDate(v.effectiveFrom)}`}
+                    </span>
                   </div>
                   <div className={canEdit ? 'flex flex-wrap gap-2' : 'hidden'}>
                     {v.status === 'draft' && (
@@ -151,11 +178,11 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
                           <IconEdit />
                           แก้ไข
                         </Button>
-                        <Button size="sm" onClick={() => handleActivate(v)}>
+                        <Button size="sm" disabled={activateBomVersion.isPending} onClick={() => handleActivate(v)}>
                           <IconCheck />
                           ใช้เวอร์ชันนี้
                         </Button>
-                        <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบร่าง" tooltip="ลบร่าง" onClick={() => handleDeleteDraft(v)}>
+                        <Button size="sm" variant="danger" iconOnly outlined aria-label="ลบร่าง" tooltip="ลบร่าง" disabled={deleteBomVersion.isPending} onClick={() => handleDeleteDraft(v)}>
                           <IconTrash />
                         </Button>
                       </>
@@ -180,7 +207,7 @@ export function FinishedGoodDetailPage({ finishedGoodId }: FinishedGoodDetailPag
                       <tr key={item.rawMaterialId} className="border-t border-line">
                         <td className="py-1.5">{rm(item.rawMaterialId)?.nameTh ?? item.rawMaterialId}</td>
                         <td className="py-1.5 text-right tabular-nums">
-                          {item.quantityPerUnit} {rm(item.rawMaterialId)?.unit}
+                          {formatNumber(item.quantityPerUnit)} {rm(item.rawMaterialId)?.unit}
                         </td>
                       </tr>
                     ))}
