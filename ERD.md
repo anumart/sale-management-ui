@@ -521,8 +521,6 @@ erDiagram
         string code UK
         string license_plate UK
         string vehicle_type
-        string driver_name "optional"
-        string driver_phone "optional"
         decimal capacity_kg
         boolean is_active
     }

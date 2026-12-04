@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:50366/"
+      "url": "http://127.0.0.1:58666/"
     }
   ],
   "paths": {
@@ -18586,8 +18586,6 @@
           "licensePlate",
           "vehicleType",
           "capacityKg",
-          "driverName",
-          "driverPhone",
           "isActive",
           "createdAt"
         ],
@@ -18614,18 +18612,6 @@
             ],
             "format": "double"
           },
-          "driverName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "driverPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "isActive": {
             "type": "boolean"
           },
@@ -18641,8 +18627,6 @@
           "licensePlate",
           "vehicleType",
           "capacityKg",
-          "driverName",
-          "driverPhone",
           "isActive"
         ],
         "type": "object",
@@ -18663,18 +18647,6 @@
               "string"
             ],
             "format": "double"
-          },
-          "driverName": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "driverPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "isActive": {
             "type": "boolean"
