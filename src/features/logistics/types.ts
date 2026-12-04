@@ -10,6 +10,8 @@ export interface Vehicle {
   id: string
   code: string
   licensePlate: string
+  /** Free text such as "รถกระบะ" / "รถ 6 ล้อ" (required by the API, D-26) */
+  vehicleType: string
   capacityKg: number
   status: VehicleStatus
 }

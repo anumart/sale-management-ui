@@ -86,6 +86,25 @@ const NO_SALES_STORE_CUSTOMERS_SYNTAX = [
   },
 ]
 
+// R4, R5 (ใบงาน C5): the vehicle and vehicle-route pages read vehicles / routes / stops through React Query only.
+// logistics' store.ts / mockData.ts stay (mock database + run sheets / delivery sheets / day load not migrated yet),
+// so the rule covers the migrated files only, not the whole folder.
+const NO_LOGISTICS_STORE_PATTERN = {
+  group: [
+    './store',
+    './mockData',
+    './deliveryStore',
+    '@/features/logistics/store',
+    '@/features/logistics/mockData',
+    '@/features/logistics/deliveryStore',
+    '@/features/*/store',
+    '@/features/*/mockData',
+    '../*/store',
+    '../*/mockData',
+  ],
+  message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C5): ไฟล์รถ/เส้นทางรถที่ย้ายแล้วห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
+}
+
 const NO_FETCH_AND_XHR_SYNTAX = [
   {
     selector: 'CallExpression[callee.name="fetch"]',
@@ -269,6 +288,28 @@ export default tseslint.config(
         {
           paths: [NO_AXIOS_PATH],
           patterns: [NO_MOCKS_PATTERN, NO_SALES_STORE_PATTERN],
+        },
+      ],
+    },
+  },
+  // Migrated part (ใบงาน C5): vehicle / vehicle route / stop files must not read the mock store/mockData
+  {
+    files: [
+      'src/features/logistics/api.ts',
+      'src/features/logistics/mappers.ts',
+      'src/features/logistics/mappers.test.ts',
+      'src/features/logistics/vehicles.test.tsx',
+      'src/features/logistics/VehiclesListPage.tsx',
+      'src/features/logistics/AddVehicleModal.tsx',
+      'src/features/logistics/VehicleRoutesPage.tsx',
+      'src/features/logistics/AddRouteModal.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN, NO_LOGISTICS_STORE_PATTERN],
         },
       ],
     },

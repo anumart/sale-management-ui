@@ -1,4 +1,4 @@
-const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog', 'procurement', 'sales'] as const
+const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog', 'procurement', 'sales', 'logistics'] as const
 
 export type ApiGroup = (typeof KNOWN_API_GROUPS)[number]
 
@@ -21,6 +21,15 @@ const PROCUREMENT_ROOTS = ['/suppliers', '/supplier-routes'] as const
  * Real mode needs `catalog` switched on too: sku-maps reference finished-good GUIDs from the catalog API.
  */
 const SALES_ROOTS = ['/customers', '/consignment-routes'] as const
+
+/**
+ * Path roots owned by the logistics group (ใบงาน C5): vehicles and vehicle routes (with their stops) only.
+ * Never use the bare prefix `/vehicle`: it would also catch `/vehicle-run-sheets/*`, which stays mock together with
+ * `/delivery-sheets/*`, `/logistics/day-load` and `/me/jobs`.
+ * Real mode needs `procurement` switched on too: stops point at supplier-route GUIDs and their names are read through
+ * the supplier API (there is no list of every supplier route, จ-1).
+ */
+const LOGISTICS_ROOTS = ['/vehicles', '/vehicle-routes'] as const
 
 /** Parses comma-separated VITE_REAL_API value into a set of known API groups. */
 export function parseRealApiGroups(raw?: string): Set<ApiGroup> {
@@ -61,6 +70,8 @@ export function matchApiGroup(url?: string): ApiGroup | null {
   if (PROCUREMENT_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'procurement'
   // sales: /customers/* (incl. sku-maps) and /consignment-routes/* (not orders, estimates or visits)
   if (SALES_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'sales'
+  // logistics: /vehicles/* and /vehicle-routes/* incl. stops (not run sheets, delivery sheets or day load)
+  if (LOGISTICS_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'logistics'
   return null
 }
 

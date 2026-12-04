@@ -130,6 +130,37 @@ describe('matchApiGroup', () => {
     expect(shouldUseRealApi('/customer-orders', { useMock: true, realApiGroups: salesOnly })).toBe(false)
     expect(shouldUseRealApi('/consignment-estimates', { useMock: true, realApiGroups: salesOnly })).toBe(false)
   })
+
+  it('matches logistics group for vehicles and vehicle routes only (ใบงาน C5)', () => {
+    expect([...parseRealApiGroups('procurement, Logistics')]).toEqual(['procurement', 'logistics'])
+    expect(matchApiGroup('/vehicles')).toBe('logistics')
+    expect(matchApiGroup('/vehicles?search=VH&isActive=true&page=1')).toBe('logistics')
+    expect(matchApiGroup('/vehicles/abc')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes?isActive=true&runsOn=1')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes/abc')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes/abc/stops')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes/abc/stops/reorder')).toBe('logistics')
+    expect(matchApiGroup('/vehicle-routes/abc/stops/st-1')).toBe('logistics')
+    expect(matchApiGroup('/api/vehicles/abc')).toBe('logistics')
+
+    // Run sheets, delivery sheets, day load and driver jobs stay mock
+    expect(matchApiGroup('/vehicle-run-sheets')).toBeNull()
+    expect(matchApiGroup('/vehicle-run-sheets/generate')).toBeNull()
+    expect(matchApiGroup('/vehicle-run-sheets/abc/stops/st-1/save-receipt')).toBeNull()
+    expect(matchApiGroup('/delivery-sheets')).toBeNull()
+    expect(matchApiGroup('/delivery-sheets/abc/print')).toBeNull()
+    expect(matchApiGroup('/logistics/day-load')).toBeNull()
+    expect(matchApiGroup('/me/jobs')).toBeNull()
+    expect(matchApiGroup('/vehicle')).toBeNull()
+    expect(matchApiGroup('/vehiclesx')).toBeNull()
+    expect(matchApiGroup('/vehicle-routesx')).toBeNull()
+
+    const logisticsOnly = parseRealApiGroups('logistics')
+    expect(shouldUseRealApi('/vehicle-routes/abc/stops/reorder', { useMock: true, realApiGroups: logisticsOnly })).toBe(true)
+    expect(shouldUseRealApi('/vehicle-run-sheets', { useMock: true, realApiGroups: logisticsOnly })).toBe(false)
+    expect(shouldUseRealApi('/suppliers', { useMock: true, realApiGroups: logisticsOnly })).toBe(false)
+  })
 })
 
 describe('shouldUseRealApi', () => {

@@ -25,6 +25,11 @@ type PagedResultOfCustomerDto = components['schemas']['PagedResultOfCustomerDto'
 type SkuMapDto = components['schemas']['SkuMapDto']
 type ConsignmentRouteDto = components['schemas']['ConsignmentRouteDto']
 type PagedResultOfConsignmentRouteDto = components['schemas']['PagedResultOfConsignmentRouteDto']
+type VehicleDto = components['schemas']['VehicleDto']
+type PagedResultOfVehicleDto = components['schemas']['PagedResultOfVehicleDto']
+type VehicleRouteStopDto = components['schemas']['VehicleRouteStopDto']
+type VehicleRouteDto = components['schemas']['VehicleRouteDto']
+type PagedResultOfVehicleRouteDto = components['schemas']['PagedResultOfVehicleRouteDto']
 
 /** User DTO schema aligned with src/api/openapi.json (id uses z.string() for mock seed compatibility). */
 export const userDtoSchema = z.object({
@@ -301,6 +306,39 @@ export const consignmentRouteDtoSchema = z.object({
 })
 export const pagedConsignmentRoutesSchema = paged(consignmentRouteDtoSchema)
 
+/* ---------- Logistics master data (API.md §5.1/§5.2, ใบงาน C5) ---------- */
+
+/** id uses z.string() (not uuid): the mock seed keeps `v-1` / `vr-1` / `st-1` until the master-data cutover (D-01). */
+export const vehicleDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  licensePlate: z.string(),
+  vehicleType: z.string(),
+  capacityKg: decimal,
+  isActive: z.boolean(),
+  createdAt: z.string(),
+})
+export const pagedVehiclesSchema = paged(vehicleDtoSchema)
+
+export const vehicleRouteStopDtoSchema = z.object({
+  id: z.string(),
+  sequence: int32,
+  supplierRouteId: z.string(),
+})
+export const vehicleRouteStopListSchema = z.array(vehicleRouteStopDtoSchema)
+
+/** runDays are 1-7 (1 = Monday, D-03); the stops come embedded in the route. */
+export const vehicleRouteDtoSchema = z.object({
+  id: z.string(),
+  routeName: z.string(),
+  routeDescription: z.string().nullable(),
+  runDays: z.array(int32.min(1).max(7)),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  stops: vehicleRouteStopListSchema,
+})
+export const pagedVehicleRoutesSchema = paged(vehicleRouteDtoSchema)
+
 // Compile-time checks ensuring schema outputs match generated OpenAPI types
 type AssertAssignable<T, U extends T> = [T, U]
 type _SchemaContractChecks = [
@@ -328,6 +366,11 @@ type _SchemaContractChecks = [
   AssertAssignable<PagedResultOfCustomerDto, z.output<typeof pagedCustomersSchema>>,
   AssertAssignable<ConsignmentRouteDto, z.output<typeof consignmentRouteDtoSchema>>,
   AssertAssignable<PagedResultOfConsignmentRouteDto, z.output<typeof pagedConsignmentRoutesSchema>>,
+  AssertAssignable<VehicleDto, z.output<typeof vehicleDtoSchema>>,
+  AssertAssignable<PagedResultOfVehicleDto, z.output<typeof pagedVehiclesSchema>>,
+  AssertAssignable<VehicleRouteStopDto, z.output<typeof vehicleRouteStopDtoSchema>>,
+  AssertAssignable<VehicleRouteDto, z.output<typeof vehicleRouteDtoSchema>>,
+  AssertAssignable<PagedResultOfVehicleRouteDto, z.output<typeof pagedVehicleRoutesSchema>>,
 ]
 export type SchemaContractChecks = _SchemaContractChecks
 
@@ -340,7 +383,9 @@ export interface ResponseValidatorEntry {
 /**
  * Registry mapping (HTTP method + path pattern) to its Zod response schema (R23).
  * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions),
- * suppliers (suppliers, supplier routes, supplier raw materials), sales master data (customers, sku-maps, consignment routes).
+ * suppliers (suppliers, supplier routes, supplier raw materials), sales master data (customers, sku-maps, consignment routes),
+ * logistics master data (vehicles, vehicle routes and their stops).
+ * The first match wins, so a literal segment (`/stops/reorder`) must come before the `:param` it would also match (`/stops/:stopId`).
  */
 export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/auth/login', schema: loginResponseSchema },
@@ -389,6 +434,20 @@ export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/consignment-routes', schema: consignmentRouteDtoSchema },
   { method: 'GET', pattern: '/consignment-routes/:id', schema: consignmentRouteDtoSchema },
   { method: 'PUT', pattern: '/consignment-routes/:id', schema: consignmentRouteDtoSchema },
+
+  { method: 'GET', pattern: '/vehicles', schema: pagedVehiclesSchema },
+  { method: 'POST', pattern: '/vehicles', schema: vehicleDtoSchema },
+  { method: 'GET', pattern: '/vehicles/:id', schema: vehicleDtoSchema },
+  { method: 'PUT', pattern: '/vehicles/:id', schema: vehicleDtoSchema },
+  { method: 'GET', pattern: '/vehicle-routes', schema: pagedVehicleRoutesSchema },
+  { method: 'POST', pattern: '/vehicle-routes', schema: vehicleRouteDtoSchema },
+  { method: 'GET', pattern: '/vehicle-routes/:routeId', schema: vehicleRouteDtoSchema },
+  { method: 'PUT', pattern: '/vehicle-routes/:routeId', schema: vehicleRouteDtoSchema },
+  { method: 'GET', pattern: '/vehicle-routes/:routeId/stops', schema: vehicleRouteStopListSchema },
+  { method: 'POST', pattern: '/vehicle-routes/:routeId/stops', schema: vehicleRouteStopDtoSchema },
+  // reorder answers the whole list: keep it before `/stops/:stopId` (which answers one stop)
+  { method: 'PUT', pattern: '/vehicle-routes/:routeId/stops/reorder', schema: vehicleRouteStopListSchema },
+  { method: 'PUT', pattern: '/vehicle-routes/:routeId/stops/:stopId', schema: vehicleRouteStopDtoSchema },
 ]
 
 /** Normalizes a request URL to a path like "/users" without origin, query string, or "/api" prefix. */

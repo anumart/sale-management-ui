@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { IconMapPin } from '@/components/icons'
-import { Button, Checkbox, Modal, TextField } from '@/components/ui'
+import { Alert, Button, Checkbox, Modal, TextField } from '@/components/ui'
+import { toCatalogFormError } from '@/features/catalog/utils'
 import { toast } from '@/stores/toastStore'
-import { useLogisticsStore } from './store'
+import { useCreateVehicleRoute, useUpdateVehicleRoute, vehicleRouteKeys } from './api'
+import type { VehicleRouteInput } from './mappers'
 import { dayLabel, daysOfWeek, type DayOfWeek, type VehicleRoute } from './types'
 
 export interface AddRouteModalProps {
@@ -13,10 +16,15 @@ export interface AddRouteModalProps {
 }
 
 const weekdays: DayOfWeek[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+const formKeySet = new Set(['routeName', 'routeDescription', 'runDays'])
 
 export function AddRouteModal({ open, onClose, route }: AddRouteModalProps) {
-  const addVehicleRoute = useLogisticsStore((s) => s.addVehicleRoute)
-  const updateVehicleRoute = useLogisticsStore((s) => s.updateVehicleRoute)
+  const queryClient = useQueryClient()
+  const createRoute = useCreateVehicleRoute()
+  const updateRoute = useUpdateVehicleRoute()
+  const saving = createRoute.isPending || updateRoute.isPending
+  const [failure, setFailure] = useState('')
+  const [descriptionError, setDescriptionError] = useState('')
   const [routeName, setRouteName] = useState('')
   const [description, setDescription] = useState('')
   const [runDays, setRunDays] = useState<DayOfWeek[]>(weekdays)
@@ -30,6 +38,8 @@ export function AddRouteModal({ open, onClose, route }: AddRouteModalProps) {
     setRunDays(route?.runDays ?? weekdays)
     setError('')
     setDaysError('')
+    setDescriptionError('')
+    setFailure('')
   }, [open, route])
 
   const handleClose = onClose
@@ -39,15 +49,27 @@ export function AddRouteModal({ open, onClose, route }: AddRouteModalProps) {
     setRunDays((days) => daysOfWeek.filter((d) => (d === day ? !days.includes(d) : days.includes(d))))
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return
+    setFailure('')
     if (!routeName.trim()) setError('กรุณากรอกชื่อเส้นทาง')
     if (runDays.length === 0) setDaysError('เลือกวันวิ่งอย่างน้อย 1 วัน')
     if (!routeName.trim() || runDays.length === 0) return
-    const fields = { routeName: routeName.trim(), description: description.trim() || undefined, runDays }
-    if (route) updateVehicleRoute(route.id, fields)
-    else addVehicleRoute({ id: `vr-${Date.now()}`, ...fields, isActive: true, stops: [] })
-    toast.success(route ? `บันทึกเส้นทาง "${fields.routeName}" แล้ว` : `สร้างเส้นทาง "${fields.routeName}" แล้ว เพิ่มจุดจอดต่อได้เลย`)
-    handleClose()
+    // isActive is part of every PUT: keep the route's current status
+    const input: VehicleRouteInput = { routeName: routeName.trim(), description: description.trim() || undefined, runDays, isActive: route?.isActive ?? true }
+    try {
+      if (route) await updateRoute.mutateAsync({ id: route.id, input })
+      else await createRoute.mutateAsync(input)
+      toast.success(route ? `บันทึกเส้นทาง "${input.routeName}" แล้ว` : `สร้างเส้นทาง "${input.routeName}" แล้ว เพิ่มจุดจอดต่อได้เลย`)
+      handleClose()
+    } catch (err) {
+      const failed = toCatalogFormError<'routeName' | 'routeDescription' | 'runDays'>(err, formKeySet)
+      if (failed.fieldErrors.routeName) setError(failed.fieldErrors.routeName)
+      if (failed.fieldErrors.runDays) setDaysError(failed.fieldErrors.runDays)
+      if (failed.fieldErrors.routeDescription) setDescriptionError(failed.fieldErrors.routeDescription)
+      setFailure(failed.failure)
+      if (failed.conflict) void queryClient.invalidateQueries({ queryKey: vehicleRouteKeys.all })
+    }
   }
 
   return (
@@ -59,17 +81,21 @@ export function AddRouteModal({ open, onClose, route }: AddRouteModalProps) {
       icon={<IconMapPin />}
       footer={
         <>
-          <Button variant="outline" onClick={handleClose}>
+          <Button variant="outline" onClick={handleClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>{route ? 'บันทึก' : 'สร้างเส้นทาง'}</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            {route ? 'บันทึก' : 'สร้างเส้นทาง'}
+          </Button>
         </>
       }
     >
+      {failure && <Alert tone="danger" title={failure} className="mb-4" />}
       <div className="flex flex-col gap-4">
         <TextField
           label="ชื่อเส้นทาง"
           required
+          maxLength={200}
           placeholder="เส้นทาง A (วนเหนือ)"
           value={routeName}
           onChange={(e) => {
@@ -78,7 +104,17 @@ export function AddRouteModal({ open, onClose, route }: AddRouteModalProps) {
           }}
           error={error}
         />
-        <TextField label="คำอธิบาย" placeholder="สวนโซนนครปฐม ออกเช้า" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <TextField
+          label="คำอธิบาย"
+          maxLength={500}
+          placeholder="สวนโซนนครปฐม ออกเช้า"
+          value={description}
+          onChange={(e) => {
+            setDescription(e.target.value)
+            setDescriptionError('')
+          }}
+          error={descriptionError}
+        />
         <div>
           <p className="mb-2 text-control font-medium text-ink-2">วันที่วิ่ง</p>
           <div className="flex flex-wrap gap-3">

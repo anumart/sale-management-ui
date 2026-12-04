@@ -14,7 +14,7 @@ import { logAudit } from '@/features/audit/store'
 import { useCatalogStore } from '@/features/catalog/store'
 import { useDeliveryStore } from '@/features/logistics/deliveryStore'
 import { useLogisticsStore } from '@/features/logistics/store'
-import { daysOfWeek } from '@/features/logistics/types'
+import { daysOfWeek, type RouteStop, type Vehicle, type VehicleRoute } from '@/features/logistics/types'
 import { getSupplierOffers, useProcurementStore } from '@/features/procurement/store'
 import type {
   BomItem,
@@ -863,6 +863,126 @@ const buildStops = (customerIds: string[]) => customerIds.map((customerId, i) =>
 const routeCodeInUse = (code: string, exceptId?: string) => useConsignmentStore.getState().routes.some((r) => r.code === code && r.id !== exceptId)
 
 
+/* ---------- Logistics master data mock (API.md §5.1/§5.2, ใบงาน C5) ----------
+ * Vehicles and vehicle routes live in features/logistics/store (kept as the mock database and for run sheets /
+ * delivery sheets / day load that are not migrated yet). Same shapes, messages and 409 rules as the real API
+ * (VehicleHandlers, VehicleRouteHandlers, LogisticsUsageChecker). No driver fields anywhere (D-04).
+ */
+const findVehicle = (id: string) => useLogisticsStore.getState().vehicles.find((v) => v.id === id)
+const findVehicleRoute = (id: string) => useLogisticsStore.getState().vehicleRoutes.find((r) => r.id === id)
+const bySequence = (a: RouteStop, b: RouteStop) => a.sequence - b.sequence
+
+const toVehicleDto = (v: Vehicle) => ({
+  id: v.id,
+  code: v.code,
+  licensePlate: v.licensePlate,
+  vehicleType: v.vehicleType,
+  capacityKg: v.capacityKg,
+  isActive: v.status === 'active',
+  createdAt: createdAtOf(v.id),
+})
+
+const toVehicleRouteStopDto = (s: RouteStop) => ({ id: s.id, sequence: s.sequence, supplierRouteId: s.pickupPointId })
+
+const toVehicleRouteDto = (r: VehicleRoute) => ({
+  id: r.id,
+  routeName: r.routeName,
+  routeDescription: r.description ?? null,
+  runDays: daysOfWeek.filter((d) => r.runDays.includes(d)).map((d) => daysOfWeek.indexOf(d) + 1),
+  isActive: r.isActive,
+  createdAt: createdAtOf(r.id),
+  stops: [...r.stops].sort(bySequence).map(toVehicleRouteStopDto),
+})
+
+/** Same rules and messages as the API's VehicleRequestValidator. */
+function readVehicleRequest(body: unknown): Omit<Vehicle, 'id'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.code, 'Code', 'กรอกรหัสรถ')
+  requireText(details, b.licensePlate, 'LicensePlate', 'กรอกป้ายทะเบียน')
+  requireText(details, b.vehicleType, 'VehicleType', 'กรอกประเภทรถ')
+  const capacityKg = Number(b.capacityKg)
+  if (!Number.isFinite(capacityKg) || capacityKg <= 0) details.push({ field: 'CapacityKg', message: 'น้ำหนักบรรทุกต้องมากกว่า 0' })
+  if (details.length) catalogValidation(details)
+  return {
+    code: textParam(b.code),
+    licensePlate: textParam(b.licensePlate),
+    vehicleType: textParam(b.vehicleType),
+    capacityKg,
+    status: b.isActive === true ? 'active' : 'inactive',
+  }
+}
+
+/** Code first, then licence plate — the same order and messages as Create/UpdateVehicleHandler. */
+function checkVehicleUnique(fields: Omit<Vehicle, 'id'>, exceptId?: string) {
+  const others = useLogisticsStore.getState().vehicles.filter((v) => v.id !== exceptId)
+  if (others.some((v) => v.code === fields.code)) throw new MockHttpError(409, 'รหัสรถนี้มีอยู่แล้ว', 'CONFLICT')
+  if (others.some((v) => v.licensePlate === fields.licensePlate)) throw new MockHttpError(409, 'ป้ายทะเบียนนี้มีอยู่แล้ว', 'CONFLICT')
+}
+
+/** Reasons a vehicle cannot be deleted — the API's usage checker (run sheets, delivery sheets) on the mock stores. */
+function vehicleReferences(id: string): string[] {
+  const references: string[] = []
+  const runSheetCount = useLogisticsStore.getState().runSheets.filter((r) => r.vehicleId === id).length
+  if (runSheetCount > 0) references.push(`ถูกอ้างในใบวิ่งรถ ${runSheetCount} ใบ`)
+  const deliverySheetCount = useDeliveryStore.getState().sheets.filter((s) => s.vehicleId === id).length
+  if (deliverySheetCount > 0) references.push(`ถูกอ้างในใบส่งของ ${deliverySheetCount} ใบ`)
+  return references
+}
+
+const requireVehicle = (id: string) => {
+  const vehicle = findVehicle(id)
+  if (!vehicle) throw new MockHttpError(404, 'ไม่พบรถ', 'NOT_FOUND')
+  return vehicle
+}
+
+const requireVehicleRoute = (id: string) => {
+  const route = findVehicleRoute(id)
+  if (!route) throw new MockHttpError(404, 'ไม่พบเส้นทางรถ', 'NOT_FOUND')
+  return route
+}
+
+/** Same rules and messages as the API's VehicleRouteRequestValidator; days are stored Monday-first without repeats. */
+function readVehicleRouteRequest(body: unknown): Omit<VehicleRoute, 'id' | 'stops'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.routeName, 'RouteName', 'กรอกชื่อเส้นทาง')
+  const days = Array.isArray(b.runDays) ? (b.runDays as unknown[]).map(Number) : []
+  if (days.length === 0) details.push({ field: 'RunDays', message: 'เลือกวันวิ่งอย่างน้อย 1 วัน' })
+  if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) details.push({ field: 'RunDays', message: 'วันวิ่งต้องเป็น 1-7 (1=จันทร์)' })
+  if (new Set(days).size !== days.length) details.push({ field: 'RunDays', message: 'วันวิ่งห้ามซ้ำ' })
+  if (details.length) catalogValidation(details)
+  return {
+    routeName: textParam(b.routeName),
+    description: optText(b.routeDescription),
+    runDays: daysOfWeek.filter((_, i) => days.includes(i + 1)),
+    isActive: b.isActive === true,
+  }
+}
+
+/** POST/PUT stop: sequence taken (409) -> pickup point missing (400) -> pickup point inactive (409), like the API. */
+function readStopRequest(route: VehicleRoute, body: unknown, exceptStopId?: string): Omit<RouteStop, 'id'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const sequence = Number(b.sequence)
+  if (!Number.isInteger(sequence)) catalogValidation([{ field: 'Sequence', message: 'ลำดับจุดแวะต้องเป็นจำนวนเต็ม' }])
+  if (route.stops.some((s) => s.sequence === sequence && s.id !== exceptStopId)) throw new MockHttpError(409, 'ลำดับจุดแวะนี้มีอยู่แล้ว', 'CONFLICT')
+  const pickupPoint = findSupplierRoute(textParam(b.supplierRouteId))
+  if (!pickupPoint) catalogValidation([{ field: 'SupplierRouteId', message: 'ไม่พบจุดรับที่เลือก' }])
+  if (!pickupPoint.isActive) throw new MockHttpError(409, 'จุดรับนี้ปิดการใช้งานอยู่', 'CONFLICT')
+  return { sequence, pickupPointId: pickupPoint.id }
+}
+
+const requireRouteStop = (route: VehicleRoute, stopId: string) => {
+  const stop = route.stops.find((s) => s.id === stopId)
+  if (!stop) throw new MockHttpError(404, 'ไม่พบจุดแวะ', 'NOT_FOUND')
+  return stop
+}
+
+/** Writes a route's stops back into the mock store. */
+function saveRouteStops(routeId: string, stops: RouteStop[]) {
+  useLogisticsStore.setState((state) => ({ vehicleRoutes: state.vehicleRoutes.map((r) => (r.id === routeId ? { ...r, stops } : r)) }))
+}
+
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
   'GET /me': () => toMe(currentUser()),
@@ -1500,6 +1620,136 @@ export const handlers: Record<string, Handler> = {
     const route: ConsignmentRoute = { id: current.id, createdAt: current.createdAt, ...fields, stops: buildStops(customerIds) }
     useConsignmentStore.getState().saveRoute(route)
     return toConsignmentRouteDto(route)
+  },
+
+  'GET /vehicles': ({ query }) => {
+    requireCatalogEditor()
+    // Same fields as the API search: code, licence plate, vehicle type; ordered by code
+    const search = textParam(query.search).toLowerCase()
+    const isActive = boolParam(query.isActive)
+    const rows = useLogisticsStore
+      .getState()
+      .vehicles.filter(
+        (v) => (!search || containsText(search, v.code, v.licensePlate, v.vehicleType)) && (isActive === undefined || (v.status === 'active') === isActive),
+      )
+      .sort((a, b) => ordinal(a.code, b.code))
+    return pageOf(rows, query, toVehicleDto)
+  },
+  'GET /vehicles/:id': ({ params }) => {
+    requireCatalogEditor()
+    return toVehicleDto(requireVehicle(params.id))
+  },
+  'POST /vehicles': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readVehicleRequest(body)
+    checkVehicleUnique(fields)
+    const vehicle: Vehicle = { id: newCatalogId(), ...fields }
+    catalogCreatedAt.set(vehicle.id, new Date().toISOString())
+    useLogisticsStore.setState((state) => ({ vehicles: [...state.vehicles, vehicle] }))
+    return toVehicleDto(vehicle)
+  },
+  'PUT /vehicles/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = requireVehicle(params.id)
+    const fields = readVehicleRequest(body)
+    checkVehicleUnique(fields, current.id)
+    const vehicle: Vehicle = { id: current.id, ...fields }
+    useLogisticsStore.setState((state) => ({ vehicles: state.vehicles.map((v) => (v.id === vehicle.id ? vehicle : v)) }))
+    return toVehicleDto(vehicle)
+  },
+  'DELETE /vehicles/:id': ({ params }) => {
+    requireCatalogEditor()
+    requireVehicle(params.id)
+    const references = vehicleReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    useLogisticsStore.setState((state) => ({ vehicles: state.vehicles.filter((v) => v.id !== params.id) }))
+    return {}
+  },
+
+  'GET /vehicle-routes': ({ query }) => {
+    requireCatalogEditor()
+    const isActive = boolParam(query.isActive)
+    const runsOnText = textParam(query.runsOn)
+    const runsOn = runsOnText ? Number(runsOnText) : undefined
+    if (runsOn !== undefined && !(Number.isInteger(runsOn) && runsOn >= 1 && runsOn <= 7)) {
+      catalogValidation([{ field: 'runsOn', message: 'runsOn ต้องเป็น 1-7 (1=จันทร์)' }])
+    }
+    const rows = useLogisticsStore
+      .getState()
+      .vehicleRoutes.filter(
+        (r) => (isActive === undefined || r.isActive === isActive) && (runsOn === undefined || r.runDays.includes(daysOfWeek[runsOn - 1])),
+      )
+      .sort((a, b) => ordinal(a.routeName, b.routeName))
+    return pageOf(rows, query, toVehicleRouteDto)
+  },
+  'GET /vehicle-routes/:routeId': ({ params }) => {
+    requireCatalogEditor()
+    return toVehicleRouteDto(requireVehicleRoute(params.routeId))
+  },
+  'POST /vehicle-routes': ({ body }) => {
+    requireCatalogEditor()
+    const route: VehicleRoute = { id: newCatalogId(), ...readVehicleRouteRequest(body), stops: [] }
+    catalogCreatedAt.set(route.id, new Date().toISOString())
+    useLogisticsStore.setState((state) => ({ vehicleRoutes: [...state.vehicleRoutes, route] }))
+    return toVehicleRouteDto(route)
+  },
+  // Replaces the route fields only (stops have their own endpoints); there is no DELETE (deactivate with isActive=false)
+  'PUT /vehicle-routes/:routeId': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = requireVehicleRoute(params.routeId)
+    const route: VehicleRoute = { id: current.id, ...readVehicleRouteRequest(body), stops: current.stops }
+    useLogisticsStore.setState((state) => ({ vehicleRoutes: state.vehicleRoutes.map((r) => (r.id === route.id ? route : r)) }))
+    return toVehicleRouteDto(route)
+  },
+  'GET /vehicle-routes/:routeId/stops': ({ params }) => {
+    requireCatalogEditor()
+    return [...requireVehicleRoute(params.routeId).stops].sort(bySequence).map(toVehicleRouteStopDto)
+  },
+  'POST /vehicle-routes/:routeId/stops': ({ params, body }) => {
+    requireCatalogEditor()
+    const route = requireVehicleRoute(params.routeId)
+    const stop: RouteStop = { id: newCatalogId(), ...readStopRequest(route, body) }
+    saveRouteStops(route.id, [...route.stops, stop])
+    return toVehicleRouteStopDto(stop)
+  },
+  // Must stay before 'PUT …/stops/:stopId': the adapter takes the first pattern that matches and `:stopId` also matches "reorder"
+  'PUT /vehicle-routes/:routeId/stops/reorder': ({ params, body }) => {
+    requireCatalogEditor()
+    const route = findVehicleRoute(params.routeId)
+    if (!route || route.stops.length === 0) throw new MockHttpError(404, 'ไม่พบเส้นทางรถหรือยังไม่มีจุดแวะ', 'NOT_FOUND')
+    const b = (body ?? {}) as Record<string, unknown>
+    const items = (Array.isArray(b.stops) ? (b.stops as Record<string, unknown>[]) : []).map((i) => ({ id: textParam(i?.id), sequence: Number(i?.sequence) }))
+    const stopIds = new Set(route.stops.map((s) => s.id))
+    if (new Set(items.map((i) => i.id)).size !== items.length || !items.every((i) => stopIds.has(i.id))) {
+      catalogValidation([{ field: 'stops', message: 'รายการ reorder ต้องเป็นจุดแวะของเส้นทางนี้ทั้งหมด ไม่ซ้ำ' }])
+    }
+    if (new Set(items.map((i) => i.sequence)).size !== items.length || items.some((i) => !Number.isInteger(i.sequence) || i.sequence < 1)) {
+      catalogValidation([{ field: 'stops', message: 'ลำดับใหม่ต้องมากกว่า 0 และห้ามซ้ำ' }])
+    }
+    if (items.length !== route.stops.length) catalogValidation([{ field: 'stops', message: 'ต้องส่งจุดแวะครบทุกจุดของเส้นทาง' }])
+    const target = new Map(items.map((i) => [i.id, i.sequence]))
+    const stops = route.stops.map((s) => ({ ...s, sequence: target.get(s.id)! })).sort(bySequence)
+    saveRouteStops(route.id, stops)
+    return stops.map(toVehicleRouteStopDto)
+  },
+  'PUT /vehicle-routes/:routeId/stops/:stopId': ({ params, body }) => {
+    requireCatalogEditor()
+    // Like the API (stop looked up by stop id and route id together), an unknown route is "stop not found"
+    const route = findVehicleRoute(params.routeId)
+    if (!route) throw new MockHttpError(404, 'ไม่พบจุดแวะ', 'NOT_FOUND')
+    const current = requireRouteStop(route, params.stopId)
+    const stop: RouteStop = { id: current.id, ...readStopRequest(route, body, current.id) }
+    saveRouteStops(route.id, route.stops.map((s) => (s.id === stop.id ? stop : s)))
+    return toVehicleRouteStopDto(stop)
+  },
+  // The API does not renumber the remaining stops
+  'DELETE /vehicle-routes/:routeId/stops/:stopId': ({ params }) => {
+    requireCatalogEditor()
+    const route = findVehicleRoute(params.routeId)
+    if (!route) throw new MockHttpError(404, 'ไม่พบจุดแวะ', 'NOT_FOUND')
+    requireRouteStop(route, params.stopId)
+    saveRouteStops(route.id, route.stops.filter((s) => s.id !== params.stopId))
+    return {}
   },
 
   'GET /properties': ({ query }): Paged<Property> => {
