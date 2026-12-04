@@ -3516,8 +3516,6 @@ export interface components {
             vehicleType: string;
             /** Format: double */
             capacityKg: number | string;
-            driverName: null | string;
-            driverPhone: null | string;
             isActive: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -3528,8 +3526,6 @@ export interface components {
             vehicleType: string;
             /** Format: double */
             capacityKg: number | string;
-            driverName: null | string;
-            driverPhone: null | string;
             isActive: boolean;
         };
         VehicleRouteDto: {

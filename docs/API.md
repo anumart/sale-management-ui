@@ -305,9 +305,8 @@ GET    /vehicles/{id}
 POST   /vehicles
   Body: { code, licensePlate, vehicleType, capacityKg, isActive }
   // รถไม่มีคนขับประจำ (D-04, 2026-12-01) คนขับเลือกจากบัญชีผู้ใช้ตอนออกใบ
-  // โค้ด API ตอนนี้ยังรับ driverName?/driverPhone? จะลบในรอบสลับข้อมูลหลัก
   // UI ใช้ status: 'active'|'inactive' เดิม -> API ใช้ isActive (UI ต้องปรับตอนต่อ backend)
-  409: duplicate code
+  409: duplicate code / licensePlate ซ้ำ / รถถูกอ้างอยู่
 PUT    /vehicles/{id}
   Body: เหมือน POST
 DELETE /vehicles/{id}
