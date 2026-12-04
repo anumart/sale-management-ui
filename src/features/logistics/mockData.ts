@@ -26,9 +26,9 @@ export function pickupPointById(id: string): PickupPoint | undefined {
 }
 
 export const initialVehicles: Vehicle[] = [
-  { id: 'v-1', code: 'VH-001', licensePlate: '1กข-1234 กรุงเทพฯ', capacityKg: 2000, status: 'active' },
-  { id: 'v-2', code: 'VH-002', licensePlate: '2ขค-5678 นครปฐม', capacityKg: 1500, status: 'active' },
-  { id: 'v-3', code: 'VH-003', licensePlate: '3คง-9012 กรุงเทพฯ', capacityKg: 3000, status: 'inactive' },
+  { id: 'v-1', code: 'VH-001', licensePlate: '1กข-1234 กรุงเทพฯ', vehicleType: 'รถกระบะตู้เย็น', capacityKg: 2000, status: 'active' },
+  { id: 'v-2', code: 'VH-002', licensePlate: '2ขค-5678 นครปฐม', vehicleType: 'รถกระบะ', capacityKg: 1500, status: 'active' },
+  { id: 'v-3', code: 'VH-003', licensePlate: '3คง-9012 กรุงเทพฯ', vehicleType: 'รถ 6 ล้อ', capacityKg: 3000, status: 'inactive' },
 ]
 
 export const initialVehicleRoutes: VehicleRoute[] = [
