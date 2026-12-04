@@ -75,10 +75,33 @@ describe('matchApiGroup', () => {
 
     expect(matchApiGroup('/raw-materials-stock')).toBeNull()
     expect(matchApiGroup('/categoriesx')).toBeNull()
-    expect(matchApiGroup('/suppliers/abc/raw-materials')).toBeNull()
+    expect(matchApiGroup('/suppliers/abc/raw-materials')).not.toBe('catalog')
     expect(matchApiGroup('/inventory/raw-materials')).toBeNull()
     expect(matchApiGroup('/finished-goods-batches')).toBeNull()
-    expect(matchApiGroup('/suppliers')).toBeNull()
+    expect(matchApiGroup('/suppliers')).not.toBe('catalog')
+  })
+
+  it('matches procurement group for suppliers and supplier routes only (ใบงาน C2)', () => {
+    expect([...parseRealApiGroups('catalog, Procurement')]).toEqual(['catalog', 'procurement'])
+    expect(matchApiGroup('/suppliers')).toBe('procurement')
+    expect(matchApiGroup('/suppliers?search=a&page=1')).toBe('procurement')
+    expect(matchApiGroup('/suppliers/abc')).toBe('procurement')
+    expect(matchApiGroup('/suppliers/abc/routes')).toBe('procurement')
+    expect(matchApiGroup('/suppliers/abc/raw-materials')).toBe('procurement')
+    expect(matchApiGroup('/suppliers/abc/raw-materials/rm-1')).toBe('procurement')
+    expect(matchApiGroup('/supplier-routes')).toBe('procurement')
+    expect(matchApiGroup('/supplier-routes/abc')).toBe('procurement')
+    expect(matchApiGroup('/api/suppliers/abc')).toBe('procurement')
+
+    // Transactions stay mock; the raw-material offers view belongs to catalog
+    expect(matchApiGroup('/purchase-plans')).toBeNull()
+    expect(matchApiGroup('/purchase-plans/abc/suppliers')).toBeNull()
+    expect(matchApiGroup('/purchase-plans/abc/suppliers/sup-1/lines')).toBeNull()
+    expect(matchApiGroup('/purchase-orders')).toBeNull()
+    expect(matchApiGroup('/purchase-orders/abc/cancel')).toBeNull()
+    expect(matchApiGroup('/raw-materials/abc/suppliers')).toBe('catalog')
+    expect(matchApiGroup('/suppliers-x')).toBeNull()
+    expect(matchApiGroup('/supplier-routesx')).toBeNull()
   })
 })
 

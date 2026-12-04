@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { IconBox } from '@/components/icons'
-import { Button, focusFirstInvalid, FormStatus, guardDiscard, Modal, Select, TextField } from '@/components/ui'
-import { useCatalogStore } from '@/features/catalog/store'
+import { Alert, Button, focusFirstInvalid, FormStatus, guardDiscard, Modal, Select, TextField } from '@/components/ui'
+import { useAllRawMaterials } from '@/features/catalog/api'
+import { toCatalogFormError } from '@/features/catalog/utils'
 import { toast } from '@/stores/toastStore'
-import { useProcurementStore } from './store'
+import { supplierKeys, useCreateSupplierOffer, useUpdateSupplierOffer } from './api'
 import type { SupplierRawMaterial } from './types'
 
 export interface SupplierMaterialModalProps {
@@ -12,18 +14,25 @@ export interface SupplierMaterialModalProps {
   supplierId: string
   /** Editing this offer; omit to add a new one */
   offer?: SupplierRawMaterial
+  /** The supplier's current offers: a raw material is offered at most once */
+  offers: SupplierRawMaterial[]
 }
 
 const emptyForm = { rawMaterialId: '', supplierUnit: '', unitsPerSupplierUnit: '', pricePerSupplierUnit: '' }
 const keys = Object.keys(emptyForm) as (keyof typeof emptyForm)[]
+const formKeySet = new Set<string>(keys)
 
-export function SupplierMaterialModal({ open, onClose, supplierId, offer }: SupplierMaterialModalProps) {
-  const rawMaterials = useCatalogStore((s) => s.rawMaterials)
-  const offers = useProcurementStore((s) => s.supplierMaterials)
-  const saveSupplierMaterial = useProcurementStore((s) => s.saveSupplierMaterial)
+export function SupplierMaterialModal({ open, onClose, supplierId, offer, offers }: SupplierMaterialModalProps) {
+  const queryClient = useQueryClient()
+  // Offers use catalog raw-material ids: real mode needs VITE_REAL_API=catalog,procurement together (ใบงาน C2 Q5)
+  const rawMaterials = useAllRawMaterials().data ?? []
+  const createOffer = useCreateSupplierOffer()
+  const updateOffer = useUpdateSupplierOffer()
+  const saving = createOffer.isPending || updateOffer.isPending
   const [form, setForm] = useState(emptyForm)
   const [initial, setInitial] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({})
+  const [failure, setFailure] = useState('')
 
   useEffect(() => {
     if (!open) return
@@ -38,6 +47,7 @@ export function SupplierMaterialModal({ open, onClose, supplierId, offer }: Supp
     setForm(next)
     setInitial(next)
     setErrors({})
+    setFailure('')
   }, [open, offer])
 
   const set = (key: keyof typeof emptyForm) => (value: string) => {
@@ -46,7 +56,7 @@ export function SupplierMaterialModal({ open, onClose, supplierId, offer }: Supp
   }
 
   // One entry per material: those already offered are left out
-  const taken = new Set(offers.filter((o) => o.supplierId === supplierId).map((o) => o.rawMaterialId))
+  const taken = new Set(offers.map((o) => o.rawMaterialId))
   const options = rawMaterials
     .filter((r) => r.id === offer?.rawMaterialId || (r.isActive && !taken.has(r.id)))
     .map((r) => ({ value: r.id, label: `${r.nameTh} (${r.unit})` }))
@@ -54,7 +64,9 @@ export function SupplierMaterialModal({ open, onClose, supplierId, offer }: Supp
 
   const requestClose = guardDiscard(keys.some((k) => form[k] !== initial[k]), onClose)
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return
+    setFailure('')
     const units = Number(form.unitsPerSupplierUnit)
     const price = Number(form.pricePerSupplierUnit)
     const next: typeof errors = {}
@@ -65,9 +77,22 @@ export function SupplierMaterialModal({ open, onClose, supplierId, offer }: Supp
     setErrors(next)
     if (Object.keys(next).length > 0) return focusFirstInvalid()
 
-    saveSupplierMaterial({ supplierId, rawMaterialId: form.rawMaterialId, supplierUnit: form.supplierUnit.trim(), unitsPerSupplierUnit: units, pricePerSupplierUnit: price })
-    toast.success(offer ? 'บันทึกราคาและหน่วยขายแล้ว' : 'เพิ่มวัตถุดิบที่ขายแล้ว')
-    onClose()
+    // Adding is POST, editing is PUT on the same raw material (a duplicate offer is a 409 from the API)
+    const input = { rawMaterialId: form.rawMaterialId, supplierUnit: form.supplierUnit.trim(), unitsPerSupplierUnit: units, pricePerSupplierUnit: price }
+    try {
+      if (offer) await updateOffer.mutateAsync({ supplierId, input })
+      else await createOffer.mutateAsync({ supplierId, input })
+      toast.success(offer ? 'บันทึกราคาและหน่วยขายแล้ว' : 'เพิ่มวัตถุดิบที่ขายแล้ว')
+      onClose()
+    } catch (err) {
+      const failed = toCatalogFormError<keyof typeof emptyForm>(err, formKeySet)
+      if (failed.hasFieldError) {
+        setErrors(failed.fieldErrors)
+        focusFirstInvalid()
+      }
+      setFailure(failed.failure)
+      if (failed.conflict) void queryClient.invalidateQueries({ queryKey: supplierKeys.all })
+    }
   }
 
   return (
@@ -80,13 +105,16 @@ export function SupplierMaterialModal({ open, onClose, supplierId, offer }: Supp
       footer={
         <>
           <FormStatus errorCount={Object.values(errors).filter(Boolean).length} />
-          <Button variant="soft" onClick={requestClose}>
+          <Button variant="soft" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>บันทึก</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            บันทึก
+          </Button>
         </>
       }
     >
+      {failure && <Alert tone="danger" title={failure} className="mb-4" />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Select
           label="วัตถุดิบ"
