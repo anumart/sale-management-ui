@@ -103,6 +103,33 @@ describe('matchApiGroup', () => {
     expect(matchApiGroup('/suppliers-x')).toBeNull()
     expect(matchApiGroup('/supplier-routesx')).toBeNull()
   })
+
+  it('matches sales group for customers, sku-maps and consignment routes only (ใบงาน C3)', () => {
+    expect([...parseRealApiGroups('catalog, Sales')]).toEqual(['catalog', 'sales'])
+    expect(matchApiGroup('/customers')).toBe('sales')
+    expect(matchApiGroup('/customers?search=a&type=direct&page=1')).toBe('sales')
+    expect(matchApiGroup('/customers/abc')).toBe('sales')
+    expect(matchApiGroup('/customers/abc/sku-maps')).toBe('sales')
+    expect(matchApiGroup('/customers/abc/sku-maps/A%2FB%20%231')).toBe('sales')
+    expect(matchApiGroup('/consignment-routes')).toBe('sales')
+    expect(matchApiGroup('/consignment-routes?runsOn=1')).toBe('sales')
+    expect(matchApiGroup('/consignment-routes/abc')).toBe('sales')
+    expect(matchApiGroup('/api/customers/abc')).toBe('sales')
+
+    // Sales transactions stay mock
+    expect(matchApiGroup('/customer-orders')).toBeNull()
+    expect(matchApiGroup('/customer-orders/abc/confirm')).toBeNull()
+    expect(matchApiGroup('/consignment-estimates')).toBeNull()
+    expect(matchApiGroup('/consignment-estimates/abc')).toBeNull()
+    expect(matchApiGroup('/consignment-visits')).toBeNull()
+    expect(matchApiGroup('/customersx')).toBeNull()
+    expect(matchApiGroup('/consignment-routesx')).toBeNull()
+
+    const salesOnly = parseRealApiGroups('sales')
+    expect(shouldUseRealApi('/customers/abc/sku-maps', { useMock: true, realApiGroups: salesOnly })).toBe(true)
+    expect(shouldUseRealApi('/customer-orders', { useMock: true, realApiGroups: salesOnly })).toBe(false)
+    expect(shouldUseRealApi('/consignment-estimates', { useMock: true, realApiGroups: salesOnly })).toBe(false)
+  })
 })
 
 describe('shouldUseRealApi', () => {

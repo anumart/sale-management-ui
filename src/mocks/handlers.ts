@@ -12,7 +12,9 @@ import { roles, type AppUser, type Role, type UserInput } from '@/features/users
 import { isLocked, normalizePhone } from '@/features/users/utils'
 import { logAudit } from '@/features/audit/store'
 import { useCatalogStore } from '@/features/catalog/store'
+import { useDeliveryStore } from '@/features/logistics/deliveryStore'
 import { useLogisticsStore } from '@/features/logistics/store'
+import { daysOfWeek } from '@/features/logistics/types'
 import { getSupplierOffers, useProcurementStore } from '@/features/procurement/store'
 import type {
   BomItem,
@@ -30,7 +32,9 @@ import type {
 } from '@/features/procurement/types'
 import { formatRouteAddress, individualDisplayName } from '@/features/procurement/utils'
 import { useProductionStore } from '@/features/production/store'
+import { useConsignmentStore } from '@/features/sales/consignmentStore'
 import { useSalesStore } from '@/features/sales/store'
+import type { ConsignmentRoute, Customer, ImportFormatProfile } from '@/features/sales/types'
 import { env } from '@/config/env'
 import { session } from '@/lib/session'
 import type { NewProperty, Property, PropertyQuery } from '@/features/properties/types'
@@ -648,6 +652,217 @@ const requireSupplierRoute = (id: string) => {
 
 const routeCodeTaken = (code: string, exceptId?: string) => useProcurementStore.getState().supplierRoutes.some((r) => r.routeCode === code && r.id !== exceptId)
 
+/* ---------- Sales master data mock (API.md §8.1/§10, ใบงาน C3) ----------
+ * Customers live in features/sales/store and routes in features/sales/consignmentStore (kept as the mock database and
+ * for orders / estimates / visits / logistics that are not migrated yet). Same shapes, messages and 409 rules as the
+ * real API (CustomerHandlers, SkuMapHandlers, ConsignmentRouteHandlers).
+ */
+type SkuMapRow = ImportFormatProfile['skuMap'][number]
+
+const findCustomer = (id: string) => useSalesStore.getState().customers.find((c) => c.id === id)
+const findConsignmentRoute = (id: string) => useConsignmentStore.getState().routes.find((r) => r.id === id)
+/** Ordinal order, like the API's ORDER BY on code / customer_sku */
+const ordinal = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+/**
+ * The store keeps a customer's SKU maps inside its import profile (the mock email import reads them there); the API
+ * keeps them in their own table. Maps of a customer without a profile wait here so the mock behaves like the API.
+ */
+const looseSkuMaps = new Map<string, SkuMapRow[]>()
+const skuMapsOf = (c: Customer): SkuMapRow[] => (c.importProfile ? c.importProfile.skuMap : (looseSkuMaps.get(c.id) ?? []))
+function saveSkuMaps(c: Customer, maps: SkuMapRow[]) {
+  if (c.importProfile) useSalesStore.getState().saveCustomer({ ...c, importProfile: { ...c.importProfile, skuMap: maps } })
+  else looseSkuMaps.set(c.id, maps)
+}
+
+const toSkuMapDto = (m: SkuMapRow) => ({ customerSku: m.customerSku, finishedGoodId: m.finishedGoodId })
+
+/** `skuMap` is filled only for GET /customers/{id} (null in list / create / update responses, like the API). */
+function toCustomerDto(c: Customer, withSkuMap = false) {
+  const p = c.importProfile
+  return {
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    nameEn: c.nameEn ?? null,
+    type: c.type,
+    chain: c.chain,
+    gpPercent: c.gpPercent,
+    contactPerson: c.contactPerson,
+    phone: c.phone,
+    email: c.email || null,
+    address: c.address,
+    addressEn: c.addressEn ?? null,
+    country: c.country ?? null,
+    isActive: c.isActive,
+    importProfile: p
+      ? {
+          senderEmail: p.senderEmail,
+          fileType: p.fileType,
+          headerRow: p.headerRow,
+          productColumn: p.productColumn,
+          quantityColumn: p.quantityColumn,
+          deliveryDateCell: p.deliveryDateCell,
+          skuMap: withSkuMap ? [...p.skuMap].sort((a, b) => ordinal(a.customerSku, b.customerSku)).map(toSkuMapDto) : null,
+        }
+      : null,
+    createdAt: c.createdAt ?? SEED_CREATED_AT,
+  }
+}
+
+const toConsignmentRouteDto = (r: ConsignmentRoute) => ({
+  id: r.id,
+  code: r.code,
+  name: r.name,
+  daysOfWeek: r.daysOfWeek.map((d) => daysOfWeek.indexOf(d) + 1).sort((a, b) => a - b),
+  isActive: r.isActive,
+  createdAt: r.createdAt ?? SEED_CREATED_AT,
+  stops: [...r.stops].sort((a, b) => a.sequence - b.sequence).map((s) => ({ id: s.id, sequence: s.sequence, customerId: s.customerId })),
+})
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/
+const nullIfEmpty = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
+
+type CustomerFields = Omit<Customer, 'id' | 'createdAt' | 'importProfile'> & { importProfile: Omit<ImportFormatProfile, 'skuMap'> | null }
+
+/** Same rules and messages as the API's CustomerRequestValidator, then CreateCustomerHandler.Apply. */
+function readCustomerRequest(body: unknown): CustomerFields {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.code, 'Code', 'กรอกรหัสลูกค้า')
+  requireText(details, b.name, 'Name', 'กรอกชื่อลูกค้า')
+  const type = textParam(b.type)
+  if (!type) details.push({ field: 'Type', message: 'เลือกประเภทลูกค้า' })
+  else if (type !== 'direct' && type !== 'consignment') details.push({ field: 'Type', message: 'ประเภทต้องเป็น direct หรือ consignment' })
+  const gp = optNumber(b.gpPercent)
+  if (gp !== undefined && !(gp >= 0 && gp <= 100)) details.push({ field: 'GpPercent', message: 'GP% ต้องอยู่ระหว่าง 0 ถึง 100' })
+  requireText(details, b.contactPerson, 'ContactPerson', 'กรอกผู้ติดต่อ')
+  requireText(details, b.phone, 'Phone', 'กรอกเบอร์โทร')
+  const email = textParam(b.email)
+  if (email && !EMAIL_PATTERN.test(email)) details.push({ field: 'Email', message: 'อีเมลไม่ถูกต้อง' })
+  requireText(details, b.address, 'Address', 'กรอกที่อยู่')
+  const profile = b.importProfile as Record<string, unknown> | null | undefined
+  if (profile && type !== 'direct') details.push({ field: 'ImportProfile', message: 'importProfile มีเฉพาะลูกค้า type=direct' })
+  if (profile) {
+    const senderEmail = textParam(profile.senderEmail)
+    if (!senderEmail) details.push({ field: 'ImportProfile.SenderEmail', message: 'กรอกอีเมลผู้ส่ง' })
+    else if (!EMAIL_PATTERN.test(senderEmail)) details.push({ field: 'ImportProfile.SenderEmail', message: 'อีเมลผู้ส่งไม่ถูกต้อง' })
+    const fileType = textParam(profile.fileType)
+    if (!fileType) details.push({ field: 'ImportProfile.FileType', message: 'เลือกชนิดไฟล์' })
+    else if (fileType !== 'xlsx' && fileType !== 'csv' && fileType !== 'pdf') details.push({ field: 'ImportProfile.FileType', message: 'ชนิดไฟล์ต้องเป็น xlsx, csv หรือ pdf' })
+    if (!(Number(profile.headerRow) >= 1)) details.push({ field: 'ImportProfile.HeaderRow', message: 'แถวหัวตารางเริ่มที่ 1' })
+    requireText(details, profile.productColumn, 'ImportProfile.ProductColumn', 'กรอกคอลัมน์สินค้า')
+    requireText(details, profile.quantityColumn, 'ImportProfile.QuantityColumn', 'กรอกคอลัมน์จำนวน')
+    requireText(details, profile.deliveryDateCell, 'ImportProfile.DeliveryDateCell', 'กรอกเซลล์วันส่ง')
+  }
+  if (details.length) catalogValidation(details)
+  const consignment = type === 'consignment'
+  return {
+    code: textParam(b.code),
+    name: textParam(b.name),
+    nameEn: nullIfEmpty(b.nameEn),
+    type: type as Customer['type'],
+    chain: consignment ? nullIfEmpty(b.chain) : null,
+    gpPercent: consignment && gp !== undefined ? gp : null,
+    contactPerson: textParam(b.contactPerson),
+    phone: textParam(b.phone),
+    email: nullIfEmpty(b.email) ?? '',
+    address: textParam(b.address),
+    addressEn: nullIfEmpty(b.addressEn),
+    country: nullIfEmpty(b.country),
+    isActive: b.isActive === true,
+    importProfile:
+      profile && type === 'direct'
+        ? {
+            senderEmail: textParam(profile.senderEmail),
+            fileType: textParam(profile.fileType) as ImportFormatProfile['fileType'],
+            headerRow: Number(profile.headerRow),
+            productColumn: textParam(profile.productColumn).toUpperCase(),
+            quantityColumn: textParam(profile.quantityColumn).toUpperCase(),
+            deliveryDateCell: textParam(profile.deliveryDateCell).toUpperCase(),
+          }
+        : null,
+  }
+}
+
+/** Saves the customer; its SKU maps stay with it whether or not it (still) has an import profile. */
+function storeCustomer(id: string, createdAt: string | undefined, fields: CustomerFields, maps: SkuMapRow[]): Customer {
+  const customer: Customer = { ...fields, id, createdAt, importProfile: fields.importProfile ? { ...fields.importProfile, skuMap: maps } : null }
+  if (customer.importProfile) looseSkuMaps.delete(id)
+  else if (maps.length) looseSkuMaps.set(id, maps)
+  useSalesStore.getState().saveCustomer(customer)
+  return customer
+}
+
+const customerCodeTaken = (code: string, exceptId?: string) => useSalesStore.getState().customers.some((c) => c.code === code && c.id !== exceptId)
+
+/** Reasons a customer cannot be deleted — the API's route-stop check plus the documents the mock stores hold. */
+function customerReferences(id: string): string[] {
+  const references: string[] = []
+  const stopCount = useConsignmentStore.getState().routes.reduce((n, r) => n + r.stops.filter((s) => s.customerId === id).length, 0)
+  if (stopCount > 0) references.push(`อยู่ในสายฝากขาย ${stopCount} สาย`)
+  const sales = useSalesStore.getState()
+  const mine = (r: { customerId: string | null }) => r.customerId === id
+  if (
+    [sales.orders, sales.visits, sales.reports, sales.invoices, sales.shopStock].some((list) => list.some(mine)) ||
+    useConsignmentStore.getState().estimates.some((e) => e.lines.some(mine)) ||
+    useDeliveryStore.getState().sheets.some((s) => s.stops.some(mine)) ||
+    useProductionStore.getState().orders.some(mine)
+  )
+    references.push('ถูกอ้างในเอกสาร')
+  return references
+}
+
+const requireCustomer = (id: string) => {
+  const customer = findCustomer(id)
+  if (!customer) throw new MockHttpError(404, 'ไม่พบลูกค้า', 'NOT_FOUND')
+  return customer
+}
+
+const requireSkuMap = (customerId: string, customerSku: string) => {
+  const customer = findCustomer(customerId)
+  const map = customer && skuMapsOf(customer).find((m) => m.customerSku === customerSku)
+  if (!customer || !map) throw new MockHttpError(404, 'ไม่พบการผูกรหัสสินค้านี้', 'NOT_FOUND')
+  return customer
+}
+
+/** Same check and message as the API (finished good looked up in the catalog). */
+function readSkuMapRequest(body: unknown): SkuMapRow {
+  const b = (body ?? {}) as Record<string, unknown>
+  const finishedGoodId = textParam(b.finishedGoodId)
+  if (!findFinishedGood(finishedGoodId)) catalogValidation([{ field: 'FinishedGoodId', message: 'ไม่พบสินค้าสำเร็จรูปที่เลือก' }])
+  return { customerSku: textParam(b.customerSku), finishedGoodId }
+}
+
+const ROUTE_DUPLICATE_CODE = 'รหัสสายนี้มีอยู่แล้ว'
+
+/** ConsignmentRouteRules: empty days / duplicate shop are 409 (spec wording), days outside 1-7 or repeated are 400. */
+function readConsignmentRouteRequest(body: unknown): Omit<ConsignmentRoute, 'id' | 'createdAt' | 'stops'> & { customerIds: string[] } {
+  const b = (body ?? {}) as Record<string, unknown>
+  const days = Array.isArray(b.daysOfWeek) ? (b.daysOfWeek as unknown[]).map(Number) : []
+  if (days.length === 0) throw new MockHttpError(409, 'ต้องเลือกวันในสัปดาห์อย่างน้อย 1 วัน', 'CONFLICT')
+  if (days.some((d) => !Number.isInteger(d) || d < 1 || d > 7) || new Set(days).size !== days.length) {
+    catalogValidation([{ field: 'DaysOfWeek', message: 'วันในสัปดาห์ต้องเป็น 1-7 และห้ามซ้ำ' }])
+  }
+  const customerIds = Array.isArray(b.stops) ? (b.stops as unknown[]).map((id) => String(id)) : []
+  if (new Set(customerIds).size !== customerIds.length) throw new MockHttpError(409, 'ร้านซ้ำในสายนี้', 'CONFLICT')
+  const missing = [...new Set(customerIds)].filter((id) => !findCustomer(id))
+  if (missing.length) catalogValidation(missing.map((id) => ({ field: 'stops', message: `ไม่พบลูกค้า ${id}` })))
+  return {
+    code: textParam(b.code),
+    name: textParam(b.name),
+    daysOfWeek: [...days].sort((x, y) => x - y).map((d) => daysOfWeek[d - 1]),
+    isActive: b.isActive === true,
+    customerIds,
+  }
+}
+
+/** Stops are rebuilt with new ids on every save, like the API (never reuse a stop id). */
+const buildStops = (customerIds: string[]) => customerIds.map((customerId, i) => ({ id: newCatalogId(), sequence: i + 1, customerId }))
+
+const routeCodeInUse = (code: string, exceptId?: string) => useConsignmentStore.getState().routes.some((r) => r.code === code && r.id !== exceptId)
+
+
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
   'GET /me': () => toMe(currentUser()),
@@ -1163,6 +1378,128 @@ export const handlers: Record<string, Handler> = {
     if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
     useProcurementStore.getState().deleteSupplierRoute(params.id)
     return {}
+  },
+
+  'GET /customers': ({ query }) => {
+    requireCatalogReader()
+    // Same fields as the API search: code, name, contact person, phone (not email); ordered by code
+    const search = textParam(query.search).toLowerCase()
+    const type = textParam(query.type)
+    const country = textParam(query.country)
+    const isActive = boolParam(query.isActive)
+    const rows = useSalesStore
+      .getState()
+      .customers.filter(
+        (c) =>
+          (!search || containsText(search, c.code, c.name, c.contactPerson, c.phone)) &&
+          (!type || c.type === type) &&
+          (!country || c.country === country) &&
+          (isActive === undefined || c.isActive === isActive),
+      )
+      .sort((a, b) => ordinal(a.code, b.code))
+    return pageOf(rows, query, (c) => toCustomerDto(c))
+  },
+  'GET /customers/:id': ({ params }) => {
+    requireCatalogReader()
+    const customer = requireCustomer(params.id)
+    return toCustomerDto(customer, true)
+  },
+  'POST /customers': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readCustomerRequest(body)
+    if (customerCodeTaken(fields.code)) throw new MockHttpError(409, 'รหัสลูกค้านี้มีอยู่แล้ว', 'CONFLICT')
+    return toCustomerDto(storeCustomer(newCatalogId(), new Date().toISOString(), fields, []))
+  },
+  'PUT /customers/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = requireCustomer(params.id)
+    const fields = readCustomerRequest(body)
+    if (customerCodeTaken(fields.code, current.id)) throw new MockHttpError(409, 'รหัสลูกค้านี้มีอยู่แล้ว', 'CONFLICT')
+    return toCustomerDto(storeCustomer(current.id, current.createdAt, fields, skuMapsOf(current)))
+  },
+  // SKU maps are deleted with the customer (cascade)
+  'DELETE /customers/:id': ({ params }) => {
+    requireCatalogEditor()
+    requireCustomer(params.id)
+    const references = customerReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    looseSkuMaps.delete(params.id)
+    useSalesStore.getState().deleteCustomer(params.id)
+    return {}
+  },
+
+  // Like the API: an unknown customer answers [] (no 404)
+  'GET /customers/:id/sku-maps': ({ params }) => {
+    requireCatalogReader()
+    const customer = findCustomer(params.id)
+    return customer ? [...skuMapsOf(customer)].sort((a, b) => ordinal(a.customerSku, b.customerSku)).map(toSkuMapDto) : []
+  },
+  'POST /customers/:id/sku-maps': ({ params, body }) => {
+    requireCatalogEditor()
+    const customer = requireCustomer(params.id)
+    const map = readSkuMapRequest(body)
+    if (skuMapsOf(customer).some((m) => m.customerSku === map.customerSku)) throw new MockHttpError(409, 'รหัสสินค้าของลูกค้านี้มีอยู่แล้ว', 'CONFLICT')
+    saveSkuMaps(customer, [...skuMapsOf(customer), map])
+    return toSkuMapDto(map)
+  },
+  // The adapter decodes the path param, so `customerSku` is the raw code (master-reconciliation ข้อ 9)
+  'PUT /customers/:id/sku-maps/:customerSku': ({ params, body }) => {
+    requireCatalogEditor()
+    const customer = requireSkuMap(params.id, params.customerSku)
+    if (textParam((body as Record<string, unknown> | undefined)?.customerSku) !== params.customerSku) {
+      catalogValidation([{ field: 'CustomerSku', message: 'รหัสสินค้าใน body ไม่ตรงกับใน path' }])
+    }
+    const map = readSkuMapRequest(body)
+    saveSkuMaps(customer, skuMapsOf(customer).map((m) => (m.customerSku === params.customerSku ? map : m)))
+    return toSkuMapDto(map)
+  },
+  'DELETE /customers/:id/sku-maps/:customerSku': ({ params }) => {
+    requireCatalogEditor()
+    const customer = requireSkuMap(params.id, params.customerSku)
+    saveSkuMaps(customer, skuMapsOf(customer).filter((m) => m.customerSku !== params.customerSku))
+    return {}
+  },
+
+  'GET /consignment-routes': ({ query }) => {
+    requireCatalogReader()
+    const isActive = boolParam(query.isActive)
+    const runsOnText = textParam(query.runsOn)
+    const runsOn = runsOnText ? Number(runsOnText) : undefined
+    if (runsOn !== undefined && !(Number.isInteger(runsOn) && runsOn >= 1 && runsOn <= 7)) {
+      catalogValidation([{ field: 'runsOn', message: 'runsOn ต้องเป็น 1-7 (1=จันทร์)' }])
+    }
+    const rows = useConsignmentStore
+      .getState()
+      .routes.filter(
+        (r) => (isActive === undefined || r.isActive === isActive) && (runsOn === undefined || r.daysOfWeek.includes(daysOfWeek[runsOn - 1])),
+      )
+      .sort((a, b) => ordinal(a.code, b.code))
+    return pageOf(rows, query, toConsignmentRouteDto)
+  },
+  'GET /consignment-routes/:id': ({ params }) => {
+    requireCatalogReader()
+    const route = findConsignmentRoute(params.id)
+    if (!route) throw new MockHttpError(404, 'ไม่พบสายฝากขาย', 'NOT_FOUND')
+    return toConsignmentRouteDto(route)
+  },
+  'POST /consignment-routes': ({ body }) => {
+    requireCatalogEditor()
+    const { customerIds, ...fields } = readConsignmentRouteRequest(body)
+    if (routeCodeInUse(fields.code)) throw new MockHttpError(409, ROUTE_DUPLICATE_CODE, 'CONFLICT')
+    const route: ConsignmentRoute = { id: newCatalogId(), createdAt: new Date().toISOString(), ...fields, stops: buildStops(customerIds) }
+    useConsignmentStore.getState().saveRoute(route)
+    return toConsignmentRouteDto(route)
+  },
+  // Replaces days and stops as a whole; there is no DELETE (deactivate with isActive=false)
+  'PUT /consignment-routes/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = findConsignmentRoute(params.id)
+    if (!current) throw new MockHttpError(404, 'ไม่พบสายฝากขาย', 'NOT_FOUND')
+    const { customerIds, ...fields } = readConsignmentRouteRequest(body)
+    if (routeCodeInUse(fields.code, current.id)) throw new MockHttpError(409, ROUTE_DUPLICATE_CODE, 'CONFLICT')
+    const route: ConsignmentRoute = { id: current.id, createdAt: current.createdAt, ...fields, stops: buildStops(customerIds) }
+    useConsignmentStore.getState().saveRoute(route)
+    return toConsignmentRouteDto(route)
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

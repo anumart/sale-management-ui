@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { IconUsers } from '@/components/icons'
-import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
+import { Alert, Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
+import { toCatalogFormError } from '@/features/catalog/utils'
 import { toast } from '@/stores/toastStore'
-import { useSalesStore } from './store'
+import { customerKeys, useCreateCustomer, useUpdateCustomer } from './api'
+import type { CustomerInput } from './mappers'
 import type { Customer, CustomerType } from './types'
 import { customerTypeLabel } from './utils'
 
@@ -16,6 +19,7 @@ export interface CustomerFormModalProps {
 const emptyForm = { code: '', name: '', contactPerson: '', phone: '', email: '', address: '', chain: '', gpPercent: '', country: '', nameEn: '', addressEn: '' }
 type Key = keyof typeof emptyForm
 const keys = Object.keys(emptyForm) as Key[]
+const formKeySet: ReadonlySet<string> = new Set(keys)
 
 function toForm(c?: Customer): typeof emptyForm {
   const form = { ...emptyForm }
@@ -24,8 +28,11 @@ function toForm(c?: Customer): typeof emptyForm {
 }
 
 export function CustomerFormModal({ open, onClose, customer }: CustomerFormModalProps) {
-  const customers = useSalesStore((s) => s.customers)
-  const saveCustomer = useSalesStore((s) => s.saveCustomer)
+  const queryClient = useQueryClient()
+  const createCustomer = useCreateCustomer()
+  const updateCustomer = useUpdateCustomer()
+  const saving = createCustomer.isPending || updateCustomer.isPending
+  const [failure, setFailure] = useState('')
   const [type, setType] = useState<CustomerType>('direct')
   const [form, setForm] = useState(emptyForm)
   const [initial, setInitial] = useState(emptyForm)
@@ -38,6 +45,7 @@ export function CustomerFormModal({ open, onClose, customer }: CustomerFormModal
     setForm(next)
     setInitial(next)
     setErrors({})
+    setFailure('')
   }, [open, customer])
 
   const set = (key: Key) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -45,13 +53,13 @@ export function CustomerFormModal({ open, onClose, customer }: CustomerFormModal
     setErrors((errs) => ({ ...errs, [key]: undefined }))
   }
   const consignment = type === 'consignment'
-  const requestClose = guardDiscard(keys.some((k) => form[k] !== initial[k]), onClose)
+  const requestClose = saving ? () => undefined : guardDiscard(keys.some((k) => form[k] !== initial[k]), onClose)
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const value = (k: Key) => form[k].trim()
     const next: typeof errors = {}
+    // A duplicate code is the API's 409 (shown under the field below)
     if (!value('code')) next.code = 'กรุณากรอกรหัสลูกค้า'
-    else if (customers.some((c) => c.id !== customer?.id && c.code.toLowerCase() === value('code').toLowerCase())) next.code = 'รหัสนี้ถูกใช้แล้ว'
     if (!value('name')) next.name = 'กรุณากรอกชื่อลูกค้า'
     if (!value('contactPerson')) next.contactPerson = 'กรุณากรอกผู้ติดต่อ'
     if (!value('phone')) next.phone = 'กรุณากรอกเบอร์โทรศัพท์'
@@ -66,8 +74,7 @@ export function CustomerFormModal({ open, onClose, customer }: CustomerFormModal
     if (Object.keys(next).length > 0) return focusFirstInvalid()
 
     const exportCustomer = !consignment && !!value('country')
-    saveCustomer({
-      id: customer?.id ?? `cus-${Date.now()}`,
+    const input: CustomerInput = {
       code: value('code'),
       name: value('name'),
       type,
@@ -76,15 +83,34 @@ export function CustomerFormModal({ open, onClose, customer }: CustomerFormModal
       email: value('email'),
       address: value('address'),
       isActive: customer?.isActive ?? true,
+      // Sent back unchanged when editing; the format card on the detail page edits it
       importProfile: customer?.importProfile ?? null,
       chain: consignment ? value('chain') || 'ร้านอิสระ' : null,
       gpPercent: consignment ? gp : null,
       country: exportCustomer ? value('country') : null,
       nameEn: exportCustomer ? value('nameEn') : null,
       addressEn: exportCustomer ? value('addressEn') : null,
-    })
-    toast.success(customer ? `บันทึก "${value('name')}" แล้ว` : `เพิ่มลูกค้า "${value('name')}" แล้ว`)
-    onClose()
+    }
+    setFailure('')
+    try {
+      const saved = customer ? await updateCustomer.mutateAsync({ id: customer.id, input }) : await createCustomer.mutateAsync(input)
+      toast.success(customer ? `บันทึก "${saved.name}" แล้ว` : `เพิ่มลูกค้า "${saved.name}" แล้ว`)
+      onClose()
+    } catch (err) {
+      // 400: field errors under their fields (R12); 409 is the duplicate code, so it goes under the code field
+      const failed = toCatalogFormError<Key>(err, formKeySet)
+      if (failed.conflict) {
+        setErrors({ code: failed.failure })
+        focusFirstInvalid()
+        void queryClient.invalidateQueries({ queryKey: customerKeys.all })
+        return
+      }
+      if (failed.hasFieldError) {
+        setErrors(failed.fieldErrors)
+        focusFirstInvalid()
+      }
+      setFailure(failed.failure)
+    }
   }
 
   return (
@@ -97,13 +123,16 @@ export function CustomerFormModal({ open, onClose, customer }: CustomerFormModal
       footer={
         <>
           <FormStatus errorCount={Object.values(errors).filter(Boolean).length} />
-          <Button variant="soft" onClick={requestClose}>
+          <Button variant="soft" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>บันทึก</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            บันทึก
+          </Button>
         </>
       }
     >
+      {failure && <Alert tone="danger" title={failure} className="mb-4" />}
       {!customer && (
         <SegmentedControl
           variant="light"

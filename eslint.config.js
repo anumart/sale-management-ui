@@ -43,6 +43,49 @@ const NO_SUPPLIER_STORE_PATTERN = {
   message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C2): หน้า supplier ห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
 }
 
+// R4, R5 (ใบงาน C3): customers / sku-maps / consignment routes are read through React Query only. sales' store.ts,
+// consignmentStore.ts, mockData.ts and consignmentMock.ts stay (mock database + orders/estimates/visits/logistics not
+// migrated yet), so the full ban covers the migrated files only.
+const NO_SALES_STORE_PATTERN = {
+  group: [
+    './store',
+    './mockData',
+    './consignmentStore',
+    './consignmentMock',
+    '@/features/sales/store',
+    '@/features/sales/mockData',
+    '@/features/sales/consignmentStore',
+    '@/features/sales/consignmentMock',
+    '@/features/*/store',
+    '@/features/*/mockData',
+    '../*/store',
+    '../*/mockData',
+  ],
+  message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C3): ไฟล์ลูกค้า/สายฝากขายที่ย้ายแล้วห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
+}
+
+// ใบงาน C3 Q3: the customer list / detail pages still read orders, shop stock, visits and invoices (not migrated) from
+// the sales store, so only the seed data is banned there and customers may not be read from the store.
+const NO_SALES_SEED_PATTERN = {
+  group: ['./mockData', './consignmentMock', '@/features/sales/mockData', '@/features/sales/consignmentMock'],
+  message: 'R5 (docs/api-integration-rules.md, ใบงาน C3): หน้าลูกค้าห้าม import mockData ของ sales — ใช้ hooks ใน ./api (React Query)',
+}
+
+const NO_SALES_STORE_CUSTOMER_PATHS = [
+  {
+    name: './store',
+    importNames: ['customerById', 'useCustomer'],
+    message: 'R4 (docs/api-integration-rules.md, ใบงาน C3): ข้อมูลลูกค้ามาจาก useCustomerList / useCustomerDetail ใน ./api เท่านั้น',
+  },
+]
+
+const NO_SALES_STORE_CUSTOMERS_SYNTAX = [
+  {
+    selector: 'MemberExpression[property.name="customers"]',
+    message: 'R4 (docs/api-integration-rules.md, ใบงาน C3): ห้ามอ่าน customers จาก store — ใช้ useCustomerList / useCustomerDetail ใน ./api',
+  },
+]
+
 const NO_FETCH_AND_XHR_SYNTAX = [
   {
     selector: 'CallExpression[callee.name="fetch"]',
@@ -206,6 +249,47 @@ export default tseslint.config(
           paths: [NO_AXIOS_PATH],
           patterns: [NO_MOCKS_PATTERN, NO_SUPPLIER_STORE_PATTERN],
         },
+      ],
+    },
+  },
+  // Migrated part (ใบงาน C3): customer / sku-map / consignment route files must not read the mock store/mockData
+  {
+    files: [
+      'src/features/sales/api.ts',
+      'src/features/sales/mappers.ts',
+      'src/features/sales/mappers.test.ts',
+      'src/features/sales/customers.test.tsx',
+      'src/features/sales/CustomerFormModal.tsx',
+      'src/features/sales/customerActions.ts',
+      'src/features/sales/ConsignmentRoutesPage.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN, NO_SALES_STORE_PATTERN],
+        },
+      ],
+    },
+  },
+  // Partly migrated pages (ใบงาน C3 Q3): customer data through React Query; orders / stock / visits / invoices still from the store
+  {
+    files: ['src/features/sales/CustomersPage.tsx', 'src/features/sales/CustomerDetailPage.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH, ...NO_SALES_STORE_CUSTOMER_PATHS],
+          patterns: [NO_MOCKS_PATTERN, NO_SALES_SEED_PATTERN],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        ...NO_FETCH_AND_XHR_SYNTAX,
+        ...NO_STORAGE_SYNTAX,
+        ...NO_DANGEROUS_SYNTAX,
+        ...NO_SALES_STORE_CUSTOMERS_SYNTAX,
       ],
     },
   },

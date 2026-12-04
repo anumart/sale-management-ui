@@ -20,6 +20,11 @@ type SupplierDetailDto = components['schemas']['SupplierDetailDto']
 type PagedResultOfSupplierDto = components['schemas']['PagedResultOfSupplierDto']
 type SupplierRouteDto = components['schemas']['SupplierRouteDto']
 type SupplierRouteDetailDto = components['schemas']['SupplierRouteDetailDto']
+type CustomerDto = components['schemas']['CustomerDto']
+type PagedResultOfCustomerDto = components['schemas']['PagedResultOfCustomerDto']
+type SkuMapDto = components['schemas']['SkuMapDto']
+type ConsignmentRouteDto = components['schemas']['ConsignmentRouteDto']
+type PagedResultOfConsignmentRouteDto = components['schemas']['PagedResultOfConsignmentRouteDto']
 
 /** User DTO schema aligned with src/api/openapi.json (id uses z.string() for mock seed compatibility). */
 export const userDtoSchema = z.object({
@@ -238,6 +243,64 @@ export const supplierDetailDtoSchema = z
   .object({ ...supplierFields, routes: supplierRouteListSchema, rawMaterials: supplierRawMaterialListSchema })
   .superRefine(requireTypeFields)
 
+/* ---------- Sales master data (API.md §8.1/§10, ใบงาน C3) ---------- */
+
+export const skuMapDtoSchema = z.object({
+  customerSku: z.string(),
+  finishedGoodId: z.string(),
+})
+export const skuMapListSchema = z.array(skuMapDtoSchema)
+
+/** `skuMap` is null in list / create / update responses; only GET /customers/{id} fills it. */
+export const importProfileDtoSchema = z.object({
+  senderEmail: z.string(),
+  fileType: z.enum(['xlsx', 'csv', 'pdf']),
+  headerRow: int32,
+  productColumn: z.string(),
+  quantityColumn: z.string(),
+  deliveryDateCell: z.string(),
+  skuMap: skuMapListSchema.nullable(),
+})
+
+/** id uses z.string() (not uuid) so the mock seed ids (`cus-tops-chidlom`, `cr-1`) still validate until the master-data cutover (D-01). */
+export const customerDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  nameEn: z.string().nullable(),
+  type: z.enum(['direct', 'consignment']),
+  chain: z.string().nullable(),
+  gpPercent: decimal.nullable(),
+  contactPerson: z.string(),
+  phone: z.string(),
+  email: z.string().nullable(),
+  address: z.string(),
+  addressEn: z.string().nullable(),
+  country: z.string().nullable(),
+  isActive: z.boolean(),
+  importProfile: importProfileDtoSchema.nullable(),
+  createdAt: z.string(),
+})
+export const pagedCustomersSchema = paged(customerDtoSchema)
+
+export const consignmentRouteStopDtoSchema = z.object({
+  id: z.string(),
+  sequence: int32,
+  customerId: z.string(),
+})
+
+/** daysOfWeek are 1-7 (1 = Monday, D-03). */
+export const consignmentRouteDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  daysOfWeek: z.array(int32.min(1).max(7)),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+  stops: z.array(consignmentRouteStopDtoSchema),
+})
+export const pagedConsignmentRoutesSchema = paged(consignmentRouteDtoSchema)
+
 // Compile-time checks ensuring schema outputs match generated OpenAPI types
 type AssertAssignable<T, U extends T> = [T, U]
 type _SchemaContractChecks = [
@@ -260,6 +323,11 @@ type _SchemaContractChecks = [
   AssertAssignable<SupplierDetailDto, z.output<typeof supplierDetailDtoSchema>>,
   AssertAssignable<SupplierRouteDto, z.output<typeof supplierRouteDtoSchema>>,
   AssertAssignable<SupplierRouteDetailDto, z.output<typeof supplierRouteDetailDtoSchema>>,
+  AssertAssignable<SkuMapDto, z.output<typeof skuMapDtoSchema>>,
+  AssertAssignable<CustomerDto, z.output<typeof customerDtoSchema>>,
+  AssertAssignable<PagedResultOfCustomerDto, z.output<typeof pagedCustomersSchema>>,
+  AssertAssignable<ConsignmentRouteDto, z.output<typeof consignmentRouteDtoSchema>>,
+  AssertAssignable<PagedResultOfConsignmentRouteDto, z.output<typeof pagedConsignmentRoutesSchema>>,
 ]
 export type SchemaContractChecks = _SchemaContractChecks
 
@@ -272,7 +340,7 @@ export interface ResponseValidatorEntry {
 /**
  * Registry mapping (HTTP method + path pattern) to its Zod response schema (R23).
  * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions),
- * suppliers (suppliers, supplier routes, supplier raw materials).
+ * suppliers (suppliers, supplier routes, supplier raw materials), sales master data (customers, sku-maps, consignment routes).
  */
 export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/auth/login', schema: loginResponseSchema },
@@ -309,6 +377,18 @@ export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/supplier-routes', schema: supplierRouteDtoSchema },
   { method: 'GET', pattern: '/supplier-routes/:id', schema: supplierRouteDetailDtoSchema },
   { method: 'PUT', pattern: '/supplier-routes/:id', schema: supplierRouteDtoSchema },
+
+  { method: 'GET', pattern: '/customers', schema: pagedCustomersSchema },
+  { method: 'POST', pattern: '/customers', schema: customerDtoSchema },
+  { method: 'GET', pattern: '/customers/:id', schema: customerDtoSchema },
+  { method: 'PUT', pattern: '/customers/:id', schema: customerDtoSchema },
+  { method: 'GET', pattern: '/customers/:id/sku-maps', schema: skuMapListSchema },
+  { method: 'POST', pattern: '/customers/:id/sku-maps', schema: skuMapDtoSchema },
+  { method: 'PUT', pattern: '/customers/:id/sku-maps/:customerSku', schema: skuMapDtoSchema },
+  { method: 'GET', pattern: '/consignment-routes', schema: pagedConsignmentRoutesSchema },
+  { method: 'POST', pattern: '/consignment-routes', schema: consignmentRouteDtoSchema },
+  { method: 'GET', pattern: '/consignment-routes/:id', schema: consignmentRouteDtoSchema },
+  { method: 'PUT', pattern: '/consignment-routes/:id', schema: consignmentRouteDtoSchema },
 ]
 
 /** Normalizes a request URL to a path like "/users" without origin, query string, or "/api" prefix. */

@@ -1,4 +1,4 @@
-const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog', 'procurement'] as const
+const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog', 'procurement', 'sales'] as const
 
 export type ApiGroup = (typeof KNOWN_API_GROUPS)[number]
 
@@ -13,6 +13,14 @@ const CATALOG_ROOTS = ['/categories', '/material-families', '/raw-materials', '/
  * Real mode needs `catalog` switched on too: offers reference raw-material GUIDs from the catalog API.
  */
 const PROCUREMENT_ROOTS = ['/suppliers', '/supplier-routes'] as const
+
+/**
+ * Path roots owned by the sales group (ใบงาน C3): customers (with their sku-maps) and consignment routes only.
+ * Customer orders, consignment estimates/visits are transactions that stay mock — `/customer-orders` and
+ * `/consignment-estimates` do not start with `/customers/` or `/consignment-routes/`, so they are not covered.
+ * Real mode needs `catalog` switched on too: sku-maps reference finished-good GUIDs from the catalog API.
+ */
+const SALES_ROOTS = ['/customers', '/consignment-routes'] as const
 
 /** Parses comma-separated VITE_REAL_API value into a set of known API groups. */
 export function parseRealApiGroups(raw?: string): Set<ApiGroup> {
@@ -51,6 +59,8 @@ export function matchApiGroup(url?: string): ApiGroup | null {
   if (CATALOG_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'catalog'
   // procurement: /suppliers/* and /supplier-routes/* (not /purchase-plans or /purchase-orders)
   if (PROCUREMENT_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'procurement'
+  // sales: /customers/* (incl. sku-maps) and /consignment-routes/* (not orders, estimates or visits)
+  if (SALES_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'sales'
   return null
 }
 

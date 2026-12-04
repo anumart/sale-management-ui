@@ -7,22 +7,15 @@ import type { ConsignmentEstimate, ConsignmentRoute } from './types'
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string }
 
-export interface RouteInput {
-  code: string
-  name: string
-  daysOfWeek: DayOfWeek[]
-}
-
 interface ConsignmentState {
   routes: ConsignmentRoute[]
   estimates: ConsignmentEstimate[]
 
-  addRoute: (input: RouteInput) => Result<{ id: string }>
-  updateRoute: (routeId: string, input: RouteInput) => Result
-  toggleRouteActive: (routeId: string) => void
-  addRouteStop: (routeId: string, customerId: string) => Result
-  removeRouteStop: (routeId: string, stopId: string) => void
-  moveRouteStop: (routeId: string, stopId: string, direction: 'up' | 'down') => void
+  /**
+   * Mock database write for POST/PUT /consignment-routes (src/mocks/handlers.ts, ใบงาน C3): inserts or replaces the
+   * route. The routes page reads routes through React Query only.
+   */
+  saveRoute: (route: ConsignmentRoute) => void
 
   createEstimate: (routeId: string, deliveryDate: string) => Result<{ id: string }>
   setEstimateQty: (estimateId: string, customerId: string, finishedGoodId: string, quantity: number) => void
@@ -37,65 +30,19 @@ interface ConsignmentState {
 
 const dayNames: Record<DayOfWeek, string> = { Mon: 'จันทร์', Tue: 'อังคาร', Wed: 'พุธ', Thu: 'พฤหัสบดี', Fri: 'ศุกร์', Sat: 'เสาร์', Sun: 'อาทิตย์' }
 
-const renumber = <T extends { sequence: number }>(stops: T[]) => stops.map((s, i) => ({ ...s, sequence: i + 1 }))
-
 /** In-memory mock "backend" for consignment sales routes and the daily estimates made on them. */
 export const useConsignmentStore = create<ConsignmentState>((set, get) => {
-  const patchRoute = (routeId: string, fn: (r: ConsignmentRoute) => ConsignmentRoute) => set({ routes: get().routes.map((r) => (r.id === routeId ? fn(r) : r)) })
   const patchEstimate = (estimateId: string, fn: (e: ConsignmentEstimate) => ConsignmentEstimate) =>
     set({ estimates: get().estimates.map((e) => (e.id === estimateId && e.status !== 'cancelled' ? fn(e) : e)) })
-
-  const validate = (input: RouteInput, selfId?: string): string | null => {
-    if (!input.code.trim()) return 'กรอกรหัสสาย'
-    if (!input.name.trim()) return 'กรอกชื่อสาย'
-    if (input.daysOfWeek.length === 0) return 'กรุณาเลือกวันที่วิ่งอย่างน้อย 1 วัน'
-    if (get().routes.some((r) => r.id !== selfId && r.code.toLowerCase() === input.code.trim().toLowerCase())) return `รหัสสาย ${input.code.trim()} มีอยู่แล้ว`
-    return null
-  }
 
   return {
     routes: initialRoutes,
     estimates: initialEstimates,
 
-    addRoute: (input) => {
-      const error = validate(input)
-      if (error) return { ok: false, message: error }
-      const route: ConsignmentRoute = { id: `cr-${Date.now()}`, code: input.code.trim().toUpperCase(), name: input.name.trim(), daysOfWeek: input.daysOfWeek, isActive: true, stops: [] }
-      set({ routes: [...get().routes, route] })
-      return { ok: true, id: route.id }
+    saveRoute: (route) => {
+      const { routes } = get()
+      set({ routes: routes.some((r) => r.id === route.id) ? routes.map((r) => (r.id === route.id ? route : r)) : [...routes, route] })
     },
-
-    updateRoute: (routeId, input) => {
-      const error = validate(input, routeId)
-      if (error) return { ok: false, message: error }
-      patchRoute(routeId, (r) => ({ ...r, code: input.code.trim().toUpperCase(), name: input.name.trim(), daysOfWeek: input.daysOfWeek }))
-      return { ok: true }
-    },
-
-    toggleRouteActive: (routeId) => patchRoute(routeId, (r) => ({ ...r, isActive: !r.isActive })),
-
-    addRouteStop: (routeId, customerId) => {
-      const route = get().routes.find((r) => r.id === routeId)
-      if (!route) return { ok: false, message: 'ไม่พบสาย' }
-      if (route.stops.some((s) => s.customerId === customerId)) {
-        const name = useSalesStore.getState().customers.find((c) => c.id === customerId)?.name ?? ''
-        return { ok: false, message: `ร้าน ${name} อยู่ในสายนี้แล้ว` }
-      }
-      patchRoute(routeId, (r) => ({ ...r, stops: [...r.stops, { id: `${routeId}-s${Date.now()}`, sequence: r.stops.length + 1, customerId }] }))
-      return { ok: true }
-    },
-
-    removeRouteStop: (routeId, stopId) => patchRoute(routeId, (r) => ({ ...r, stops: renumber(r.stops.filter((s) => s.id !== stopId)) })),
-
-    moveRouteStop: (routeId, stopId, direction) =>
-      patchRoute(routeId, (r) => {
-        const sorted = [...r.stops].sort((a, b) => a.sequence - b.sequence)
-        const i = sorted.findIndex((s) => s.id === stopId)
-        const j = direction === 'up' ? i - 1 : i + 1
-        if (i < 0 || j < 0 || j >= sorted.length) return r
-        ;[sorted[i], sorted[j]] = [sorted[j], sorted[i]]
-        return { ...r, stops: renumber(sorted) }
-      }),
 
     createEstimate: (routeId, deliveryDate) => {
       const route = get().routes.find((r) => r.id === routeId)

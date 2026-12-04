@@ -1,33 +1,20 @@
-import { useDeliveryStore } from '@/features/logistics/deliveryStore'
-import { useProductionStore } from '@/features/production/store'
+import { useQueryClient } from '@tanstack/react-query'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
-import { useConsignmentStore } from './consignmentStore'
-import { useSalesStore } from './store'
+import { customerKeys, notifySalesError, useDeleteCustomer, useUpdateCustomer } from './api'
+import { customerToInput } from './mappers'
 import type { Customer } from './types'
 
-/** Why a customer cannot be deleted (SPEC §3.1.2), or null when it can */
-export function customerDeleteBlocker(customerId: string) {
-  const sales = useSalesStore.getState()
-  const consignment = useConsignmentStore.getState()
-  const mine = (r: { customerId: string | null }) => r.customerId === customerId
-  const reasons: string[] = []
-  if (consignment.routes.some((r) => r.stops.some(mine))) reasons.push('อยู่ในสายฝากขาย')
-  if (
-    [sales.orders, sales.visits, sales.reports, sales.invoices, sales.shopStock].some((list) => list.some(mine)) ||
-    consignment.estimates.some((e) => e.lines.some(mine)) ||
-    useDeliveryStore.getState().sheets.some((s) => s.stops.some(mine)) ||
-    useProductionStore.getState().orders.some(mine)
-  )
-    reasons.push('ถูกอ้างในเอกสาร')
-  return reasons.length ? reasons.join(', ') : null
-}
-
-/** Activate / deactivate and delete, shared by the customer list and detail page */
+/**
+ * Activate / deactivate and delete, shared by the customer list and detail page (ใบงาน C3). Whether a customer can be
+ * deleted is decided by the API (409 + Thai reason when it is on a consignment route or referenced by documents).
+ */
 export function useCustomerActions() {
-  const saveCustomer = useSalesStore((s) => s.saveCustomer)
-  const deleteCustomer = useSalesStore((s) => s.deleteCustomer)
+  const queryClient = useQueryClient()
+  const updateCustomer = useUpdateCustomer()
+  const deleteCustomer = useDeleteCustomer()
 
+  // No status endpoint: PUT the whole customer (import profile included) with isActive flipped (master data has no version, R16)
   const toggleCustomer = async (c: Customer) => {
     const label = c.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'
     const ok = await confirm({
@@ -37,23 +24,32 @@ export function useCustomerActions() {
       tone: c.isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    saveCustomer({ ...c, isActive: !c.isActive })
-    toast.success(`${c.name} เปลี่ยนเป็น${c.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateCustomer.mutateAsync({ id: c.id, input: { ...customerToInput(c), isActive: !c.isActive } })
+      toast.success(`${c.name} เปลี่ยนเป็น${c.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifySalesError(err, queryClient, customerKeys.all)
+    }
   }
 
   /** Resolves true when the customer was deleted */
   const removeCustomer = async (c: Customer) => {
-    const blocker = customerDeleteBlocker(c.id)
-    if (blocker) {
-      toast.error(`ลบ "${c.name}" ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
+    const ok = await confirm({
+      title: `ลบ ${c.name}?`,
+      message: 'รหัสสินค้าของลูกค้าจะถูกลบด้วย ลบแล้วกู้คืนไม่ได้ ถ้าอยู่ในสายฝากขายหรือถูกอ้างในเอกสารจะลบไม่ได้ ให้ปิดใช้งานแทน (Customers in use cannot be deleted)',
+      confirmLabel: 'ลบ',
+      tone: 'danger',
+    })
+    if (!ok) return false
+    try {
+      await deleteCustomer.mutateAsync(c.id)
+      toast.success(`ลบ "${c.name}" แล้ว`)
+      return true
+    } catch (err) {
+      notifySalesError(err, queryClient, customerKeys.all)
       return false
     }
-    const ok = await confirm({ title: `ลบ ${c.name}?`, message: 'รหัสสินค้าของลูกค้าจะถูกลบด้วย ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
-    if (!ok) return false
-    deleteCustomer(c.id)
-    toast.success(`ลบ "${c.name}" แล้ว`)
-    return true
   }
 
-  return { toggleCustomer, removeCustomer }
+  return { toggleCustomer, removeCustomer, pending: updateCustomer.isPending || deleteCustomer.isPending }
 }
