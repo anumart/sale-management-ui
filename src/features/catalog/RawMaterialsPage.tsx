@@ -1,88 +1,84 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCanEdit } from '@/lib/permissions'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
+import {
+  Button,
+  DataTable,
+  FilterSheet,
+  ListToolbar,
+  QueryErrorState,
+  Select,
+  StatusPill,
+  useFilterSheet,
+  type CriteriaChip,
+  type DataTableColumn,
+  SectionHeading,
+  SegmentedControl,
+  listFilterClass,
+} from '@/components/ui'
 import type { RawMaterial } from '@/features/procurement/types'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useListCriteria } from '@/hooks/useListCriteria'
-import { countBy, matchesText, sumCounts } from '@/lib/criteria'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { useAllFamilies, useCategories, useDeleteRawMaterial, useRawMaterialList, useUpdateRawMaterial } from './api'
+import { toIsActiveParam, toOptionalParam, toYesNoParam, type ActiveFilter, type YesNoFilter } from './mappers'
 import { RawMaterialFormModal } from './RawMaterialFormModal'
-import { useCatalogStore } from './store'
-import { rawMaterialUsage, categoryPath } from './utils'
+import { CATALOG_PAGE_SIZE, categoryOptions, categoryPath, notifyCatalogError, serverPagination, singleFilterDescription, useClampPage } from './utils'
 
 /** Columns dropped first when the table gets narrow */
 const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
-  active: 'all' | 'active' | 'inactive'
-  categoryIds: string[]
-  familyIds: string[]
-  sellable: string[]
-  stock: string[]
+  active: ActiveFilter
+  categoryId: string
+  familyId: string
+  sellable: YesNoFilter
 }
 
-const emptyCriteria: Criteria = { query: '', active: 'all', categoryIds: [], familyIds: [], sellable: [], stock: [] }
-const sellableLabel: Record<string, string> = { yes: 'ขายตรงได้', no: 'ไม่ขายตรง' }
-const stockLabel: Record<string, string> = { low: 'ต่ำกว่าจุดสั่งซื้อ', ok: 'ปกติ' }
-const NO_FAMILY = '__none'
+const emptyCriteria: Criteria = { query: '', active: 'all', categoryId: '', familyId: '', sellable: 'all' }
+const sellableLabel: Record<Exclude<YesNoFilter, 'all'>, string> = { yes: 'ขายตรงได้', no: 'ไม่ขายตรง' }
 
 export function RawMaterialsPage() {
   const canEdit = useCanEdit()
-  const rawMaterials = useCatalogStore((s) => s.rawMaterials)
-  const categories = useCatalogStore((s) => s.categories)
-  const families = useCatalogStore((s) => s.materialFamilies)
-  const updateRawMaterial = useCatalogStore((s) => s.updateRawMaterial)
-  const deleteRawMaterial = useCatalogStore((s) => s.deleteRawMaterial)
+  const queryClient = useQueryClient()
+  const categories = useCategories().data ?? []
+  const families = useAllFamilies().data ?? []
+  const updateRawMaterial = useUpdateRawMaterial()
+  const deleteRawMaterial = useDeleteRawMaterial()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<RawMaterial | undefined>()
 
-  const categoryName = (id: string) => categoryPath(categories, id)
-
-  const familyName = (id?: string) => families.find((f) => f.id === id)?.nameTh ?? '—'
-
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
   const sheet = useFilterSheet()
+  const search = useDebouncedValue(criteria.query)
 
-  const stockState = (r: RawMaterial) => (r.reorderPoint !== undefined && r.onHandQuantity <= r.reorderPoint ? 'low' : 'ok')
+  // Filtering, search and paging all happen on the API (R8); criteria are part of the query key.
+  const list = useRawMaterialList({
+    search: toOptionalParam(search),
+    categoryId: toOptionalParam(criteria.categoryId),
+    familyId: toOptionalParam(criteria.familyId),
+    isActive: toIsActiveParam(criteria.active),
+    isSellable: toYesNoParam(criteria.sellable),
+    page,
+    limit: CATALOG_PAGE_SIZE,
+  })
+  const rows = list.data?.items ?? []
+  const total = list.data?.total ?? 0
+  useClampPage(page, list.data?.total, setPage)
 
-  const needle = criteria.query.trim().toLowerCase()
-  /** `skip` leaves one criterion out so the filter UI can show how many results each of its values would give. */
-  const matches = (r: RawMaterial, skip?: 'active' | 'category' | 'family' | 'sellable' | 'stock') => {
-    if (skip !== 'active' && criteria.active !== 'all' && r.isActive !== (criteria.active === 'active')) return false
-    if (skip !== 'category' && criteria.categoryIds.length && !criteria.categoryIds.includes(r.categoryId)) return false
-    if (skip !== 'family' && criteria.familyIds.length && !criteria.familyIds.includes(r.familyId ?? NO_FAMILY)) return false
-    if (skip !== 'sellable' && criteria.sellable.length && !criteria.sellable.includes(r.isSellable ? 'yes' : 'no')) return false
-    if (skip !== 'stock' && criteria.stock.length && !criteria.stock.includes(stockState(r))) return false
-    return matchesText(needle, r.sku, r.nameTh, r.nameEn, r.customerName, r.grade, r.size, r.color, r.barcode, categoryName(r.categoryId))
-  }
-  const rows = rawMaterials.filter((r) => matches(r))
-
-  const activeCounts = countBy(rawMaterials.filter((r) => matches(r, 'active')), (r) => (r.isActive ? 'active' : 'inactive'))
-  const categoryCounts = countBy(rawMaterials.filter((r) => matches(r, 'category')), (r) => r.categoryId)
-  const familyCounts = countBy(rawMaterials.filter((r) => matches(r, 'family')), (r) => r.familyId ?? NO_FAMILY)
-  const sellableCounts = countBy(rawMaterials.filter((r) => matches(r, 'sellable')), (r) => (r.isSellable ? 'yes' : 'no'))
-  const stockCounts = countBy(rawMaterials.filter((r) => matches(r, 'stock')), stockState)
-  const categoryIds = [...new Set(rawMaterials.map((r) => r.categoryId))]
-  const familyName2 = (id: string) => (id === NO_FAMILY ? 'ไม่มีตระกูล' : familyName(id))
+  const categoryName = (id: string) => categoryPath(categories, id)
+  const familyName = (id?: string) => families.find((f) => f.id === id)?.nameTh ?? '—'
 
   const chips: CriteriaChip[] = [
-    ...criteria.categoryIds.map((id) => ({
-      key: `c-${id}`,
-      label: 'หมวดหมู่',
-      value: categoryName(id),
-      onRemove: () => update({ categoryIds: criteria.categoryIds.filter((x) => x !== id) }),
-    })),
-    ...criteria.familyIds.map((id) => ({
-      key: `f-${id}`,
-      label: 'ตระกูล',
-      value: familyName2(id),
-      onRemove: () => update({ familyIds: criteria.familyIds.filter((x) => x !== id) }),
-    })),
-    ...criteria.sellable.map((v) => ({ key: `s-${v}`, label: 'ขายตรง', value: sellableLabel[v], onRemove: () => update({ sellable: criteria.sellable.filter((x) => x !== v) }) })),
-    ...criteria.stock.map((v) => ({ key: `k-${v}`, label: 'สต็อก', value: stockLabel[v], onRemove: () => update({ stock: criteria.stock.filter((x) => x !== v) }) })),
+    ...(criteria.categoryId ? [{ key: 'category', label: 'หมวดหมู่', value: categoryName(criteria.categoryId), onRemove: () => update({ categoryId: '' }) }] : []),
+    ...(criteria.familyId ? [{ key: 'family', label: 'ตระกูล', value: familyName(criteria.familyId), onRemove: () => update({ familyId: '' }) }] : []),
+    ...(criteria.sellable !== 'all' ? [{ key: 'sellable', label: 'ขายตรง', value: sellableLabel[criteria.sellable], onRemove: () => update({ sellable: 'all' }) }] : []),
   ]
   const hasAnyCriteria = chips.length > 0 || !!criteria.query || criteria.active !== 'all'
 
@@ -99,27 +95,30 @@ export function RawMaterialsPage() {
       tone: rm.isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    updateRawMaterial(rm.id, { isActive: !rm.isActive })
-    toast.success(`${rm.nameTh} เปลี่ยนเป็น${rm.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateRawMaterial.mutateAsync({ id: rm.id, input: { ...rm, isActive: !rm.isActive } })
+      toast.success(`${rm.nameTh} เปลี่ยนเป็น${rm.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
+  // Whether it is still referenced (BOM, suppliers, production) is decided by the API: 409 with a Thai reason.
   const handleDelete = async (rm: RawMaterial) => {
-    const reasons = rawMaterialUsage(rm.id)
-    if (reasons.length > 0) {
-      toast.error(`ลบ "${rm.nameTh}" ไม่ได้ (${reasons.join(', ')}) — ปิดใช้งานแทนได้`)
-      return
-    }
-    const ok = await confirm({ title: `ลบ ${rm.nameTh}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    const ok = await confirm({ title: `ลบ ${rm.nameTh}?`, message: 'ลบแล้วกู้คืนไม่ได้ ถ้ายังถูกใช้อยู่จะลบไม่ได้ ให้ปิดใช้งานแทน', confirmLabel: 'ลบ', tone: 'danger' })
     if (!ok) return
-    deleteRawMaterial(rm.id)
-    toast.success(`ลบ "${rm.nameTh}" แล้ว`)
+    try {
+      await deleteRawMaterial.mutateAsync(rm.id)
+      toast.success(`ลบ "${rm.nameTh}" แล้ว`)
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
   const columns: DataTableColumn<RawMaterial>[] = [
     {
       key: 'name',
       label: 'วัตถุดิบ',
-      sortValue: (r) => r.nameTh.toLowerCase(),
       render: (r) => (
         <>
           <p className="font-semibold">{r.nameTh}</p>
@@ -128,20 +127,18 @@ export function RawMaterialsPage() {
         </>
       ),
     },
-    { key: 'category', label: 'หมวดหมู่', sortValue: (r) => categoryName(r.categoryId), render: (r) => categoryName(r.categoryId) },
-    { key: 'family', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ตระกูล', sortValue: (r) => familyName(r.familyId), render: (r) => familyName(r.familyId) },
-    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยฐาน', sortValue: (r) => r.unit, render: (r) => r.unit },
+    { key: 'category', label: 'หมวดหมู่', render: (r) => categoryName(r.categoryId) },
+    { key: 'family', headerClassName: wideOnly, cellClassName: wideOnly, label: 'ตระกูล', render: (r) => familyName(r.familyId) },
+    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยฐาน', render: (r) => r.unit },
     {
       key: 'sellable',
       label: 'ขายตรง',
-      sortValue: (r) => (r.isSellable ? 1 : 0),
-      render: (r) => (r.isSellable ? <StatusPill tone="info">{r.sellPrice !== undefined ? `฿${r.sellPrice.toLocaleString()}` : 'ขายได้'}</StatusPill> : <span className="text-muted">—</span>),
+      render: (r) => (r.isSellable ? <StatusPill tone="info">{r.sellPrice !== undefined ? formatCurrency(r.sellPrice) : 'ขายได้'}</StatusPill> : <span className="text-muted">—</span>),
     },
-    { key: 'onHand', label: 'คงเหลือ', sortValue: (r) => r.onHandQuantity, render: (r) => <span className="tabular-nums">{r.onHandQuantity.toLocaleString()}</span> },
+    { key: 'onHand', label: 'คงเหลือ', render: (r) => <span className="tabular-nums">{formatNumber(r.onHandQuantity)}</span> },
     {
       key: 'status',
       label: 'สถานะ',
-      sortValue: (r) => (r.isActive ? 1 : 0),
       render: (r) => <StatusPill tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</StatusPill>,
     },
   ]
@@ -164,7 +161,7 @@ export function RawMaterialsPage() {
         />
         <ListToolbar
           searchLabel="ค้นหาวัตถุดิบ"
-          searchPlaceholder="ค้นหารหัส, ชื่อ, เกรด, ขนาด, สี, บาร์โค้ด"
+          searchPlaceholder="ค้นหารหัส, ชื่อไทย/อังกฤษ, ชื่อที่ลูกค้าเรียก, บาร์โค้ด"
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
@@ -174,84 +171,92 @@ export function RawMaterialsPage() {
               value={criteria.active}
               onChange={(active) => update({ active })}
               options={[
-                { value: 'all', label: 'ทั้งหมด', count: sumCounts(activeCounts) },
-                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'all', label: 'ทั้งหมด' },
+                { value: 'active', label: 'ใช้งาน' },
+                { value: 'inactive', label: 'ปิดใช้งาน' },
               ]}
               className={listFilterClass}
             />
           }
-          sheetCount={criteria.categoryIds.length + criteria.familyIds.length + criteria.sellable.length + criteria.stock.length}
+          sheetCount={chips.length}
           onOpenSheet={sheet.openSheet}
           chips={chips}
-          resultText={`พบ ${rows.length} จาก ${rawMaterials.length} รายการ`}
+          resultText={list.data ? `พบ ${formatNumber(total)} รายการ` : ''}
           hasCriteria={hasAnyCriteria}
           onClear={clear}
         />
 
-        <RecordTable
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.id}
-          page={page}
-          onPageChange={setPage}
-          emptyTitle="ไม่พบวัตถุดิบ"
-          emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มวัตถุดิบเพื่อเริ่มต้น'}
-          renderActions={!canEdit ? undefined : (r) => (
-            <>
-              <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(r)}>
-                <IconEdit />
-              </Button>
-              <Button
-                size="sm"
-                variant={r.isActive ? 'danger' : 'accent'}
-                iconOnly
-                round
-                outlined
-                aria-label={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-                tooltip={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-                onClick={() => handleToggle(r)}
-              >
-                <IconPower />
-              </Button>
-              <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(r)}>
-                <IconTrash />
-              </Button>
-            </>
-          )}
-        />
+        {list.isError ? (
+          <QueryErrorState message={toApiError(list.error).message} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+            sortable={false}
+            loading={list.isPending}
+            fetching={list.isFetching && !list.isPending}
+            pagination={serverPagination(page, total, rows.length, setPage)}
+            emptyTitle="ไม่พบวัตถุดิบ"
+            emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มวัตถุดิบเพื่อเริ่มต้น'}
+            renderActions={!canEdit ? undefined : (r) => (
+              <>
+                <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(r)}>
+                  <IconEdit />
+                </Button>
+                <Button
+                  size="sm"
+                  variant={r.isActive ? 'danger' : 'accent'}
+                  iconOnly
+                  round
+                  outlined
+                  aria-label={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                  tooltip={r.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                  disabled={updateRawMaterial.isPending}
+                  onClick={() => handleToggle(r)}
+                >
+                  <IconPower />
+                </Button>
+                <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" disabled={deleteRawMaterial.isPending} onClick={() => handleDelete(r)}>
+                  <IconTrash />
+                </Button>
+              </>
+            )}
+          />
+        )}
       </section>
 
       <FilterSheet
         open={sheet.open}
         onClose={sheet.closeSheet}
         title="ตัวกรองวัตถุดิบ"
-        resultCount={rows.length}
-        onClear={() => update({ categoryIds: [], familyIds: [], sellable: [], stock: [] })}
+        description={singleFilterDescription}
+        resultCount={total}
+        onClear={() => update({ categoryId: '', familyId: '', sellable: 'all' })}
       >
-        <MultiSelectList
-          label="สต็อก"
-          options={Object.keys(stockLabel).map((v) => ({ value: v, label: stockLabel[v], count: stockCounts.get(v) ?? 0 }))}
-          value={criteria.stock}
-          onChange={(stock) => update({ stock })}
-        />
-        <MultiSelectList
+        <Select
           label="หมวดหมู่"
-          options={categoryIds.map((id) => ({ value: id, label: categoryName(id), count: categoryCounts.get(id) ?? 0 }))}
-          value={criteria.categoryIds}
-          onChange={(ids) => update({ categoryIds: ids })}
+          placeholder="ทุกหมวดหมู่ (All categories)"
+          value={criteria.categoryId}
+          onChange={(categoryId) => update({ categoryId })}
+          options={categoryOptions(categories, 'raw_material')}
         />
-        <MultiSelectList
+        <Select
           label="ตระกูล"
-          options={[...families.map((f) => f.id), NO_FAMILY].map((id) => ({ value: id, label: familyName2(id), count: familyCounts.get(id) ?? 0 }))}
-          value={criteria.familyIds}
-          onChange={(familyIds) => update({ familyIds })}
+          placeholder="ทุกตระกูล (All families)"
+          value={criteria.familyId}
+          onChange={(familyId) => update({ familyId })}
+          options={families.map((f) => ({ value: f.id, label: `${f.nameTh} (${f.code})` }))}
         />
-        <MultiSelectList
+        <Select
           label="ขายตรง"
-          options={Object.keys(sellableLabel).map((v) => ({ value: v, label: sellableLabel[v], count: sellableCounts.get(v) ?? 0 }))}
           value={criteria.sellable}
           onChange={(sellable) => update({ sellable })}
+          options={[
+            { value: 'all' as const, label: 'ทั้งหมด' },
+            { value: 'yes' as const, label: sellableLabel.yes },
+            { value: 'no' as const, label: sellableLabel.no },
+          ]}
         />
       </FilterSheet>
       <RawMaterialFormModal open={formOpen} onClose={() => setFormOpen(false)} material={editing} />

@@ -10,6 +10,22 @@ const NO_MOCKS_PATTERN = {
   message: 'R1 (docs/api-integration-rules.md): ห้าม import @/mocks/* นอก src/lib/http.ts, src/main.tsx และ src/mocks/',
 }
 
+// R4, R5 (ใบงาน C1 ข้อ 3): catalog pages read master data through React Query only. store.ts / mockData.ts stay as the
+// mock database (src/mocks/handlers.ts) and for pages outside catalog until the master-data cutover (D-01).
+const NO_CATALOG_STORE_PATTERN = {
+  group: [
+    './store',
+    './mockData',
+    '@/features/catalog/store',
+    '@/features/catalog/mockData',
+    '@/features/*/store',
+    '@/features/*/mockData',
+    '../*/store',
+    '../*/mockData',
+  ],
+  message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C1): features/catalog ห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
+}
+
 const NO_FETCH_AND_XHR_SYNTAX = [
   {
     selector: 'CallExpression[callee.name="fetch"]',
@@ -134,6 +150,20 @@ export default tseslint.config(
     files: ['src/main.tsx', 'src/mocks/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { paths: [NO_AXIOS_PATH] }],
+    },
+  },
+  // Migrated feature (ใบงาน C1): catalog pages must not read the mock store/mockData (its own store.ts/mockData.ts are the mock database)
+  {
+    files: ['src/features/catalog/**/*.{ts,tsx}'],
+    ignores: ['src/features/catalog/store.ts', 'src/features/catalog/mockData.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN, NO_CATALOG_STORE_PATTERN],
+        },
+      ],
     },
   },
   // legacy: ย้ายแล้วลบรายการนี้ — mock Axios adapter infrastructure imports AxiosError/types from axios

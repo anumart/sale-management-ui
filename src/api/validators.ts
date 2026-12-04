@@ -5,6 +5,16 @@ type UserDto = components['schemas']['UserDto']
 type MeResponse = components['schemas']['MeResponse']
 type LoginResponse = components['schemas']['LoginResponse']
 type PagedResultOfUserDto = components['schemas']['PagedResultOfUserDto']
+type CategoryDto = components['schemas']['CategoryDto']
+type MaterialFamilyDto = components['schemas']['MaterialFamilyDto']
+type PagedResultOfMaterialFamilyDto = components['schemas']['PagedResultOfMaterialFamilyDto']
+type RawMaterialDto = components['schemas']['RawMaterialDto']
+type PagedResultOfRawMaterialDto = components['schemas']['PagedResultOfRawMaterialDto']
+type FinishedGoodDto = components['schemas']['FinishedGoodDto']
+type PagedResultOfFinishedGoodDto = components['schemas']['PagedResultOfFinishedGoodDto']
+type BomVersionDto = components['schemas']['BomVersionDto']
+type BomRefDto = components['schemas']['BomRefDto']
+type SupplierRawMaterialDto = components['schemas']['SupplierRawMaterialDto']
 
 /** User DTO schema aligned with src/api/openapi.json (id uses z.string() for mock seed compatibility). */
 export const userDtoSchema = z.object({
@@ -43,6 +53,120 @@ export const pagedUsersResponseSchema = z.object({
   limit: z.coerce.number().int(),
 })
 
+/* ---------- Catalog (API.md §2) ---------- */
+
+// OpenAPI numbers are `number | string` (int/decimal may arrive as strings); coerce once here.
+const decimal = z.coerce.number()
+const int32 = z.coerce.number().int()
+/** `YYYY-MM-DD` (OpenAPI `format: date`) */
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+
+/** Paged list envelope `{ items, total, page, limit }` (R23). */
+const paged = <T extends z.ZodType>(item: T) =>
+  z.object({
+    items: z.array(item),
+    total: int32,
+    page: int32,
+    limit: int32,
+  })
+
+/** id uses z.string() (not uuid) so the mock seed ids (`rm-rose`, `fg-rose`) still validate until the master-data cutover (D-01). */
+export const categoryDtoSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['raw_material', 'finished_good']),
+  name: z.string(),
+  sortOrder: int32,
+  parentCategoryId: z.string().nullable(),
+})
+export const categoryListSchema = z.array(categoryDtoSchema)
+
+export const materialFamilyDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  nameTh: z.string(),
+  nameEn: z.string().nullable(),
+  categoryId: z.string(),
+  color: z.string().nullable(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+})
+export const pagedMaterialFamiliesSchema = paged(materialFamilyDtoSchema)
+
+export const rawMaterialDtoSchema = z.object({
+  id: z.string(),
+  sku: z.string(),
+  familyId: z.string().nullable(),
+  nameTh: z.string(),
+  nameEn: z.string().nullable(),
+  customerName: z.string().nullable(),
+  categoryId: z.string(),
+  unit: z.string(),
+  grade: z.string().nullable(),
+  size: z.string().nullable(),
+  color: z.string().nullable(),
+  description: z.string().nullable(),
+  barcode: z.string().nullable(),
+  reorderPoint: decimal.nullable(),
+  standardCost: decimal.nullable(),
+  isSellable: z.boolean(),
+  sellPrice: decimal.nullable(),
+  onHandQuantity: decimal,
+  isActive: z.boolean(),
+  createdAt: z.string(),
+})
+export const pagedRawMaterialsSchema = paged(rawMaterialDtoSchema)
+
+export const finishedGoodDtoSchema = z.object({
+  id: z.string(),
+  sku: z.string(),
+  name: z.string(),
+  categoryId: z.string(),
+  unit: z.string(),
+  standardPrice: decimal,
+  description: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+})
+export const pagedFinishedGoodsSchema = paged(finishedGoodDtoSchema)
+
+export const bomItemDtoSchema = z.object({
+  rawMaterialId: z.string(),
+  quantityPerUnit: decimal,
+})
+
+export const bomVersionDtoSchema = z.object({
+  id: z.string(),
+  finishedGoodId: z.string(),
+  version: int32,
+  status: z.enum(['draft', 'active', 'archived']),
+  effectiveFrom: dateOnly,
+  note: z.string().nullable(),
+  createdAt: z.string(),
+  items: z.array(bomItemDtoSchema),
+})
+export const bomVersionListSchema = z.array(bomVersionDtoSchema)
+
+export const bomRefDtoSchema = z.object({
+  bomVersionId: z.string(),
+  version: int32,
+  status: z.enum(['draft', 'active', 'archived']),
+  finishedGoodId: z.string(),
+  sku: z.string(),
+  name: z.string(),
+  quantityPerUnit: decimal,
+})
+export const bomRefListSchema = z.array(bomRefDtoSchema)
+
+export const supplierRawMaterialDtoSchema = z.object({
+  supplierId: z.string(),
+  rawMaterialId: z.string(),
+  supplierUnit: z.string(),
+  unitsPerSupplierUnit: decimal,
+  pricePerSupplierUnit: decimal,
+})
+export const supplierRawMaterialListSchema = z.array(supplierRawMaterialDtoSchema)
+
 // Compile-time checks ensuring schema outputs match generated OpenAPI types
 type AssertAssignable<T, U extends T> = [T, U]
 type _SchemaContractChecks = [
@@ -50,6 +174,16 @@ type _SchemaContractChecks = [
   AssertAssignable<MeResponse, z.output<typeof meResponseSchema>>,
   AssertAssignable<LoginResponse, z.output<typeof loginResponseSchema>>,
   AssertAssignable<PagedResultOfUserDto, z.output<typeof pagedUsersResponseSchema>>,
+  AssertAssignable<CategoryDto, z.output<typeof categoryDtoSchema>>,
+  AssertAssignable<MaterialFamilyDto, z.output<typeof materialFamilyDtoSchema>>,
+  AssertAssignable<PagedResultOfMaterialFamilyDto, z.output<typeof pagedMaterialFamiliesSchema>>,
+  AssertAssignable<RawMaterialDto, z.output<typeof rawMaterialDtoSchema>>,
+  AssertAssignable<PagedResultOfRawMaterialDto, z.output<typeof pagedRawMaterialsSchema>>,
+  AssertAssignable<FinishedGoodDto, z.output<typeof finishedGoodDtoSchema>>,
+  AssertAssignable<PagedResultOfFinishedGoodDto, z.output<typeof pagedFinishedGoodsSchema>>,
+  AssertAssignable<BomVersionDto, z.output<typeof bomVersionDtoSchema>>,
+  AssertAssignable<BomRefDto, z.output<typeof bomRefDtoSchema>>,
+  AssertAssignable<SupplierRawMaterialDto, z.output<typeof supplierRawMaterialDtoSchema>>,
 ]
 export type SchemaContractChecks = _SchemaContractChecks
 
@@ -61,12 +195,31 @@ export interface ResponseValidatorEntry {
 
 /**
  * Registry mapping (HTTP method + path pattern) to its Zod response schema (R23).
- * Registered endpoints: /auth/login, /me, /users (list).
+ * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions).
  */
 export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/auth/login', schema: loginResponseSchema },
   { method: 'GET', pattern: '/me', schema: meResponseSchema },
   { method: 'GET', pattern: '/users', schema: pagedUsersResponseSchema },
+
+  { method: 'GET', pattern: '/categories', schema: categoryListSchema },
+  { method: 'GET', pattern: '/material-families', schema: pagedMaterialFamiliesSchema },
+  { method: 'POST', pattern: '/material-families', schema: materialFamilyDtoSchema },
+  { method: 'PUT', pattern: '/material-families/:id', schema: materialFamilyDtoSchema },
+  { method: 'GET', pattern: '/raw-materials', schema: pagedRawMaterialsSchema },
+  { method: 'POST', pattern: '/raw-materials', schema: rawMaterialDtoSchema },
+  { method: 'GET', pattern: '/raw-materials/:id', schema: rawMaterialDtoSchema },
+  { method: 'PUT', pattern: '/raw-materials/:id', schema: rawMaterialDtoSchema },
+  { method: 'GET', pattern: '/raw-materials/:id/bill-of-material', schema: bomRefListSchema },
+  { method: 'GET', pattern: '/raw-materials/:id/suppliers', schema: supplierRawMaterialListSchema },
+  { method: 'GET', pattern: '/finished-goods', schema: pagedFinishedGoodsSchema },
+  { method: 'POST', pattern: '/finished-goods', schema: finishedGoodDtoSchema },
+  { method: 'GET', pattern: '/finished-goods/:id', schema: finishedGoodDtoSchema },
+  { method: 'PUT', pattern: '/finished-goods/:id', schema: finishedGoodDtoSchema },
+  { method: 'GET', pattern: '/finished-goods/:id/bom-versions', schema: bomVersionListSchema },
+  { method: 'POST', pattern: '/finished-goods/:id/bom-versions', schema: bomVersionDtoSchema },
+  { method: 'PUT', pattern: '/bom-versions/:id', schema: bomVersionDtoSchema },
+  { method: 'POST', pattern: '/bom-versions/:id/activate', schema: bomVersionDtoSchema },
 ]
 
 /** Normalizes a request URL to a path like "/users" without origin, query string, or "/api" prefix. */

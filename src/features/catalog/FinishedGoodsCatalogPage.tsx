@@ -1,72 +1,80 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCanEdit } from '@/lib/permissions'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconEdit, IconPlus, IconPower, IconTrash } from '@/components/icons'
-import { Button, FilterSheet, ListToolbar, MultiSelectList, StatusPill, useFilterSheet, type CriteriaChip, type DataTableColumn, RecordTable, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
+import {
+  Button,
+  DataTable,
+  FilterSheet,
+  ListToolbar,
+  QueryErrorState,
+  Select,
+  StatusPill,
+  useFilterSheet,
+  type CriteriaChip,
+  type DataTableColumn,
+  SectionHeading,
+  SegmentedControl,
+  listFilterClass,
+} from '@/components/ui'
 import type { FinishedGood } from '@/features/procurement/types'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useListCriteria } from '@/hooks/useListCriteria'
-import { countBy, matchesText, sumCounts } from '@/lib/criteria'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
+import { useBomVersionsFor, useCategories, useDeleteFinishedGood, useFinishedGoodList, useUpdateFinishedGood } from './api'
 import { FinishedGoodFormModal } from './FinishedGoodFormModal'
-import { useCatalogStore } from './store'
-import { finishedGoodUsage, categoryPath } from './utils'
+import { toIsActiveParam, toOptionalParam, type ActiveFilter } from './mappers'
+import { CATALOG_PAGE_SIZE, categoryOptions, categoryPath, notifyCatalogError, serverPagination, singleFilterDescription, useClampPage } from './utils'
 
 /** Columns dropped first when the table gets narrow */
 const wideOnly = 'max-[68.75rem]:hidden'
 
 interface Criteria {
   query: string
-  active: 'all' | 'active' | 'inactive'
-  categoryIds: string[]
-  recipe: string[]
+  active: ActiveFilter
+  categoryId: string
 }
 
-const emptyCriteria: Criteria = { query: '', active: 'all', categoryIds: [], recipe: [] }
-const recipeLabel: Record<string, string> = { has: 'มีสูตร', none: 'ยังไม่มีสูตร' }
+const emptyCriteria: Criteria = { query: '', active: 'all', categoryId: '' }
 
 export function FinishedGoodsCatalogPage() {
   const canEdit = useCanEdit()
-  const finishedGoods = useCatalogStore((s) => s.finishedGoods)
-  const categories = useCatalogStore((s) => s.categories)
-  const bomVersions = useCatalogStore((s) => s.bomVersions)
-  const updateFinishedGood = useCatalogStore((s) => s.updateFinishedGood)
-  const deleteFinishedGood = useCatalogStore((s) => s.deleteFinishedGood)
+  const queryClient = useQueryClient()
+  const categories = useCategories().data ?? []
+  const updateFinishedGood = useUpdateFinishedGood()
+  const deleteFinishedGood = useDeleteFinishedGood()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<FinishedGood | undefined>()
 
-  const categoryName = (id: string) => categoryPath(categories, id)
-  const activeBom = (fgId: string) => bomVersions.find((v) => v.finishedGoodId === fgId && v.status === 'active')
-
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
   const sheet = useFilterSheet()
+  const search = useDebouncedValue(criteria.query)
 
-  const needle = criteria.query.trim().toLowerCase()
-  /** `skip` leaves one criterion out so the filter UI can show how many results each of its values would give. */
-  const matches = (f: FinishedGood, skip?: 'active' | 'category' | 'recipe') => {
-    if (skip !== 'active' && criteria.active !== 'all' && f.isActive !== (criteria.active === 'active')) return false
-    if (skip !== 'category' && criteria.categoryIds.length && !criteria.categoryIds.includes(f.categoryId)) return false
-    if (skip !== 'recipe' && criteria.recipe.length && !criteria.recipe.includes(activeBom(f.id) ? 'has' : 'none')) return false
-    return matchesText(needle, f.name, f.sku, categoryName(f.categoryId))
-  }
-  const rows = finishedGoods.filter((f) => matches(f))
+  const list = useFinishedGoodList({
+    search: toOptionalParam(search),
+    categoryId: toOptionalParam(criteria.categoryId),
+    isActive: toIsActiveParam(criteria.active),
+    page,
+    limit: CATALOG_PAGE_SIZE,
+  })
+  const rows = list.data?.items ?? []
+  const total = list.data?.total ?? 0
+  useClampPage(page, list.data?.total, setPage)
 
-  const activeCounts = countBy(finishedGoods.filter((f) => matches(f, 'active')), (f) => (f.isActive ? 'active' : 'inactive'))
-  const categoryCounts = countBy(finishedGoods.filter((f) => matches(f, 'category')), (f) => f.categoryId)
-  const recipeCounts = countBy(finishedGoods.filter((f) => matches(f, 'recipe')), (f) => (activeBom(f.id) ? 'has' : 'none'))
-  const categoryIds = [...new Set(finishedGoods.map((f) => f.categoryId))]
+  // Active recipe per product on this page (the list endpoint has no BOM summary)
+  const bomQueries = useBomVersionsFor(rows.map((f) => f.id))
+  const bomById = new Map(rows.map((f, i) => [f.id, bomQueries[i]]))
 
-  const chips: CriteriaChip[] = [
-    ...criteria.categoryIds.map((id) => ({
-      key: `c-${id}`,
-      label: 'หมวดหมู่',
-      value: categoryName(id),
-      onRemove: () => update({ categoryIds: criteria.categoryIds.filter((x) => x !== id) }),
-    })),
-    ...criteria.recipe.map((v) => ({ key: `r-${v}`, label: 'สูตร', value: recipeLabel[v], onRemove: () => update({ recipe: criteria.recipe.filter((x) => x !== v) }) })),
-  ]
+  const categoryName = (id: string) => categoryPath(categories, id)
+
+  const chips: CriteriaChip[] = criteria.categoryId
+    ? [{ key: 'category', label: 'หมวดหมู่', value: categoryName(criteria.categoryId), onRemove: () => update({ categoryId: '' }) }]
+    : []
   const hasAnyCriteria = chips.length > 0 || !!criteria.query || criteria.active !== 'all'
 
   const openForm = (product?: FinishedGood) => {
@@ -82,27 +90,30 @@ export function FinishedGoodsCatalogPage() {
       tone: fg.isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    updateFinishedGood(fg.id, { isActive: !fg.isActive })
-    toast.success(`${fg.name} เปลี่ยนเป็น${fg.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateFinishedGood.mutateAsync({ id: fg.id, input: { ...fg, isActive: !fg.isActive } })
+      toast.success(`${fg.name} เปลี่ยนเป็น${fg.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
+  // The API refuses (409, Thai reason) a product that has BOM versions or is used by orders/batches
   const handleDelete = async (fg: FinishedGood) => {
-    const reasons = finishedGoodUsage(fg.id)
-    if (reasons.length > 0) {
-      toast.error(`ลบ "${fg.name}" ไม่ได้ (${reasons.join(', ')}) — ปิดใช้งานแทนได้`)
-      return
-    }
-    const ok = await confirm({ title: `ลบ ${fg.name}?`, message: 'สูตร (BOM) ทุกเวอร์ชันของสินค้านี้จะถูกลบด้วย ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    const ok = await confirm({ title: `ลบ ${fg.name}?`, message: 'ลบแล้วกู้คืนไม่ได้ ถ้ามีสูตร (BOM) หรือถูกใช้อยู่จะลบไม่ได้ ให้ปิดใช้งานแทน', confirmLabel: 'ลบ', tone: 'danger' })
     if (!ok) return
-    deleteFinishedGood(fg.id)
-    toast.success(`ลบ "${fg.name}" แล้ว`)
+    try {
+      await deleteFinishedGood.mutateAsync(fg.id)
+      toast.success(`ลบ "${fg.name}" แล้ว`)
+    } catch (err) {
+      notifyCatalogError(err, queryClient)
+    }
   }
 
   const columns: DataTableColumn<FinishedGood>[] = [
     {
       key: 'name',
       label: 'สินค้า',
-      sortValue: (f) => f.name.toLowerCase(),
       render: (f) => (
         <div className="flex items-center gap-3">
           {f.imageUrl ? (
@@ -119,22 +130,23 @@ export function FinishedGoodsCatalogPage() {
         </div>
       ),
     },
-    { key: 'category', label: 'หมวดหมู่', sortValue: (f) => categoryName(f.categoryId), render: (f) => categoryName(f.categoryId) },
-    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยขาย', sortValue: (f) => f.unit, render: (f) => f.unit },
-    { key: 'price', label: 'ราคามาตรฐาน', sortValue: (f) => f.standardPrice, render: (f) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(f.standardPrice)}</span> },
+    { key: 'category', label: 'หมวดหมู่', render: (f) => categoryName(f.categoryId) },
+    { key: 'unit', headerClassName: wideOnly, cellClassName: wideOnly, label: 'หน่วยขาย', render: (f) => f.unit },
+    { key: 'price', label: 'ราคามาตรฐาน', render: (f) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(f.standardPrice)}</span> },
     {
       key: 'bom',
       label: 'สูตร (BOM)',
-      sortValue: (f) => activeBom(f.id)?.version ?? 0,
       render: (f) => {
-        const active = activeBom(f.id)
+        const query = bomById.get(f.id)
+        if (!query || query.isPending) return <span className="text-muted">…</span>
+        if (query.isError) return <span className="text-muted">—</span>
+        const active = query.data.find((v) => v.status === 'active')
         return active ? <span className="whitespace-nowrap">เวอร์ชัน {active.version}</span> : <StatusPill tone="warning">ยังไม่มีสูตร</StatusPill>
       },
     },
     {
       key: 'status',
       label: 'สถานะ',
-      sortValue: (f) => (f.isActive ? 1 : 0),
       render: (f) => <StatusPill tone={f.isActive ? 'success' : 'neutral'}>{f.isActive ? 'ใช้งาน' : 'ปิดใช้งาน'}</StatusPill>,
     },
   ]
@@ -157,7 +169,7 @@ export function FinishedGoodsCatalogPage() {
         />
         <ListToolbar
           searchLabel="ค้นหาสินค้า"
-          searchPlaceholder="ค้นหาชื่อสินค้า, รหัส, หมวดหมู่"
+          searchPlaceholder="ค้นหาชื่อสินค้า, รหัส"
           query={criteria.query}
           onQueryChange={(query) => update({ query })}
           filters={
@@ -167,72 +179,75 @@ export function FinishedGoodsCatalogPage() {
               value={criteria.active}
               onChange={(active) => update({ active })}
               options={[
-                { value: 'all', label: 'ทั้งหมด', count: sumCounts(activeCounts) },
-                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'all', label: 'ทั้งหมด' },
+                { value: 'active', label: 'ใช้งาน' },
+                { value: 'inactive', label: 'ปิดใช้งาน' },
               ]}
               className={listFilterClass}
             />
           }
-          sheetCount={criteria.categoryIds.length + criteria.recipe.length}
+          sheetCount={chips.length}
           onOpenSheet={sheet.openSheet}
           chips={chips}
-          resultText={`พบ ${rows.length} จาก ${finishedGoods.length} รายการ`}
+          resultText={list.data ? `พบ ${formatNumber(total)} รายการ` : ''}
           hasCriteria={hasAnyCriteria}
           onClear={clear}
         />
 
-        <RecordTable
-          columns={columns}
-          rows={rows}
-          rowKey={(f) => f.id}
-          page={page}
-          onPageChange={setPage}
-          emptyTitle="ไม่พบสินค้าสำเร็จรูป"
-          emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มสินค้าเพื่อเริ่มต้น'}
-          renderActions={!canEdit ? undefined : (f) => (
-            <>
-              <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
-                <IconEdit />
-              </Button>
-              <Button
-                size="sm"
-                variant={f.isActive ? 'danger' : 'accent'}
-                iconOnly
-                round
-                outlined
-                aria-label={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-                tooltip={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
-                onClick={() => handleToggle(f)}
-              >
-                <IconPower />
-              </Button>
-              <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" onClick={() => handleDelete(f)}>
-                <IconTrash />
-              </Button>
-            </>
-          )}
-        />
+        {list.isError ? (
+          <QueryErrorState message={toApiError(list.error).message} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey={(f) => f.id}
+            sortable={false}
+            loading={list.isPending}
+            fetching={list.isFetching && !list.isPending}
+            pagination={serverPagination(page, total, rows.length, setPage)}
+            emptyTitle="ไม่พบสินค้าสำเร็จรูป"
+            emptyDescription={hasAnyCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มสินค้าเพื่อเริ่มต้น'}
+            renderActions={!canEdit ? undefined : (f) => (
+              <>
+                <Button size="sm" variant="soft" iconOnly round outlined aria-label="แก้ไข" tooltip="แก้ไข" onClick={() => openForm(f)}>
+                  <IconEdit />
+                </Button>
+                <Button
+                  size="sm"
+                  variant={f.isActive ? 'danger' : 'accent'}
+                  iconOnly
+                  round
+                  outlined
+                  aria-label={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                  tooltip={f.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                  disabled={updateFinishedGood.isPending}
+                  onClick={() => handleToggle(f)}
+                >
+                  <IconPower />
+                </Button>
+                <Button size="sm" variant="danger" iconOnly round outlined aria-label="ลบ" tooltip="ลบ" disabled={deleteFinishedGood.isPending} onClick={() => handleDelete(f)}>
+                  <IconTrash />
+                </Button>
+              </>
+            )}
+          />
+        )}
       </section>
 
       <FilterSheet
         open={sheet.open}
         onClose={sheet.closeSheet}
         title="ตัวกรองสินค้าสำเร็จรูป"
-        resultCount={rows.length}
-        onClear={() => update({ categoryIds: [], recipe: [] })}
+        description={singleFilterDescription}
+        resultCount={total}
+        onClear={() => update({ categoryId: '' })}
       >
-        <MultiSelectList
+        <Select
           label="หมวดหมู่"
-          options={categoryIds.map((id) => ({ value: id, label: categoryName(id), count: categoryCounts.get(id) ?? 0 }))}
-          value={criteria.categoryIds}
-          onChange={(ids) => update({ categoryIds: ids })}
-        />
-        <MultiSelectList
-          label="สูตร (BOM)"
-          options={Object.keys(recipeLabel).map((v) => ({ value: v, label: recipeLabel[v], count: recipeCounts.get(v) ?? 0 }))}
-          value={criteria.recipe}
-          onChange={(recipe) => update({ recipe })}
+          placeholder="ทุกหมวดหมู่ (All categories)"
+          value={criteria.categoryId}
+          onChange={(categoryId) => update({ categoryId })}
+          options={categoryOptions(categories, 'finished_good')}
         />
       </FilterSheet>
       <FinishedGoodFormModal open={formOpen} onClose={() => setFormOpen(false)} product={editing} />
