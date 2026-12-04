@@ -466,7 +466,7 @@ GET    /me/jobs?date=                     // driver
 GET    /consignment-routes?isActive=&runsOn=&page=&limit=
 GET    /consignment-routes/{id}           // + stops[] ordered
 POST   /consignment-routes
-  Body: { code, name, daysOfWeek: [1,2,3,4,5,6,7], stops: [{ customerId }] }   // ลำดับใน array = sequence, 1=จันทร์ ... 7=อาทิตย์
+  Body: { code, name, daysOfWeek: [1,2,3,4,5,6,7], stops: ["<customerId uuid>", ...] }   // ลำดับใน array = sequence, 1=จันทร์ ... 7=อาทิตย์ (D-27: stops = Guid[] ตามโค้ด+schema)
   409: duplicate code / ร้านซ้ำในสายนี้ / daysOfWeek ว่าง
 PUT    /consignment-routes/{id}
   // ใช้แล้ว → deactivate แทน delete
