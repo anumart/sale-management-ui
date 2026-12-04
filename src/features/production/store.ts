@@ -9,14 +9,15 @@ import { rmRequirementFor, rmShortages, roundQty } from './utils'
 type CreateResult = { ok: true; order: ProductionOrder } | { ok: false; shortages: RmShortage[]; error: string }
 
 interface ProductionState {
+  /**
+   * Mock database of production lines (ใบงาน C6): the lines page reads them through the API (mock handlers write here
+   * with setState); production orders, planning, the dashboard and sales actions still read them directly.
+   */
   lines: ProductionLine[]
   rmStock: Record<string, RawMaterialStock>
   orders: ProductionOrder[]
   batches: FinishedGoodsBatch[]
 
-  toggleLineStatus: (lineId: string) => void
-  /** Adds the line, or replaces the one with the same id. Lines are never deleted. */
-  saveLine: (line: ProductionLine) => void
   /**
    * FLOW 5: commit one production order and reserve its raw materials. Used for both scenarios — an order line from a
    * customer's email (source = customer_order) or a product staff picked from sales history (source = manual).
@@ -38,16 +39,6 @@ export const useProductionStore = create<ProductionState>((set, get) => ({
   rmStock: initialRmStock,
   orders: initialOrders,
   batches: initialBatches,
-
-  toggleLineStatus: (lineId) =>
-    set({
-      lines: get().lines.map((l) => (l.id === lineId ? { ...l, status: l.status === 'maintenance' ? 'available' : 'maintenance' } : l)),
-    }),
-
-  saveLine: (line) => {
-    const { lines } = get()
-    set({ lines: lines.some((l) => l.id === line.id) ? lines.map((l) => (l.id === line.id ? line : l)) : [...lines, line] })
-  },
 
   createProductionOrder: (input) => {
     const { rmStock, lines, orders } = get()

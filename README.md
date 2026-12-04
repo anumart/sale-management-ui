@@ -41,7 +41,7 @@ npm run dev              # http://localhost:5173
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:5120` | Backend base URL used by Axios (no `/api` prefix) |
 | `VITE_USE_MOCK` | `true` | `true` = requests default to the in-memory mock API in `src/mocks`. Set to `false` to route every request to `VITE_API_URL`. |
-| `VITE_REAL_API` | *(empty)* | Comma-separated path groups routed to `VITE_API_URL` while `VITE_USE_MOCK=true` (empty = all mock). Supported groups: `auth` (`/auth/*`, `/me`), `users` (`/users*`), `settings` (`/settings`, excluding `/settings/line*`). |
+| `VITE_REAL_API` | *(empty)* | Comma-separated path groups routed to `VITE_API_URL` while `VITE_USE_MOCK=true` (empty = all mock). Supported groups: `auth` (`/auth/*`, `/me`), `users` (`/users*`), `settings` (`/settings`, excluding `/settings/line*`), `catalog` (`/categories`, `/material-families`, `/raw-materials`, `/finished-goods`, `/bom-versions`), `procurement` (`/suppliers`, `/supplier-routes`), `sales` (`/customers`, `/consignment-routes`), `logistics` (`/vehicles`, `/vehicle-routes`), `production` (`/production-lines`). Note: `sales` needs `catalog` enabled together (sku-maps reference real product ids) and `logistics` needs `procurement` (stop names come from supplier routes). |
 
 ### Running with the real API
 
@@ -51,7 +51,7 @@ npm run dev              # http://localhost:5173
    ```dotenv
    VITE_USE_MOCK=true
    VITE_REAL_API=auth
-   # or multiple groups: VITE_REAL_API=auth,users,settings
+   # or multiple groups: VITE_REAL_API=auth,users,settings,catalog,procurement,sales,logistics,production
    ```
    Or send every request to the real API with `VITE_USE_MOCK=false`.
 4. Restart `npm run dev` after changing `.env`.

@@ -163,6 +163,30 @@ describe('matchApiGroup', () => {
   })
 })
 
+describe('production group (ใบงาน C6)', () => {
+  it('matches production lines only, never production orders, demand or LOTs', () => {
+    expect([...parseRealApiGroups('catalog, Production')]).toEqual(['catalog', 'production'])
+    expect(matchApiGroup('/production-lines')).toBe('production')
+    expect(matchApiGroup('/production-lines?status=maintenance&page=1&limit=10')).toBe('production')
+    expect(matchApiGroup('/production-lines/abc')).toBe('production')
+    expect(matchApiGroup('/production-lines/abc/maintenance')).toBe('production')
+    expect(matchApiGroup('/production-lines/abc/end-maintenance')).toBe('production')
+    expect(matchApiGroup('/api/production-lines/abc/maintenance')).toBe('production')
+
+    expect(matchApiGroup('/production-orders')).toBeNull()
+    expect(matchApiGroup('/production-orders/x/start')).toBeNull()
+    expect(matchApiGroup('/production/demand')).toBeNull()
+    expect(matchApiGroup('/production')).toBeNull()
+    expect(matchApiGroup('/production-linesx')).toBeNull()
+    expect(matchApiGroup('/lots')).toBeNull()
+    expect(matchApiGroup('/finished-goods-batches')).toBeNull()
+
+    const productionOnly = parseRealApiGroups('production')
+    expect(shouldUseRealApi('/production-lines/abc/end-maintenance', { useMock: true, realApiGroups: productionOnly })).toBe(true)
+    expect(shouldUseRealApi('/production-orders', { useMock: true, realApiGroups: productionOnly })).toBe(false)
+  })
+})
+
 describe('shouldUseRealApi', () => {
   it('routes every request to real API when VITE_USE_MOCK=false', () => {
     const empty = new Set<'auth' | 'users' | 'settings'>()
