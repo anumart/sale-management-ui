@@ -1,19 +1,22 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconBuilding, IconClose, IconEdit, IconMessage, IconPhone, IconPlus, IconPower, IconTrash, IconUsers } from '@/components/icons'
-import { Alert, Button, Card, EmptyState, SectionHeading, StatusPill } from '@/components/ui'
+import { Alert, Button, Card, EmptyState, QueryErrorState, SectionHeading, Skeleton, StatusPill } from '@/components/ui'
+import { useAllRawMaterials } from '@/features/catalog/api'
+import { formatDate } from '@/lib/format'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { AddSupplierModal } from './AddSupplierModal'
 import { AddSupplierRouteModal } from './AddSupplierRouteModal'
-import { rawMaterialById } from './mockData'
+import { notifySupplierError, useDeleteSupplier, useDeleteSupplierOffer, useDeleteSupplierRoute, useSupplier, useUpdateSupplier, useUpdateSupplierRoute } from './api'
+import { routeToInput, supplierToInput } from './mappers'
 import { PickupPointCard } from './PickupPointCard'
-import { useProcurementStore } from './store'
 import { SupplierMaterialModal } from './SupplierMaterialModal'
 import { SupplierMaterials } from './SupplierMaterials'
 import type { Supplier, SupplierRawMaterial, SupplierRoute } from './types'
-import { pickupPointDeleteBlocker, supplierDeleteBlocker } from './usage'
 import { supplierTypeLabel } from './utils'
 
 export interface SupplierDetailPageProps {
@@ -66,15 +69,14 @@ function SupplierContact({ supplier }: { supplier: Supplier }) {
 }
 
 export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
-  const supplier = useProcurementStore((s) => s.suppliers.find((sup) => sup.id === supplierId))
-  const allSupplierRoutes = useProcurementStore((s) => s.supplierRoutes)
-  const routes = allSupplierRoutes.filter((r) => r.supplierId === supplierId)
-  const toggleSupplierStatus = useProcurementStore((s) => s.toggleSupplierStatus)
-  const toggleSupplierRouteStatus = useProcurementStore((s) => s.toggleSupplierRouteStatus)
-  const deleteSupplier = useProcurementStore((s) => s.deleteSupplier)
-  const deleteSupplierRoute = useProcurementStore((s) => s.deleteSupplierRoute)
-  const deleteSupplierMaterial = useProcurementStore((s) => s.deleteSupplierMaterial)
-  const allOffers = useProcurementStore((s) => s.supplierMaterials)
+  const queryClient = useQueryClient()
+  const detail = useSupplier(supplierId)
+  const rawMaterials = useAllRawMaterials().data ?? []
+  const updateSupplier = useUpdateSupplier()
+  const updateRoute = useUpdateSupplierRoute()
+  const deleteSupplier = useDeleteSupplier()
+  const deleteRoute = useDeleteSupplierRoute()
+  const deleteOffer = useDeleteSupplierOffer()
   const navigate = useNavigate()
   const [editSupplierOpen, setEditSupplierOpen] = useState(false)
   // `{}` = add, `{ item }` = edit, null = closed
@@ -82,17 +84,37 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
   const [offerForm, setOfferForm] = useState<{ item?: SupplierRawMaterial } | null>(null)
   const [alertDismissed, setAlertDismissed] = useState(false)
 
-  if (!supplier) {
+  if (detail.isPending) {
     return (
       <>
         <PageHeading section="จัดซื้อ" parent={parent} title="ซัพพลายเออร์" />
         <Card>
-          <p className="text-muted">ไม่พบซัพพลายเออร์</p>
+          <Skeleton className="h-24" />
         </Card>
       </>
     )
   }
 
+  if (detail.isError) {
+    const apiErr = toApiError(detail.error)
+    return (
+      <>
+        <PageHeading section="จัดซื้อ" parent={parent} title="ซัพพลายเออร์" />
+        {apiErr.status === 404 ? (
+          <Card>
+            <p className="text-muted">ไม่พบซัพพลายเออร์</p>
+          </Card>
+        ) : (
+          <QueryErrorState message={apiErr.message} onRetry={() => void detail.refetch()} retrying={detail.isFetching} />
+        )}
+      </>
+    )
+  }
+
+  const { supplier, routes, offers } = detail.data
+  const materialName = (id: string) => rawMaterials.find((r) => r.id === id)?.nameTh ?? id
+
+  // No status endpoints: PUT the whole record with isActive flipped (master data has no version, R16)
   const handleToggleSupplier = async () => {
     const ok = await confirm({
       title: supplier.isActive ? `ปิดใช้งาน ${supplier.name}?` : `เปิดใช้งาน ${supplier.name}?`,
@@ -103,12 +125,17 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
       tone: supplier.isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    toggleSupplierStatus(supplier.id)
-    setAlertDismissed(false)
-    toast.success(`${supplier.name} เปลี่ยนเป็น${supplier.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateSupplier.mutateAsync({ id: supplier.id, input: { ...supplierToInput(supplier), isActive: !supplier.isActive } })
+      setAlertDismissed(false)
+      toast.success(`${supplier.name} เปลี่ยนเป็น${supplier.isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
 
-  const handleToggleRoute = async ({ id, routeName, isActive }: SupplierRoute) => {
+  const handleToggleRoute = async (route: SupplierRoute) => {
+    const { routeName, isActive } = route
     const ok = await confirm({
       title: isActive ? `ปิดใช้งาน ${routeName}?` : `เปิดใช้งาน ${routeName}?`,
       message: isActive
@@ -118,40 +145,57 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
       tone: isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    toggleSupplierRouteStatus(id)
-    toast.success(`${routeName} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateRoute.mutateAsync({ id: route.id, input: { ...routeToInput(route), isActive: !isActive } })
+      toast.success(`${routeName} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
 
+  // Whether it is still referenced (pickup points, offers, documents) is decided by the API: 409 with a Thai reason.
   const handleDeleteSupplier = async () => {
-    const blocker = supplierDeleteBlocker(supplier.id)
-    if (blocker) return toast.error(`ลบ "${supplier.name}" ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
-    const ok = await confirm({ title: `ลบ ${supplier.name}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    const ok = await confirm({
+      title: `ลบ ${supplier.name}?`,
+      message: 'ลบแล้วกู้คืนไม่ได้ ถ้ายังถูกใช้อยู่จะลบไม่ได้ ให้ปิดใช้งานแทน (Cannot be undone; in-use records must be deactivated instead)',
+      confirmLabel: 'ลบ',
+      tone: 'danger',
+    })
     if (!ok) return
-    await navigate({ to: '/procurement/suppliers' })
-    deleteSupplier(supplier.id)
-    toast.success(`ลบ "${supplier.name}" แล้ว`)
+    try {
+      await deleteSupplier.mutateAsync(supplier.id)
+      toast.success(`ลบ "${supplier.name}" แล้ว`)
+      await navigate({ to: '/procurement/suppliers' })
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
 
   const handleDeleteRoute = async ({ id, routeName }: SupplierRoute) => {
-    const blocker = pickupPointDeleteBlocker(id)
-    if (blocker) return toast.error(`ลบ "${routeName}" ไม่ได้ (${blocker}) — ปิดใช้งานแทน`)
-    const ok = await confirm({ title: `ลบ ${routeName}?`, message: 'ลบแล้วกู้คืนไม่ได้', confirmLabel: 'ลบ', tone: 'danger' })
+    const ok = await confirm({ title: `ลบ ${routeName}?`, message: 'ลบแล้วกู้คืนไม่ได้ ถ้ายังถูกใช้อยู่จะลบไม่ได้ ให้ปิดใช้งานแทน (Cannot be undone; in-use records must be deactivated instead)', confirmLabel: 'ลบ', tone: 'danger' })
     if (!ok) return
-    deleteSupplierRoute(id)
-    toast.success(`ลบ "${routeName}" แล้ว`)
+    try {
+      await deleteRoute.mutateAsync(id)
+      toast.success(`ลบ "${routeName}" แล้ว`)
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
 
   const handleDeleteOffer = async ({ rawMaterialId }: SupplierRawMaterial) => {
-    const name = rawMaterialById(rawMaterialId)?.nameTh ?? rawMaterialId
+    const name = materialName(rawMaterialId)
     const ok = await confirm({ title: `ลบ ${name} ออกจากรายการขาย?`, message: 'ใบสั่งซื้อเดิมไม่เปลี่ยน', confirmLabel: 'ลบ', tone: 'danger' })
     if (!ok) return
-    deleteSupplierMaterial(supplier.id, rawMaterialId)
-    toast.success(`ลบ ${name} ออกจากรายการขายแล้ว`)
+    try {
+      await deleteOffer.mutateAsync({ supplierId: supplier.id, rawMaterialId })
+      toast.success(`ลบ ${name} ออกจากรายการขายแล้ว`)
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
 
   const activeRouteCount = routes.filter((r) => r.isActive).length
-  const offers = allOffers.filter((o) => o.supplierId === supplierId)
-  const memberSince = new Date(supplier.createdAt).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })
+  const memberSince = formatDate(supplier.createdAt)
 
   return (
     <>
@@ -186,11 +230,11 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
           <IconEdit />
           แก้ไข
         </Button>
-        <Button variant="danger" outlined onClick={handleDeleteSupplier}>
+        <Button variant="danger" outlined disabled={deleteSupplier.isPending} onClick={handleDeleteSupplier}>
           <IconTrash />
           ลบ
         </Button>
-        <Button variant={supplier.isActive ? 'danger' : 'primary'} outlined={supplier.isActive} onClick={handleToggleSupplier}>
+        <Button variant={supplier.isActive ? 'danger' : 'primary'} outlined={supplier.isActive} disabled={updateSupplier.isPending} onClick={handleToggleSupplier}>
           <IconPower />
           {supplier.isActive ? 'ปิดใช้งานซัพพลายเออร์' : 'เปิดใช้งานซัพพลายเออร์'}
         </Button>
@@ -225,7 +269,7 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
                 </Button>
               }
             />
-            <SupplierMaterials offers={offers} onEdit={(item) => setOfferForm({ item })} onDelete={handleDeleteOffer} />
+            <SupplierMaterials offers={offers} rawMaterials={rawMaterials} onEdit={(item) => setOfferForm({ item })} onDelete={handleDeleteOffer} />
           </section>
 
           <section>
@@ -258,7 +302,7 @@ export function SupplierDetailPage({ supplierId }: SupplierDetailPageProps) {
 
       <AddSupplierModal open={editSupplierOpen} onClose={() => setEditSupplierOpen(false)} supplier={supplier} />
       <AddSupplierRouteModal open={!!routeForm} onClose={() => setRouteForm(null)} supplierId={supplier.id} route={routeForm?.item} />
-      <SupplierMaterialModal open={!!offerForm} onClose={() => setOfferForm(null)} supplierId={supplier.id} offer={offerForm?.item} />
+      <SupplierMaterialModal open={!!offerForm} onClose={() => setOfferForm(null)} supplierId={supplier.id} offer={offerForm?.item} offers={offers} />
     </>
   )
 }

@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { IconEdit, IconTrash } from '@/components/icons'
 import { Button, DataTable, EmptyState, SortBar, sortRows, type DataTableColumn, type DataTableSort } from '@/components/ui'
-import { rawMaterialById } from './mockData'
-import type { SupplierRawMaterial } from './types'
-
-const materialName = (o: SupplierRawMaterial) => rawMaterialById(o.rawMaterialId)?.nameTh ?? o.rawMaterialId
-const baseQty = (o: SupplierRawMaterial) => `${o.unitsPerSupplierUnit.toLocaleString()} ${rawMaterialById(o.rawMaterialId)?.unit ?? ''}`
+import { formatNumber } from '@/lib/format'
+import type { RawMaterial, SupplierRawMaterial } from './types'
 
 function Price({ value }: { value: number }) {
   return (
     <span className="whitespace-nowrap tabular-nums">
-      <span className="text-display font-bold">{value.toLocaleString()}</span> <span className="text-sm text-muted">฿</span>
+      <span className="text-display font-bold">{formatNumber(value)}</span> <span className="text-sm text-muted">฿</span>
     </span>
   )
 }
 
-const columns: DataTableColumn<SupplierRawMaterial>[] = [
+const buildColumns = (
+  materialName: (o: SupplierRawMaterial) => string,
+  baseQty: (o: SupplierRawMaterial) => string,
+): DataTableColumn<SupplierRawMaterial>[] => [
   { key: 'name', label: 'วัตถุดิบ', sortValue: (o) => materialName(o).toLowerCase(), render: (o) => <span className="font-semibold">{materialName(o)}</span> },
   { key: 'unit', label: 'หน่วยที่ขาย', sortValue: (o) => o.supplierUnit, render: (o) => <span className="whitespace-nowrap text-muted">{o.supplierUnit}</span> },
   {
@@ -32,12 +32,18 @@ const empty = { title: 'ยังไม่มีวัตถุดิบ', descr
 /** What the supplier sells: a table from tablet width up, a list on phones. Both follow one sort state. */
 export interface SupplierMaterialsProps {
   offers: SupplierRawMaterial[]
+  /** Catalog raw materials (from the catalog API) for names and base units */
+  rawMaterials: RawMaterial[]
   onEdit: (offer: SupplierRawMaterial) => void
   onDelete: (offer: SupplierRawMaterial) => void
 }
 
-export function SupplierMaterials({ offers, onEdit, onDelete }: SupplierMaterialsProps) {
+export function SupplierMaterials({ offers, rawMaterials, onEdit, onDelete }: SupplierMaterialsProps) {
   const [sort, setSort] = useState<DataTableSort | null>(null)
+  const materialOf = (o: SupplierRawMaterial) => rawMaterials.find((r) => r.id === o.rawMaterialId)
+  const materialName = (o: SupplierRawMaterial) => materialOf(o)?.nameTh ?? o.rawMaterialId
+  const baseQty = (o: SupplierRawMaterial) => `${formatNumber(o.unitsPerSupplierUnit)} ${materialOf(o)?.unit ?? ''}`.trim()
+  const columns = buildColumns(materialName, baseQty)
   const rows = sortRows(offers, columns, sort)
   const actions = (o: SupplierRawMaterial) => (
     <>

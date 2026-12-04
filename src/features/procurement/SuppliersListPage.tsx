@@ -1,44 +1,54 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PageHeading } from '@/components/layout/PageHeading'
 import { IconPlus } from '@/components/icons'
-import { Button, ListToolbar, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
+import { Button, ListToolbar, QueryErrorState, SectionHeading, SegmentedControl, listFilterClass } from '@/components/ui'
+import { toIsActiveParam, toOptionalParam, type ActiveFilter } from '@/features/catalog/mappers'
+import { CATALOG_PAGE_SIZE, serverPagination, useClampPage } from '@/features/catalog/utils'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useListCriteria } from '@/hooks/useListCriteria'
-import { countBy, matchesText } from '@/lib/criteria'
+import { formatNumber } from '@/lib/format'
+import { toApiError } from '@/lib/http'
 import { confirm } from '@/stores/confirmStore'
 import { toast } from '@/stores/toastStore'
 import { AddSupplierModal } from './AddSupplierModal'
-import { useProcurementStore } from './store'
+import { notifySupplierError, useSupplierList, useUpdateSupplier } from './api'
+import { supplierToInput, toSupplierTypeParam } from './mappers'
 import { SuppliersTable } from './SuppliersTable'
 import type { Supplier, SupplierType } from './types'
 import { supplierTypeLabel } from './utils'
 
-
 interface Criteria {
   query: string
-  active: 'all' | 'active' | 'inactive'
+  active: ActiveFilter
   type: SupplierType | 'all'
 }
 
 const emptyCriteria: Criteria = { query: '', active: 'all', type: 'all' }
 
 export function SuppliersListPage() {
-  const suppliers = useProcurementStore((s) => s.suppliers)
-  const toggleSupplierStatus = useProcurementStore((s) => s.toggleSupplierStatus)
+  const queryClient = useQueryClient()
+  const updateSupplier = useUpdateSupplier()
   const [modalOpen, setModalOpen] = useState(false)
   const { criteria, update, clear, page, setPage } = useListCriteria(emptyCriteria)
+  const search = useDebouncedValue(criteria.query)
 
-  const needle = criteria.query.trim().toLowerCase()
-  const matches = (sp: Supplier, skip?: 'active' | 'type') => {
-    if (skip !== 'active' && criteria.active !== 'all' && sp.isActive !== (criteria.active === 'active')) return false
-    if (skip !== 'type' && criteria.type !== 'all' && sp.supplierType !== criteria.type) return false
-    return matchesText(needle, sp.name, sp.taxId, sp.contactPerson, sp.phone, sp.address)
-  }
-  const rows = suppliers.filter((sp) => matches(sp))
-  const activeCounts = countBy(suppliers.filter((sp) => matches(sp, 'active')), (sp) => (sp.isActive ? 'active' : 'inactive'))
-  const typeCounts = countBy(suppliers.filter((sp) => matches(sp, 'type')), (sp) => sp.supplierType)
+  // Search, filters and paging happen on the API (R8); criteria are part of the query key.
+  const list = useSupplierList({
+    search: toOptionalParam(search),
+    supplierType: toSupplierTypeParam(criteria.type),
+    isActive: toIsActiveParam(criteria.active),
+    page,
+    limit: CATALOG_PAGE_SIZE,
+  })
+  const rows = list.data?.items ?? []
+  const total = list.data?.total ?? 0
+  useClampPage(page, list.data?.total, setPage)
   const hasCriteria = !!criteria.query || criteria.active !== 'all' || criteria.type !== 'all'
 
-  const handleToggle = async ({ id, name, isActive }: Supplier) => {
+  // No status endpoint: PUT the whole supplier with isActive flipped (master data has no version, R16)
+  const handleToggle = async (supplier: Supplier) => {
+    const { name, isActive } = supplier
     const ok = await confirm({
       title: isActive ? `ปิดใช้งาน ${name}?` : `เปิดใช้งาน ${name}?`,
       message: isActive
@@ -48,12 +58,13 @@ export function SuppliersListPage() {
       tone: isActive ? 'danger' : 'primary',
     })
     if (!ok) return
-    toggleSupplierStatus(id)
-    toast.success(`${name} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    try {
+      await updateSupplier.mutateAsync({ id: supplier.id, input: { ...supplierToInput(supplier), isActive: !isActive } })
+      toast.success(`${name} เปลี่ยนเป็น${isActive ? 'ปิดใช้งาน' : 'ใช้งาน'}`)
+    } catch (err) {
+      notifySupplierError(err, queryClient)
+    }
   }
-
-  const typeTotal = (typeCounts.get('company') ?? 0) + (typeCounts.get('individual') ?? 0)
-  const activeTotal = (activeCounts.get('active') ?? 0) + (activeCounts.get('inactive') ?? 0)
 
   return (
     <>
@@ -71,7 +82,7 @@ export function SuppliersListPage() {
 
       <ListToolbar
         searchLabel="ค้นหาซัพพลายเออร์"
-        searchPlaceholder="ค้นหาชื่อ, เลขผู้เสียภาษี, ผู้ติดต่อ, โทรศัพท์, ที่อยู่"
+        searchPlaceholder="ค้นหาชื่อ, เลขผู้เสียภาษี, ผู้ติดต่อ, โทรศัพท์"
         query={criteria.query}
         onQueryChange={(query) => update({ query })}
         filters={
@@ -82,9 +93,9 @@ export function SuppliersListPage() {
               value={criteria.active}
               onChange={(active) => update({ active })}
               options={[
-                { value: 'all', label: 'ทั้งหมด', count: activeTotal },
-                { value: 'active', label: 'ใช้งาน', count: activeCounts.get('active') ?? 0 },
-                { value: 'inactive', label: 'ปิดใช้งาน', count: activeCounts.get('inactive') ?? 0 },
+                { value: 'all', label: 'ทั้งหมด' },
+                { value: 'active', label: 'ใช้งาน' },
+                { value: 'inactive', label: 'ปิดใช้งาน' },
               ]}
               className={listFilterClass}
             />
@@ -94,27 +105,33 @@ export function SuppliersListPage() {
               value={criteria.type}
               onChange={(type) => update({ type })}
               options={[
-                { value: 'all', label: 'ทุกประเภท', count: typeTotal },
-                { value: 'company', label: supplierTypeLabel.company, count: typeCounts.get('company') ?? 0 },
+                { value: 'all', label: 'ทุกประเภท' },
+                { value: 'company', label: supplierTypeLabel.company },
                 // Short form: the full label doesn't fit three segments on a phone
-                { value: 'individual', label: 'บุคคล', count: typeCounts.get('individual') ?? 0 },
+                { value: 'individual', label: 'บุคคล' },
               ]}
               className={listFilterClass}
             />
           </>
         }
-        resultText={`พบ ${rows.length} จาก ${suppliers.length} ราย`}
+        resultText={list.data ? `พบ ${formatNumber(total)} ราย` : ''}
         hasCriteria={hasCriteria}
         onClear={clear}
       />
 
-      <SuppliersTable
-        suppliers={rows}
-        page={page}
-        onPageChange={setPage}
-        onToggle={handleToggle}
-        emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มซัพพลายเออร์เพื่อเริ่มต้น'}
-      />
+      {list.isError ? (
+        <QueryErrorState message={toApiError(list.error).message} onRetry={() => void list.refetch()} retrying={list.isFetching} />
+      ) : (
+        <SuppliersTable
+          suppliers={rows}
+          loading={list.isPending}
+          fetching={list.isFetching && !list.isPending}
+          pagination={serverPagination(page, total, rows.length, setPage)}
+          onToggle={handleToggle}
+          toggleDisabled={updateSupplier.isPending}
+          emptyDescription={hasCriteria ? 'ลองลดเงื่อนไขหรือกด "ล้างเงื่อนไข"' : 'เพิ่มซัพพลายเออร์เพื่อเริ่มต้น'}
+        />
+      )}
 
       <AddSupplierModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </>

@@ -1,10 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { IconMapPin } from '@/components/icons'
-import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, TextArea, TextField } from '@/components/ui'
+import { Alert, Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, TextArea, TextField } from '@/components/ui'
+import { toCatalogFormError } from '@/features/catalog/utils'
 import { toast } from '@/stores/toastStore'
-import { useProcurementStore } from './store'
+import { supplierKeys, useCreateSupplierRoute, useUpdateSupplierRoute } from './api'
+import type { RouteInput } from './mappers'
 import type { SupplierRoute } from './types'
-import { formatRouteAddress, isValidLatitude, isValidLongitude } from './utils'
+import { isValidLatitude, isValidLongitude } from './utils'
 
 export interface AddSupplierRouteModalProps {
   open: boolean
@@ -31,6 +34,8 @@ const emptyForm = {
   operatingHours: '',
 }
 
+const formKeySet = new Set<string>(Object.keys(emptyForm))
+
 function toForm(r?: SupplierRoute): typeof emptyForm {
   const form = { ...emptyForm }
   if (r) for (const key of Object.keys(emptyForm) as (keyof typeof emptyForm)[]) form[key] = String(r[key] ?? '')
@@ -38,9 +43,11 @@ function toForm(r?: SupplierRoute): typeof emptyForm {
 }
 
 export function AddSupplierRouteModal({ open, onClose, supplierId, route: editing }: AddSupplierRouteModalProps) {
-  const addSupplierRoute = useProcurementStore((s) => s.addSupplierRoute)
-  const updateSupplierRoute = useProcurementStore((s) => s.updateSupplierRoute)
-  const allRoutes = useProcurementStore((s) => s.supplierRoutes)
+  const queryClient = useQueryClient()
+  const createRoute = useCreateSupplierRoute()
+  const updateRoute = useUpdateSupplierRoute()
+  const saving = createRoute.isPending || updateRoute.isPending
+  const [failure, setFailure] = useState('')
   const [form, setForm] = useState(emptyForm)
   const [initial, setInitial] = useState(emptyForm)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof emptyForm, string>>>({})
@@ -57,14 +64,17 @@ export function AddSupplierRouteModal({ open, onClose, supplierId, route: editin
     setForm(next)
     setInitial(next)
     setErrors({})
+    setFailure('')
   }, [open, editing])
 
   const handleClose = onClose
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return
+    setFailure('')
     const nextErrors: typeof errors = {}
-    const code = form.routeCode.trim().toLowerCase()
-    if (code && allRoutes.some((r) => r.id !== editing?.id && r.routeCode.toLowerCase() === code)) nextErrors.routeCode = 'รหัสนี้ถูกใช้แล้ว'
+    // Required: RouteRequest.routeCode has no server-generated default yet (ใบงาน C2 Q1); uniqueness is the API's 409
+    if (!form.routeCode.trim()) nextErrors.routeCode = 'กรุณากรอกรหัสจุดรับสินค้า (Pickup point code is required)'
     if (!form.routeName.trim()) nextErrors.routeName = 'กรุณากรอกชื่อจุดรับสินค้า/สวน'
     if (!form.addressLine.trim()) nextErrors.addressLine = 'กรุณากรอกเลขที่/ถนน'
     if (!form.subdistrict.trim()) nextErrors.subdistrict = 'กรุณากรอกตำบล/แขวง'
@@ -83,23 +93,16 @@ export function AddSupplierRouteModal({ open, onClose, supplierId, route: editin
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
-    const saved: SupplierRoute = {
-      id: editing?.id ?? `sr-${Date.now()}`,
-      supplierId,
-      routeCode: form.routeCode.trim() || editing?.routeCode || `SR-${Date.now().toString().slice(-6)}`,
+    // Address parts only: the API composes the full address (ใบงาน C2 ข้อ 4); the supplier never changes (Q10 ค)
+    const input: RouteInput = {
+      supplierId: editing?.supplierId ?? supplierId,
+      routeCode: form.routeCode.trim(),
       routeName: form.routeName.trim(),
       addressLine: form.addressLine.trim(),
       subdistrict: form.subdistrict.trim(),
       district: form.district.trim(),
       province: form.province.trim(),
       postalCode: form.postalCode.trim(),
-      address: formatRouteAddress({
-        addressLine: form.addressLine.trim(),
-        subdistrict: form.subdistrict.trim(),
-        district: form.district.trim(),
-        province: form.province.trim(),
-        postalCode: form.postalCode.trim(),
-      }),
       latitude: lat ? Number(lat) : undefined,
       longitude: lng ? Number(lng) : undefined,
       mapUrl: form.mapUrl.trim() || undefined,
@@ -108,12 +111,21 @@ export function AddSupplierRouteModal({ open, onClose, supplierId, route: editin
       phone: form.phone.trim(),
       operatingHours: form.operatingHours.trim() || undefined,
       isActive: editing?.isActive ?? true,
-      createdAt: editing?.createdAt ?? new Date().toISOString(),
     }
-    if (editing) updateSupplierRoute(saved)
-    else addSupplierRoute(saved)
-    toast.success(editing ? `บันทึกจุดรับสินค้า "${saved.routeName}" แล้ว` : `เพิ่มจุดรับสินค้า "${saved.routeName}" แล้ว`)
-    handleClose()
+    try {
+      if (editing) await updateRoute.mutateAsync({ id: editing.id, input })
+      else await createRoute.mutateAsync(input)
+      toast.success(editing ? `บันทึกจุดรับสินค้า "${input.routeName}" แล้ว` : `เพิ่มจุดรับสินค้า "${input.routeName}" แล้ว`)
+      handleClose()
+    } catch (err) {
+      const failed = toCatalogFormError<keyof typeof emptyForm>(err, formKeySet)
+      if (failed.hasFieldError) {
+        setErrors(failed.fieldErrors)
+        focusFirstInvalid()
+      }
+      setFailure(failed.failure)
+      if (failed.conflict) void queryClient.invalidateQueries({ queryKey: supplierKeys.all })
+    }
   }
 
   const requestClose = guardDiscard(dirty, handleClose)
@@ -129,13 +141,16 @@ export function AddSupplierRouteModal({ open, onClose, supplierId, route: editin
       footer={
         <>
           <FormStatus errorCount={errorCount} />
-          <Button variant="outline" onClick={requestClose}>
+          <Button variant="outline" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>บันทึก</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            บันทึก
+          </Button>
         </>
       }
     >
+      {failure && <Alert tone="danger" title={failure} className="mb-4" />}
       <FormSection title="จุดรับสินค้า">
         <TextField
           label="ชื่อจุดรับสินค้า / สวน"
@@ -146,7 +161,7 @@ export function AddSupplierRouteModal({ open, onClose, supplierId, route: editin
           error={errors.routeName}
           containerClassName="sm:col-span-2"
         />
-        <TextField label="รหัสจุดรับสินค้า" placeholder="เว้นว่างเพื่อให้ระบบสร้างให้" value={form.routeCode} onChange={set('routeCode')} error={errors.routeCode} />
+        <TextField label="รหัสจุดรับสินค้า" required placeholder="SR-001 (ห้ามซ้ำ · Unique code)" value={form.routeCode} onChange={set('routeCode')} error={errors.routeCode} />
         <TextField label="เวลาทำการ" placeholder="06:00–10:00 น. ทุกวัน" value={form.operatingHours} onChange={set('operatingHours')} />
       </FormSection>
 

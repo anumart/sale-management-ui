@@ -1,10 +1,13 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { IconBuilding } from '@/components/icons'
-import { Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
+import { Alert, Button, focusFirstInvalid, FormSection, FormStatus, guardDiscard, Modal, SegmentedControl, TextArea, TextField } from '@/components/ui'
+import { toCatalogFormError } from '@/features/catalog/utils'
 import { toast } from '@/stores/toastStore'
-import { useProcurementStore } from './store'
+import { supplierKeys, useCreateSupplier, useUpdateSupplier } from './api'
+import type { SupplierInput } from './mappers'
 import type { Supplier, SupplierType } from './types'
-import { individualDisplayName, isValidTaxId, supplierTypeLabel } from './utils'
+import { isValidTaxId, supplierTypeLabel } from './utils'
 
 export interface AddSupplierModalProps {
   open: boolean
@@ -40,11 +43,16 @@ function toForm(s?: Supplier): typeof emptyForm {
   }
 }
 
+const formKeySet = new Set<string>(Object.keys(emptyForm))
+
 const typeOptions = (Object.keys(supplierTypeLabel) as SupplierType[]).map((value) => ({ value, label: supplierTypeLabel[value] }))
 
 export function AddSupplierModal({ open, onClose, supplier: editing }: AddSupplierModalProps) {
-  const addSupplier = useProcurementStore((s) => s.addSupplier)
-  const updateSupplier = useProcurementStore((s) => s.updateSupplier)
+  const queryClient = useQueryClient()
+  const createSupplier = useCreateSupplier()
+  const updateSupplier = useUpdateSupplier()
+  const saving = createSupplier.isPending || updateSupplier.isPending
+  const [failure, setFailure] = useState('')
   const [supplierType, setSupplierType] = useState<SupplierType>('company')
   const [form, setForm] = useState(emptyForm)
   const [initial, setInitial] = useState(emptyForm)
@@ -65,11 +73,14 @@ export function AddSupplierModal({ open, onClose, supplier: editing }: AddSuppli
     setForm(next)
     setInitial(next)
     setErrors({})
+    setFailure('')
   }, [open, editing])
 
   const handleClose = onClose
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) return
+    setFailure('')
     const nextErrors: typeof errors = {}
     if (isCompany) {
       if (!form.companyName.trim()) nextErrors.companyName = 'กรุณากรอกชื่อนิติบุคคล'
@@ -85,41 +96,44 @@ export function AddSupplierModal({ open, onClose, supplier: editing }: AddSuppli
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return focusFirstInvalid()
 
-    const base = {
-      id: editing?.id ?? `sup-${Date.now()}`,
+    // id, createdAt and the display name come from the API; taxId uniqueness is not checked (ใบงาน C2 Q10 ง)
+    const common = {
       phone: form.phone.trim(),
       email: form.email.trim() || undefined,
       address: form.address.trim(),
       taxId: form.taxId.trim() || undefined,
       isActive: editing?.isActive ?? true,
-      createdAt: editing?.createdAt ?? new Date().toISOString(),
     }
-    let supplier: Supplier
-    if (isCompany) {
-      supplier = {
-        ...base,
-        supplierType: 'company',
-        name: form.companyName.trim(),
-        companyName: form.companyName.trim(),
-        branchCode: form.branchCode.trim(),
-        contactPerson: form.contactPerson.trim(),
+    const input: SupplierInput = isCompany
+      ? {
+          ...common,
+          supplierType: 'company',
+          companyName: form.companyName.trim(),
+          branchCode: form.branchCode.trim(),
+          contactPerson: form.contactPerson.trim(),
+        }
+      : {
+          ...common,
+          supplierType: 'individual',
+          title: form.title.trim() || undefined,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          // The request mapper sends the individual's own name as contact person
+          contactPerson: '',
+        }
+    try {
+      const saved = editing ? await updateSupplier.mutateAsync({ id: editing.id, input }) : await createSupplier.mutateAsync(input)
+      toast.success(editing ? `บันทึก "${saved.name}" แล้ว` : `เพิ่มซัพพลายเออร์ "${saved.name}" แล้ว`)
+      handleClose()
+    } catch (err) {
+      const failed = toCatalogFormError<keyof typeof emptyForm>(err, formKeySet)
+      if (failed.hasFieldError) {
+        setErrors(failed.fieldErrors)
+        focusFirstInvalid()
       }
-    } else {
-      const name = individualDisplayName(form.title.trim(), form.firstName.trim(), form.lastName.trim())
-      supplier = {
-        ...base,
-        supplierType: 'individual',
-        name,
-        title: form.title.trim() || undefined,
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        contactPerson: name,
-      }
+      setFailure(failed.failure)
+      if (failed.conflict) void queryClient.invalidateQueries({ queryKey: supplierKeys.all })
     }
-    if (editing) updateSupplier(supplier)
-    else addSupplier(supplier)
-    toast.success(editing ? `บันทึก "${supplier.name}" แล้ว` : `เพิ่มซัพพลายเออร์ "${supplier.name}" แล้ว`)
-    handleClose()
   }
 
   const requestClose = guardDiscard(dirty, handleClose)
@@ -135,13 +149,16 @@ export function AddSupplierModal({ open, onClose, supplier: editing }: AddSuppli
       footer={
         <>
           <FormStatus errorCount={errorCount} />
-          <Button variant="outline" onClick={requestClose}>
+          <Button variant="outline" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
-          <Button onClick={handleSave}>บันทึก</Button>
+          <Button onClick={() => void handleSave()} loading={saving}>
+            บันทึก
+          </Button>
         </>
       }
     >
+      {failure && <Alert tone="danger" title={failure} className="mb-4" />}
       <SegmentedControl
         variant="light"
         aria-label="ประเภทซัพพลายเออร์"

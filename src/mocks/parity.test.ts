@@ -11,7 +11,14 @@ import {
   pagedRawMaterialsSchema,
   pagedUsersResponseSchema,
   rawMaterialDtoSchema,
+  pagedSuppliersSchema,
+  supplierDetailDtoSchema,
+  supplierDtoSchema,
+  supplierRawMaterialDtoSchema,
   supplierRawMaterialListSchema,
+  supplierRouteDetailDtoSchema,
+  supplierRouteDtoSchema,
+  supplierRouteListSchema,
 } from '@/api/validators'
 import { authApi } from '@/features/auth/api'
 import { DEMO_PASSWORD, initialUsers } from '@/features/users/mockData'
@@ -312,5 +319,186 @@ describe('catalog mock parity (ใบงาน C1)', () => {
     session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
     expect((await callMock('GET', '/raw-materials')).status).toBe(200)
     expect(toApiError(await callError('DELETE', '/raw-materials/rm-paper'))).toMatchObject({ status: 403 })
+  })
+})
+
+describe('supplier mock parity (ใบงาน C2)', () => {
+  const admin = initialUsers[0]
+  const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+  async function callError(method: string, url: string, options: { data?: unknown; params?: Record<string, unknown> } = {}) {
+    try {
+      await callMock(method, url, options)
+    } catch (err) {
+      return err
+    }
+    throw new Error(`${method} ${url} was expected to fail`)
+  }
+
+  function expectParsed(schema: { safeParse: (v: unknown) => { success: boolean; error?: { issues: unknown } } }, data: unknown) {
+    const parsed = schema.safeParse(data)
+    expect(parsed.success, parsed.success ? '' : JSON.stringify(parsed.error?.issues)).toBe(true)
+  }
+
+  const companyBody = {
+    supplierType: 'company',
+    title: null,
+    firstName: null,
+    lastName: null,
+    companyName: 'บริษัท ทดสอบ จำกัด',
+    branchCode: '00000',
+    taxId: null,
+    contactPerson: 'คุณทดสอบ',
+    phone: '02-000-0000',
+    email: null,
+    address: '1 ถนนทดสอบ',
+    isActive: true,
+  }
+
+  const routeBody = (supplierId: string, routeCode: string, province = 'กรุงเทพมหานคร') => ({
+    supplierId,
+    routeCode,
+    routeName: 'จุดรับทดสอบ',
+    addressLine: '99/1 ถนนนวมินทร์',
+    subdistrict: 'คลองจั่น',
+    district: 'บางกะปิ',
+    province,
+    postalCode: '10240',
+    latitude: null,
+    longitude: null,
+    mapUrl: null,
+    directions: null,
+    contactPerson: 'คุณทดสอบ',
+    phone: '02-000-0000',
+    operatingHours: null,
+    isActive: true,
+  })
+
+  beforeEach(async () => {
+    session.clear()
+    const loginRes = await callMock('POST', '/auth/login', { data: { phone: admin.phone, password: DEMO_PASSWORD } })
+    session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
+  })
+
+  it('GET endpoints match their Zod schemas and the paged envelope', async () => {
+    const list = await callMock('GET', '/suppliers', { params: { page: 1, limit: 3 } })
+    expectParsed(pagedSuppliersSchema, list.data)
+    expect(list.data).toMatchObject({ page: 1, limit: 3 })
+    expect((list.data as { items: unknown[] }).items.length).toBeLessThanOrEqual(3)
+
+    const detail = await callMock('GET', '/suppliers/sup-patumma')
+    expectParsed(supplierDetailDtoSchema, detail.data)
+    expect((detail.data as { routes: unknown[] }).routes.length).toBeGreaterThan(0)
+
+    expectParsed(supplierRouteListSchema, (await callMock('GET', '/suppliers/sup-patumma/routes')).data)
+    expectParsed(supplierRawMaterialListSchema, (await callMock('GET', '/suppliers/sup-chatuchak/raw-materials')).data)
+    expectParsed(supplierRouteDetailDtoSchema, (await callMock('GET', '/supplier-routes/sr-1')).data)
+  })
+
+  it('filters by type, status and the API search fields', async () => {
+    const companies = (await callMock('GET', '/suppliers', { params: { supplierType: 'company', limit: 200 } })).data as { items: { supplierType: string }[] }
+    expect(companies.items.length).toBeGreaterThan(0)
+    expect(companies.items.every((s) => s.supplierType === 'company')).toBe(true)
+    const inactive = (await callMock('GET', '/suppliers', { params: { isActive: false, limit: 200 } })).data as { items: { isActive: boolean }[] }
+    expect(inactive.items.every((s) => !s.isActive)).toBe(true)
+    const none = (await callMock('GET', '/suppliers', { params: { search: 'ไม่มีชื่อนี้แน่นอน' } })).data as { total: number }
+    expect(none.total).toBe(0)
+  })
+
+  it('creates, updates and deletes a supplier with a GUID id and a server-composed name', async () => {
+    const created = await callMock('POST', '/suppliers', {
+      data: { ...companyBody, supplierType: 'individual', title: 'นาย', firstName: 'สมชาย', lastName: 'ใจดี', companyName: null, branchCode: null },
+    })
+    expectParsed(supplierDtoSchema, created.data)
+    const id = (created.data as { id: string }).id
+    expect(id).toMatch(GUID)
+    expect(created.data).toMatchObject({ name: 'นายสมชาย ใจดี', companyName: null })
+
+    const updated = await callMock('PUT', `/suppliers/${id}`, { data: { ...companyBody, isActive: false } })
+    expect(updated.data).toMatchObject({ id, supplierType: 'company', name: 'บริษัท ทดสอบ จำกัด', firstName: null, isActive: false })
+
+    await callMock('DELETE', `/suppliers/${id}`)
+    expect(toApiError(await callError('GET', `/suppliers/${id}`))).toMatchObject({ status: 404, code: 'NOT_FOUND', message: 'ไม่พบซัพพลายเออร์' })
+  })
+
+  it('composes the pickup address from the parts like formatRouteAddress (Bangkok vs province)', async () => {
+    const supplier = (await callMock('POST', '/suppliers', { data: companyBody })).data as { id: string }
+    const bkk = await callMock('POST', '/supplier-routes', { data: { ...routeBody(supplier.id, 'SR-T-BKK'), address: 'ignored' } })
+    expectParsed(supplierRouteDtoSchema, bkk.data)
+    expect((bkk.data as { id: string }).id).toMatch(GUID)
+    expect((bkk.data as { address: string }).address).toBe('99/1 ถนนนวมินทร์ แขวงคลองจั่น เขตบางกะปิ กรุงเทพมหานคร 10240')
+
+    const upcountry = await callMock('POST', '/supplier-routes', { data: { ...routeBody(supplier.id, 'SR-T-CM', 'เชียงใหม่'), subdistrict: 'แม่แรม', district: 'แม่ริม', postalCode: '50180' } })
+    expect((upcountry.data as { address: string }).address).toBe('99/1 ถนนนวมินทร์ ตำบลแม่แรม อำเภอแม่ริม จังหวัดเชียงใหม่ 50180')
+
+    const routeId = (bkk.data as { id: string }).id
+    const edited = await callMock('PUT', `/supplier-routes/${routeId}`, { data: { ...routeBody(supplier.id, 'SR-T-BKK'), latitude: 13.8, longitude: 100.6, isActive: false } })
+    expect(edited.data).toMatchObject({ id: routeId, latitude: 13.8, longitude: 100.6, isActive: false })
+  })
+
+  it('answers 409 envelopes for duplicate codes/offers and referenced deletes', async () => {
+    await callMock('POST', '/supplier-routes', { data: routeBody('sup-chatuchak', 'SR-T-DUP-SEED') })
+    const duplicate = await callError('POST', '/supplier-routes', { data: routeBody('sup-chatuchak', 'SR-T-DUP-SEED') })
+    expect((duplicate as { response?: { data: unknown } }).response?.data).toEqual({ error: { code: 'CONFLICT', message: 'รหัสจุดรับนี้มีอยู่แล้ว', details: null } })
+
+    const dupOffer = toApiError(
+      await callError('POST', '/suppliers/sup-chatuchak/raw-materials', { data: { rawMaterialId: 'rm-rose', supplierUnit: 'มัด', unitsPerSupplierUnit: 25, pricePerSupplierUnit: 1 } }),
+    )
+    expect(dupOffer).toMatchObject({ status: 409, message: 'วัตถุดิบนี้มีในรายการของซัพพลายเออร์แล้ว' })
+
+    const supplierInUse = toApiError(await callError('DELETE', '/suppliers/sup-chatuchak'))
+    expect(supplierInUse.status).toBe(409)
+    expect(supplierInUse.message).toMatch(/^ลบไม่ได้ \(มีจุดรับ \d+ แห่ง · มีรายการวัตถุดิบที่ขาย \d+ รายการ/)
+    expect(supplierInUse.message).toContain('ปิดการใช้งานแทน')
+    expect(toApiError(await callError('DELETE', '/supplier-routes/sr-1'))).toMatchObject({ status: 409, code: 'CONFLICT' })
+  })
+
+  it('adds, edits and removes an offer; the body raw material must match the path', async () => {
+    const supplier = (await callMock('POST', '/suppliers', { data: companyBody })).data as { id: string }
+    const offer = await callMock('POST', `/suppliers/${supplier.id}/raw-materials`, {
+      data: { rawMaterialId: 'rm-rose', supplierUnit: 'มัด (25 ก้าน)', unitsPerSupplierUnit: 25, pricePerSupplierUnit: 300.5 },
+    })
+    expectParsed(supplierRawMaterialDtoSchema, offer.data)
+
+    const edited = await callMock('PUT', `/suppliers/${supplier.id}/raw-materials/rm-rose`, {
+      data: { rawMaterialId: 'rm-rose', supplierUnit: 'กล่อง', unitsPerSupplierUnit: 100, pricePerSupplierUnit: 1200 },
+    })
+    expect(edited.data).toMatchObject({ supplierId: supplier.id, rawMaterialId: 'rm-rose', supplierUnit: 'กล่อง', unitsPerSupplierUnit: 100 })
+    const mismatch = toApiError(
+      await callError('PUT', `/suppliers/${supplier.id}/raw-materials/rm-rose`, { data: { rawMaterialId: 'rm-tulip', supplierUnit: 'x', unitsPerSupplierUnit: 1, pricePerSupplierUnit: 1 } }),
+    )
+    expect(mismatch).toMatchObject({ status: 400, fieldErrors: { RawMaterialId: 'วัตถุดิบใน body ไม่ตรงกับใน path' } })
+
+    // Still has an offer -> 409; after removing it the supplier can go
+    expect(toApiError(await callError('DELETE', `/suppliers/${supplier.id}`)).status).toBe(409)
+    await callMock('DELETE', `/suppliers/${supplier.id}/raw-materials/rm-rose`)
+    expect(((await callMock('GET', `/suppliers/${supplier.id}/raw-materials`)).data as unknown[]).length).toBe(0)
+    await callMock('DELETE', `/suppliers/${supplier.id}`)
+  })
+
+  it('answers 400 with field details named like the real API (type-specific rules included)', async () => {
+    const individual = toApiError(await callError('POST', '/suppliers', { data: { ...companyBody, supplierType: 'individual', firstName: null, lastName: '' } }))
+    expect(individual).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' })
+    expect(Object.keys(individual.fieldErrors)).toEqual(expect.arrayContaining(['FirstName', 'LastName']))
+
+    const company = toApiError(await callError('POST', '/suppliers', { data: { ...companyBody, companyName: '', branchCode: '12', taxId: '123' } }))
+    expect(company.fieldErrors).toMatchObject({ CompanyName: 'กรอกชื่อบริษัท', BranchCode: 'รหัสสาขาต้องเป็นตัวเลข 5 หลัก', TaxId: 'เลขประจำตัวต้องเป็นตัวเลข 13 หลัก' })
+
+    const route = toApiError(await callError('POST', '/supplier-routes', { data: { ...routeBody('sup-chatuchak', ''), postalCode: '1' } }))
+    expect(route.fieldErrors).toMatchObject({ RouteCode: 'กรอกรหัสจุดรับ', PostalCode: 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก' })
+  })
+
+  it('unknown ids are 404 envelopes; sign-in (401) and an editor role (403) are required', async () => {
+    expect(toApiError(await callError('GET', '/suppliers/nope'))).toMatchObject({ status: 404, message: 'ไม่พบซัพพลายเออร์' })
+    expect(toApiError(await callError('GET', '/supplier-routes/nope'))).toMatchObject({ status: 404, message: 'ไม่พบจุดรับ' })
+
+    session.clear()
+    session.start({ accessToken: 'mock-access-token:u-missing', refreshToken: 'mock-refresh-token:u-missing' }, false)
+    expect(toApiError(await callError('GET', '/suppliers'))).toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
+
+    const production = initialUsers.find((u) => u.role === 'production' && u.isActive)!
+    const loginRes = await callMock('POST', '/auth/login', { data: { phone: production.phone, password: DEMO_PASSWORD } })
+    session.start(loginRes.data as { accessToken: string; refreshToken: string }, false)
+    expect(toApiError(await callError('POST', '/suppliers', { data: companyBody }))).toMatchObject({ status: 403 })
   })
 })

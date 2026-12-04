@@ -12,8 +12,23 @@ import { roles, type AppUser, type Role, type UserInput } from '@/features/users
 import { isLocked, normalizePhone } from '@/features/users/utils'
 import { logAudit } from '@/features/audit/store'
 import { useCatalogStore } from '@/features/catalog/store'
-import { getSupplierOffers } from '@/features/procurement/store'
-import type { BomItem, BomVersion, Category, CategoryKind, FinishedGood, MaterialFamily, RawMaterial } from '@/features/procurement/types'
+import { useLogisticsStore } from '@/features/logistics/store'
+import { getSupplierOffers, useProcurementStore } from '@/features/procurement/store'
+import type {
+  BomItem,
+  BomVersion,
+  Category,
+  CategoryKind,
+  FinishedGood,
+  MaterialFamily,
+  RawMaterial,
+  CompanySupplier,
+  IndividualSupplier,
+  Supplier,
+  SupplierRawMaterial,
+  SupplierRoute,
+} from '@/features/procurement/types'
+import { formatRouteAddress, individualDisplayName } from '@/features/procurement/utils'
 import { useProductionStore } from '@/features/production/store'
 import { useSalesStore } from '@/features/sales/store'
 import { env } from '@/config/env'
@@ -412,6 +427,226 @@ const newCatalogId = (): string =>
         const r = Math.floor(Math.random() * 16)
         return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
       })
+
+/* ---------- Supplier mock (API.md §4, ใบงาน C2) ----------
+ * Data lives in features/procurement/store (kept as the mock database and for plans/POs/logistics that are not
+ * migrated yet). Same shapes, messages and 409 rules as the real API; the display name and the pickup address are
+ * composed here like the server does (Supplier.DisplayName, master-reconciliation ข้อ 6).
+ */
+
+const findSupplier = (id: string) => useProcurementStore.getState().suppliers.find((s) => s.id === id)
+const findSupplierRoute = (id: string) => useProcurementStore.getState().supplierRoutes.find((r) => r.id === id)
+const offersOf = (supplierId: string) => useProcurementStore.getState().supplierMaterials.filter((o) => o.supplierId === supplierId)
+
+function toSupplierDto(s: Supplier) {
+  const individual = s.supplierType === 'individual'
+  return {
+    id: s.id,
+    supplierType: s.supplierType,
+    name: s.name,
+    title: individual ? (s.title ?? null) : null,
+    firstName: individual ? s.firstName : null,
+    lastName: individual ? s.lastName : null,
+    companyName: individual ? null : s.companyName,
+    branchCode: individual ? null : s.branchCode,
+    taxId: s.taxId ?? null,
+    contactPerson: s.contactPerson,
+    phone: s.phone,
+    email: s.email ?? null,
+    address: s.address,
+    isActive: s.isActive,
+    createdAt: s.createdAt,
+  }
+}
+
+const toSupplierRouteDto = (r: SupplierRoute) => ({
+  id: r.id,
+  supplierId: r.supplierId,
+  routeCode: r.routeCode,
+  routeName: r.routeName,
+  addressLine: r.addressLine,
+  subdistrict: r.subdistrict,
+  district: r.district,
+  province: r.province,
+  postalCode: r.postalCode,
+  address: r.address,
+  latitude: r.latitude ?? null,
+  longitude: r.longitude ?? null,
+  mapUrl: r.mapUrl ?? null,
+  directions: r.directions ?? null,
+  contactPerson: r.contactPerson,
+  phone: r.phone,
+  operatingHours: r.operatingHours ?? null,
+  isActive: r.isActive,
+  createdAt: r.createdAt,
+})
+
+const toSupplierOfferDto = (o: SupplierRawMaterial) => ({
+  supplierId: o.supplierId,
+  rawMaterialId: o.rawMaterialId,
+  supplierUnit: o.supplierUnit,
+  unitsPerSupplierUnit: o.unitsPerSupplierUnit,
+  pricePerSupplierUnit: o.pricePerSupplierUnit,
+})
+
+const routesOfSupplier = (supplierId: string) =>
+  useProcurementStore
+    .getState()
+    .supplierRoutes.filter((r) => r.supplierId === supplierId)
+    .sort((a, b) => a.routeCode.localeCompare(b.routeCode))
+
+const toSupplierDetailDto = (s: Supplier) => ({
+  ...toSupplierDto(s),
+  routes: routesOfSupplier(s.id).map(toSupplierRouteDto),
+  rawMaterials: offersOf(s.id).map(toSupplierOfferDto),
+})
+
+const digits = (value: string | undefined, length: number) => value !== undefined && value.length === length && /^\d+$/.test(value)
+
+type SupplierFields = Omit<IndividualSupplier, 'id' | 'createdAt'> | Omit<CompanySupplier, 'id' | 'createdAt'>
+
+/** Same rules and messages as the API's SupplierRequestValidator (type-specific fields included). */
+function readSupplierRequest(body: unknown): SupplierFields {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  const supplierType = textParam(b.supplierType)
+  if (!supplierType) details.push({ field: 'SupplierType', message: 'เลือกประเภทธุรกิจ' })
+  else if (supplierType !== 'individual' && supplierType !== 'company') details.push({ field: 'SupplierType', message: 'ประเภทธุรกิจต้องเป็น individual หรือ company' })
+  requireText(details, b.contactPerson, 'ContactPerson', 'กรอกผู้ติดต่อ')
+  requireText(details, b.phone, 'Phone', 'กรอกเบอร์โทร')
+  requireText(details, b.address, 'Address', 'กรอกที่อยู่')
+  const email = optText(b.email)
+  if (email && !email.includes('@')) details.push({ field: 'Email', message: 'อีเมลไม่ถูกต้อง' })
+  const taxId = optText(b.taxId)
+  if (taxId !== undefined && !digits(taxId, 13)) details.push({ field: 'TaxId', message: 'เลขประจำตัวต้องเป็นตัวเลข 13 หลัก' })
+  if (supplierType === 'individual') {
+    requireText(details, b.firstName, 'FirstName', 'กรอกชื่อ-นามสกุล')
+    requireText(details, b.lastName, 'LastName', 'กรอกชื่อ-นามสกุล')
+  }
+  if (supplierType === 'company') {
+    requireText(details, b.companyName, 'CompanyName', 'กรอกชื่อบริษัท')
+    const branchCode = optText(b.branchCode)
+    if (!branchCode) details.push({ field: 'BranchCode', message: 'กรอกรหัสสาขา' })
+    else if (!digits(branchCode, 5)) details.push({ field: 'BranchCode', message: 'รหัสสาขาต้องเป็นตัวเลข 5 หลัก' })
+  }
+  if (details.length) catalogValidation(details)
+
+  const common = {
+    phone: textParam(b.phone),
+    email,
+    contactPerson: textParam(b.contactPerson),
+    address: textParam(b.address),
+    taxId,
+    isActive: b.isActive !== false,
+  }
+  if (supplierType === 'individual') {
+    const title = optText(b.title)
+    const firstName = textParam(b.firstName)
+    const lastName = textParam(b.lastName)
+    return { ...common, supplierType: 'individual', name: individualDisplayName(title, firstName, lastName), title, firstName, lastName }
+  }
+  const companyName = textParam(b.companyName)
+  return { ...common, supplierType: 'company', name: companyName, companyName, branchCode: textParam(b.branchCode) }
+}
+
+/** Same rules and messages as the API's RouteRequestValidator; `address` is composed from the parts. */
+function readRouteRequest(body: unknown): Omit<SupplierRoute, 'id' | 'createdAt'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.supplierId, 'SupplierId', 'เลือกซัพพลายเออร์')
+  requireText(details, b.routeCode, 'RouteCode', 'กรอกรหัสจุดรับ')
+  requireText(details, b.routeName, 'RouteName', 'กรอกชื่อจุดรับ')
+  requireText(details, b.addressLine, 'AddressLine', 'กรอกที่อยู่')
+  requireText(details, b.province, 'Province', 'กรอกจังหวัด')
+  const postalCode = textParam(b.postalCode)
+  if (!postalCode) details.push({ field: 'PostalCode', message: 'กรอกรหัสไปรษณีย์' })
+  else if (!digits(postalCode, 5)) details.push({ field: 'PostalCode', message: 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก' })
+  requireText(details, b.contactPerson, 'ContactPerson', 'กรอกผู้ติดต่อ')
+  requireText(details, b.phone, 'Phone', 'กรอกเบอร์โทร')
+  const latitude = optNumber(b.latitude)
+  const longitude = optNumber(b.longitude)
+  if ((latitude === undefined) !== (longitude === undefined)) details.push({ field: '', message: 'พิกัดต้องกรอกพร้อมกันทั้ง latitude และ longitude' })
+  if (details.length) catalogValidation(details)
+  const supplierId = textParam(b.supplierId)
+  if (!findSupplier(supplierId)) catalogValidation([{ field: 'SupplierId', message: 'ไม่พบซัพพลายเออร์ที่เลือก' }])
+
+  const parts = {
+    addressLine: textParam(b.addressLine),
+    subdistrict: textParam(b.subdistrict),
+    district: textParam(b.district),
+    province: textParam(b.province),
+    postalCode,
+  }
+  return {
+    supplierId,
+    routeCode: textParam(b.routeCode),
+    routeName: textParam(b.routeName),
+    ...parts,
+    address: formatRouteAddress(parts),
+    latitude,
+    longitude,
+    mapUrl: optText(b.mapUrl),
+    directions: optText(b.directions),
+    contactPerson: textParam(b.contactPerson),
+    phone: textParam(b.phone),
+    operatingHours: optText(b.operatingHours),
+    isActive: b.isActive !== false,
+  }
+}
+
+/** Same rules and messages as the API's SupplierRawMaterialRequestValidator; the raw material must exist in the catalog. */
+function readOfferRequest(supplierId: string, body: unknown): SupplierRawMaterial {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.rawMaterialId, 'RawMaterialId', 'เลือกวัตถุดิบ')
+  requireText(details, b.supplierUnit, 'SupplierUnit', 'กรอกหน่วยของซัพพลายเออร์')
+  const unitsPerSupplierUnit = Number(b.unitsPerSupplierUnit)
+  const pricePerSupplierUnit = Number(b.pricePerSupplierUnit)
+  if (!(unitsPerSupplierUnit > 0)) details.push({ field: 'UnitsPerSupplierUnit', message: 'จำนวนหน่วยต่อหน่วยซัพพลายเออร์ต้องมากกว่า 0' })
+  if (!(pricePerSupplierUnit >= 0)) details.push({ field: 'PricePerSupplierUnit', message: 'ราคาต่อหน่วยต้องไม่ติดลบ' })
+  if (details.length) catalogValidation(details)
+  const rawMaterialId = textParam(b.rawMaterialId)
+  if (!findRawMaterial(rawMaterialId)) catalogValidation([{ field: 'RawMaterialId', message: 'ไม่พบวัตถุดิบที่เลือก' }])
+  return { supplierId, rawMaterialId, supplierUnit: textParam(b.supplierUnit), unitsPerSupplierUnit, pricePerSupplierUnit }
+}
+
+/** Reasons a supplier cannot be deleted — the API's checks (pickup points, offers) plus documents the mock stores hold. */
+function supplierReferences(id: string): string[] {
+  const references: string[] = []
+  const { supplierRoutes, purchaseOrders, plans } = useProcurementStore.getState()
+  const routeCount = supplierRoutes.filter((r) => r.supplierId === id).length
+  if (routeCount > 0) references.push(`มีจุดรับ ${routeCount} แห่ง`)
+  const offerCount = offersOf(id).length
+  if (offerCount > 0) references.push(`มีรายการวัตถุดิบที่ขาย ${offerCount} รายการ`)
+  if (purchaseOrders.some((p) => p.supplierId === id) || plans.some((p) => p.orderLines.some((l) => l.supplierId === id))) references.push('ถูกอ้างในเอกสารจัดซื้อ')
+  return references
+}
+
+/** Reasons a pickup point cannot be deleted — vehicle routes, run sheets and purchasing documents in the mock stores. */
+function supplierRouteReferences(id: string): string[] {
+  const references: string[] = []
+  const { purchaseOrders, plans } = useProcurementStore.getState()
+  const { vehicleRoutes, runSheets } = useLogisticsStore.getState()
+  if (vehicleRoutes.some((r) => r.stops.some((s) => s.pickupPointId === id))) references.push('เป็นจุดจอดของเส้นทางรถ')
+  if (runSheets.some((r) => r.stops.some((s) => s.pickupPointId === id))) references.push('อยู่ในใบรับของ')
+  if (purchaseOrders.some((p) => p.lines.some((l) => l.supplierRouteId === id)) || plans.some((p) => p.orderLines.some((l) => l.supplierRouteId === id)))
+    references.push('ถูกอ้างในเอกสารจัดซื้อ')
+  return references
+}
+
+const requireSupplier = (id: string) => {
+  const supplier = findSupplier(id)
+  if (!supplier) throw new MockHttpError(404, 'ไม่พบซัพพลายเออร์', 'NOT_FOUND')
+  return supplier
+}
+
+const requireSupplierRoute = (id: string) => {
+  const route = findSupplierRoute(id)
+  if (!route) throw new MockHttpError(404, 'ไม่พบจุดรับ', 'NOT_FOUND')
+  return route
+}
+
+const routeCodeTaken = (code: string, exceptId?: string) => useProcurementStore.getState().supplierRoutes.some((r) => r.routeCode === code && r.id !== exceptId)
 
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
@@ -818,6 +1053,116 @@ export const handlers: Record<string, Handler> = {
       }),
     }))
     return toBomVersionDto(findBomVersion(params.id)!)
+  },
+
+  'GET /suppliers': ({ query }) => {
+    requireCatalogReader()
+    // Same fields as the API search: name, contact person, phone, tax id; ordered by name
+    const search = textParam(query.search).toLowerCase()
+    const supplierType = textParam(query.supplierType)
+    const isActive = boolParam(query.isActive)
+    const rows = useProcurementStore
+      .getState()
+      .suppliers.filter(
+        (s) =>
+          (!search || containsText(search, s.name, s.contactPerson, s.phone, s.taxId)) &&
+          (!supplierType || s.supplierType === supplierType) &&
+          (isActive === undefined || s.isActive === isActive),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, 'th'))
+    return pageOf(rows, query, toSupplierDto)
+  },
+  'GET /suppliers/:id': ({ params }) => {
+    requireCatalogReader()
+    return toSupplierDetailDto(requireSupplier(params.id))
+  },
+  'POST /suppliers': ({ body }) => {
+    requireCatalogEditor()
+    const supplier: Supplier = { id: newCatalogId(), createdAt: new Date().toISOString(), ...readSupplierRequest(body) }
+    useProcurementStore.getState().addSupplier(supplier)
+    return toSupplierDto(supplier)
+  },
+  'PUT /suppliers/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = requireSupplier(params.id)
+    const supplier: Supplier = { id: current.id, createdAt: current.createdAt, ...readSupplierRequest(body) }
+    useProcurementStore.getState().updateSupplier(supplier)
+    return toSupplierDto(supplier)
+  },
+  'DELETE /suppliers/:id': ({ params }) => {
+    requireCatalogEditor()
+    requireSupplier(params.id)
+    const references = supplierReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    useProcurementStore.getState().deleteSupplier(params.id)
+    return {}
+  },
+  'GET /suppliers/:id/routes': ({ params }) => {
+    requireCatalogReader()
+    requireSupplier(params.id)
+    return routesOfSupplier(params.id).map(toSupplierRouteDto)
+  },
+
+  'GET /suppliers/:id/raw-materials': ({ params }) => {
+    requireCatalogReader()
+    requireSupplier(params.id)
+    return offersOf(params.id).map(toSupplierOfferDto)
+  },
+  'POST /suppliers/:id/raw-materials': ({ params, body }) => {
+    requireCatalogEditor()
+    requireSupplier(params.id)
+    const offer = readOfferRequest(params.id, body)
+    if (offersOf(params.id).some((o) => o.rawMaterialId === offer.rawMaterialId)) throw new MockHttpError(409, 'วัตถุดิบนี้มีในรายการของซัพพลายเออร์แล้ว', 'CONFLICT')
+    useProcurementStore.getState().saveSupplierMaterial(offer)
+    return toSupplierOfferDto(offer)
+  },
+  'PUT /suppliers/:id/raw-materials/:rawMaterialId': ({ params, body }) => {
+    requireCatalogEditor()
+    if (!offersOf(params.id).some((o) => o.rawMaterialId === params.rawMaterialId)) throw new MockHttpError(404, 'ไม่พบรายการวัตถุดิบนี้', 'NOT_FOUND')
+    if (textParam((body as Record<string, unknown> | undefined)?.rawMaterialId) !== params.rawMaterialId) {
+      catalogValidation([{ field: 'RawMaterialId', message: 'วัตถุดิบใน body ไม่ตรงกับใน path' }])
+    }
+    const offer = readOfferRequest(params.id, body)
+    useProcurementStore.getState().saveSupplierMaterial(offer)
+    return toSupplierOfferDto(offer)
+  },
+  'DELETE /suppliers/:id/raw-materials/:rawMaterialId': ({ params }) => {
+    requireCatalogEditor()
+    if (!offersOf(params.id).some((o) => o.rawMaterialId === params.rawMaterialId)) throw new MockHttpError(404, 'ไม่พบรายการวัตถุดิบนี้', 'NOT_FOUND')
+    useProcurementStore.getState().deleteSupplierMaterial(params.id, params.rawMaterialId)
+    return {}
+  },
+
+  'GET /supplier-routes/:id': ({ params }) => {
+    requireCatalogReader()
+    const route = requireSupplierRoute(params.id)
+    // Offers belong to the supplier, not to one pickup point: the supplier's offers, as the API returns them
+    return { ...toSupplierRouteDto(route), rawMaterials: offersOf(route.supplierId).map(toSupplierOfferDto) }
+  },
+  'POST /supplier-routes': ({ body }) => {
+    requireCatalogEditor()
+    const fields = readRouteRequest(body)
+    if (routeCodeTaken(fields.routeCode)) throw new MockHttpError(409, 'รหัสจุดรับนี้มีอยู่แล้ว', 'CONFLICT')
+    const route: SupplierRoute = { id: newCatalogId(), createdAt: new Date().toISOString(), ...fields }
+    useProcurementStore.getState().addSupplierRoute(route)
+    return toSupplierRouteDto(route)
+  },
+  'PUT /supplier-routes/:id': ({ params, body }) => {
+    requireCatalogEditor()
+    const current = requireSupplierRoute(params.id)
+    const fields = readRouteRequest(body)
+    if (routeCodeTaken(fields.routeCode, current.id)) throw new MockHttpError(409, 'รหัสจุดรับนี้มีอยู่แล้ว', 'CONFLICT')
+    const route: SupplierRoute = { id: current.id, createdAt: current.createdAt, ...fields }
+    useProcurementStore.getState().updateSupplierRoute(route)
+    return toSupplierRouteDto(route)
+  },
+  'DELETE /supplier-routes/:id': ({ params }) => {
+    requireCatalogEditor()
+    requireSupplierRoute(params.id)
+    const references = supplierRouteReferences(params.id)
+    if (references.length > 0) throw new MockHttpError(409, `ลบไม่ได้ (${references.join(' · ')}) ปิดการใช้งานแทน`, 'CONFLICT')
+    useProcurementStore.getState().deleteSupplierRoute(params.id)
+    return {}
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

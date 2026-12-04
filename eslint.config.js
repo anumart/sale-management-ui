@@ -26,6 +26,23 @@ const NO_CATALOG_STORE_PATTERN = {
   message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C1): features/catalog ห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
 }
 
+// R4, R5 (ใบงาน C2): the supplier pages read suppliers / pickup points / offers through React Query only. procurement's
+// store.ts / mockData.ts stay (mock database + plans/POs/logistics not migrated yet), so the rule covers the supplier
+// files only, not the whole folder.
+const NO_SUPPLIER_STORE_PATTERN = {
+  group: [
+    './store',
+    './mockData',
+    '@/features/procurement/store',
+    '@/features/procurement/mockData',
+    '@/features/*/store',
+    '@/features/*/mockData',
+    '../*/store',
+    '../*/mockData',
+  ],
+  message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C2): หน้า supplier ห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
+}
+
 const NO_FETCH_AND_XHR_SYNTAX = [
   {
     selector: 'CallExpression[callee.name="fetch"]',
@@ -162,6 +179,32 @@ export default tseslint.config(
         {
           paths: [NO_AXIOS_PATH],
           patterns: [NO_MOCKS_PATTERN, NO_CATALOG_STORE_PATTERN],
+        },
+      ],
+    },
+  },
+  // Migrated part (ใบงาน C2): supplier / pickup point / offer files must not read the mock store/mockData
+  {
+    files: [
+      'src/features/procurement/api.ts',
+      'src/features/procurement/mappers.ts',
+      'src/features/procurement/mappers.test.ts',
+      'src/features/procurement/suppliers.test.tsx',
+      'src/features/procurement/SuppliersListPage.tsx',
+      'src/features/procurement/SuppliersTable.tsx',
+      'src/features/procurement/SupplierDetailPage.tsx',
+      'src/features/procurement/SupplierMaterials.tsx',
+      'src/features/procurement/AddSupplierModal.tsx',
+      'src/features/procurement/AddSupplierRouteModal.tsx',
+      'src/features/procurement/SupplierMaterialModal.tsx',
+      'src/features/procurement/PickupPointCard.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN, NO_SUPPLIER_STORE_PATTERN],
         },
       ],
     },

@@ -1,4 +1,4 @@
-const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog'] as const
+const KNOWN_API_GROUPS = ['auth', 'users', 'settings', 'catalog', 'procurement'] as const
 
 export type ApiGroup = (typeof KNOWN_API_GROUPS)[number]
 
@@ -6,6 +6,13 @@ const KNOWN_GROUP_SET: ReadonlySet<string> = new Set(KNOWN_API_GROUPS)
 
 /** Path roots owned by the catalog group (API.md §2): each root plus every subpath. */
 const CATALOG_ROOTS = ['/categories', '/material-families', '/raw-materials', '/finished-goods', '/bom-versions'] as const
+
+/**
+ * Path roots owned by the procurement group (API.md §4, ใบงาน C2): suppliers, their routes and offers only.
+ * Purchase plans / purchase orders are transactions that stay mock (not covered here).
+ * Real mode needs `catalog` switched on too: offers reference raw-material GUIDs from the catalog API.
+ */
+const PROCUREMENT_ROOTS = ['/suppliers', '/supplier-routes'] as const
 
 /** Parses comma-separated VITE_REAL_API value into a set of known API groups. */
 export function parseRealApiGroups(raw?: string): Set<ApiGroup> {
@@ -42,6 +49,8 @@ export function matchApiGroup(url?: string): ApiGroup | null {
   }
   // catalog: categories, material families, raw materials, finished goods (incl. their BOM versions) and /bom-versions/*
   if (CATALOG_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'catalog'
+  // procurement: /suppliers/* and /supplier-routes/* (not /purchase-plans or /purchase-orders)
+  if (PROCUREMENT_ROOTS.some((root) => path === root || path.startsWith(`${root}/`))) return 'procurement'
   return null
 }
 

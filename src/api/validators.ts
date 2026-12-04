@@ -15,6 +15,11 @@ type PagedResultOfFinishedGoodDto = components['schemas']['PagedResultOfFinished
 type BomVersionDto = components['schemas']['BomVersionDto']
 type BomRefDto = components['schemas']['BomRefDto']
 type SupplierRawMaterialDto = components['schemas']['SupplierRawMaterialDto']
+type SupplierDto = components['schemas']['SupplierDto']
+type SupplierDetailDto = components['schemas']['SupplierDetailDto']
+type PagedResultOfSupplierDto = components['schemas']['PagedResultOfSupplierDto']
+type SupplierRouteDto = components['schemas']['SupplierRouteDto']
+type SupplierRouteDetailDto = components['schemas']['SupplierRouteDetailDto']
 
 /** User DTO schema aligned with src/api/openapi.json (id uses z.string() for mock seed compatibility). */
 export const userDtoSchema = z.object({
@@ -167,6 +172,72 @@ export const supplierRawMaterialDtoSchema = z.object({
 })
 export const supplierRawMaterialListSchema = z.array(supplierRawMaterialDtoSchema)
 
+/* ---------- Suppliers (API.md §4, ใบงาน C2) ---------- */
+
+const supplierFields = {
+  id: z.string(),
+  supplierType: z.enum(['individual', 'company']),
+  name: z.string(),
+  title: z.string().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  companyName: z.string().nullable(),
+  branchCode: z.string().nullable(),
+  taxId: z.string().nullable(),
+  contactPerson: z.string(),
+  phone: z.string(),
+  email: z.string().nullable(),
+  address: z.string(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+}
+
+type SupplierTypeFields = Pick<SupplierDto, 'firstName' | 'lastName' | 'companyName' | 'branchCode'> & { supplierType: 'individual' | 'company' }
+
+/**
+ * The schema lets every type-specific field be null; the UI model needs first/last name for an individual and
+ * company name/branch code for a company (ใบงาน C2 Q7). Missing ones fail loudly instead of showing blanks.
+ */
+function requireTypeFields(dto: SupplierTypeFields, ctx: z.RefinementCtx) {
+  const required = dto.supplierType === 'individual' ? (['firstName', 'lastName'] as const) : (['companyName', 'branchCode'] as const)
+  for (const key of required) {
+    if (dto[key] === null) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required for supplierType ${dto.supplierType}` })
+  }
+}
+
+/** id uses z.string() (not uuid) so the mock seed ids (`sup-chatuchak`, `sr-1`) still validate until the master-data cutover (D-01). */
+export const supplierDtoSchema = z.object(supplierFields).superRefine(requireTypeFields)
+export const pagedSuppliersSchema = paged(supplierDtoSchema)
+
+const supplierRouteFields = {
+  id: z.string(),
+  supplierId: z.string(),
+  routeCode: z.string(),
+  routeName: z.string(),
+  addressLine: z.string(),
+  subdistrict: z.string(),
+  district: z.string(),
+  province: z.string(),
+  postalCode: z.string(),
+  address: z.string(),
+  latitude: decimal.nullable(),
+  longitude: decimal.nullable(),
+  mapUrl: z.string().nullable(),
+  directions: z.string().nullable(),
+  contactPerson: z.string(),
+  phone: z.string(),
+  operatingHours: z.string().nullable(),
+  isActive: z.boolean(),
+  createdAt: z.string(),
+}
+export const supplierRouteDtoSchema = z.object(supplierRouteFields)
+export const supplierRouteListSchema = z.array(supplierRouteDtoSchema)
+export const supplierRouteDetailDtoSchema = z.object({ ...supplierRouteFields, rawMaterials: supplierRawMaterialListSchema })
+
+export const supplierDetailDtoSchema = z
+  .object({ ...supplierFields, routes: supplierRouteListSchema, rawMaterials: supplierRawMaterialListSchema })
+  .superRefine(requireTypeFields)
+
 // Compile-time checks ensuring schema outputs match generated OpenAPI types
 type AssertAssignable<T, U extends T> = [T, U]
 type _SchemaContractChecks = [
@@ -184,6 +255,11 @@ type _SchemaContractChecks = [
   AssertAssignable<BomVersionDto, z.output<typeof bomVersionDtoSchema>>,
   AssertAssignable<BomRefDto, z.output<typeof bomRefDtoSchema>>,
   AssertAssignable<SupplierRawMaterialDto, z.output<typeof supplierRawMaterialDtoSchema>>,
+  AssertAssignable<SupplierDto, z.output<typeof supplierDtoSchema>>,
+  AssertAssignable<PagedResultOfSupplierDto, z.output<typeof pagedSuppliersSchema>>,
+  AssertAssignable<SupplierDetailDto, z.output<typeof supplierDetailDtoSchema>>,
+  AssertAssignable<SupplierRouteDto, z.output<typeof supplierRouteDtoSchema>>,
+  AssertAssignable<SupplierRouteDetailDto, z.output<typeof supplierRouteDetailDtoSchema>>,
 ]
 export type SchemaContractChecks = _SchemaContractChecks
 
@@ -195,7 +271,8 @@ export interface ResponseValidatorEntry {
 
 /**
  * Registry mapping (HTTP method + path pattern) to its Zod response schema (R23).
- * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions).
+ * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions),
+ * suppliers (suppliers, supplier routes, supplier raw materials).
  */
 export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/auth/login', schema: loginResponseSchema },
@@ -220,6 +297,18 @@ export const responseValidators: readonly ResponseValidatorEntry[] = [
   { method: 'POST', pattern: '/finished-goods/:id/bom-versions', schema: bomVersionDtoSchema },
   { method: 'PUT', pattern: '/bom-versions/:id', schema: bomVersionDtoSchema },
   { method: 'POST', pattern: '/bom-versions/:id/activate', schema: bomVersionDtoSchema },
+
+  { method: 'GET', pattern: '/suppliers', schema: pagedSuppliersSchema },
+  { method: 'POST', pattern: '/suppliers', schema: supplierDtoSchema },
+  { method: 'GET', pattern: '/suppliers/:id', schema: supplierDetailDtoSchema },
+  { method: 'PUT', pattern: '/suppliers/:id', schema: supplierDtoSchema },
+  { method: 'GET', pattern: '/suppliers/:id/routes', schema: supplierRouteListSchema },
+  { method: 'GET', pattern: '/suppliers/:id/raw-materials', schema: supplierRawMaterialListSchema },
+  { method: 'POST', pattern: '/suppliers/:id/raw-materials', schema: supplierRawMaterialDtoSchema },
+  { method: 'PUT', pattern: '/suppliers/:id/raw-materials/:rawMaterialId', schema: supplierRawMaterialDtoSchema },
+  { method: 'POST', pattern: '/supplier-routes', schema: supplierRouteDtoSchema },
+  { method: 'GET', pattern: '/supplier-routes/:id', schema: supplierRouteDetailDtoSchema },
+  { method: 'PUT', pattern: '/supplier-routes/:id', schema: supplierRouteDtoSchema },
 ]
 
 /** Normalizes a request URL to a path like "/users" without origin, query string, or "/api" prefix. */
