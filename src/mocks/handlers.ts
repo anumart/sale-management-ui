@@ -32,6 +32,7 @@ import type {
 } from '@/features/procurement/types'
 import { formatRouteAddress, individualDisplayName } from '@/features/procurement/utils'
 import { useProductionStore } from '@/features/production/store'
+import type { ProductionLine, ProductionLineStatus } from '@/features/production/types'
 import { useConsignmentStore } from '@/features/sales/consignmentStore'
 import { useSalesStore } from '@/features/sales/store'
 import type { ConsignmentRoute, Customer, ImportFormatProfile } from '@/features/sales/types'
@@ -983,6 +984,70 @@ function saveRouteStops(routeId: string, stops: RouteStop[]) {
   useLogisticsStore.setState((state) => ({ vehicleRoutes: state.vehicleRoutes.map((r) => (r.id === routeId ? { ...r, stops } : r)) }))
 }
 
+/* ---------- Production lines mock (API.md §15.1, ใบงาน C6) ----------
+ * Lines live in features/production/store (kept as the mock database: production orders, planning, the dashboard and
+ * sales actions still read `lines`). Same shapes, messages and 409 rules as the real API (ProductionLineHandlers,
+ * ProductionLineRequestValidator). No GET /{id} and no DELETE. Status changes only through maintenance /
+ * end-maintenance here; `in_use` is set by production orders on the API side, never by these handlers.
+ */
+const PRODUCTION_LINE_STATUSES: readonly ProductionLineStatus[] = ['available', 'in_use', 'maintenance']
+
+/** ProductionViewer on the API: admin, staff and production read lines (real-API JWT sessions allowed, like the catalog). */
+function requireProductionViewer() {
+  requireCatalogReader()
+  const user = optionalMockUser()
+  if (user && user.role !== 'admin' && user.role !== 'staff' && user.role !== 'production') {
+    throw new MockHttpError(403, 'ไม่มีสิทธิ์ทำรายการนี้', 'FORBIDDEN')
+  }
+}
+
+/** ProductionWriter on the API: only admin and staff add, edit and switch maintenance (production gets 403, จ-1). */
+const requireProductionWriter = requireCatalogEditor
+
+const toProductionLineDto = (l: ProductionLine) => ({
+  id: l.id,
+  code: l.code,
+  name: l.name,
+  capacityPerHour: l.capacityPerHour,
+  status: l.status,
+  compatibleFinishedGoodIds: [...l.compatibleFinishedGoodIds].sort(ordinal),
+  createdAt: createdAtOf(l.id),
+})
+
+const requireProductionLine = (id: string) => {
+  const line = useProductionStore.getState().lines.find((l) => l.id === id)
+  if (!line) throw new MockHttpError(404, 'ไม่พบไลน์ผลิต', 'NOT_FOUND')
+  return line
+}
+
+/**
+ * Same order and messages as the API: validator (400) -> duplicate code (409) -> unknown finished good (400 on
+ * `compatibleFinishedGoodIds`). Repeated product ids are kept once.
+ */
+function readProductionLineRequest(body: unknown, exceptId?: string): Omit<ProductionLine, 'id' | 'status'> {
+  const b = (body ?? {}) as Record<string, unknown>
+  const details: MockValidationError[] = []
+  requireText(details, b.code, 'Code', 'กรอกรหัสไลน์ผลิต')
+  requireText(details, b.name, 'Name', 'กรอกชื่อไลน์ผลิต')
+  const capacityPerHour = Number(b.capacityPerHour)
+  if (!Number.isFinite(capacityPerHour) || capacityPerHour <= 0) details.push({ field: 'CapacityPerHour', message: 'ความจุต่อชั่วโมงต้องมากกว่า 0' })
+  if (details.length) catalogValidation(details)
+
+  const code = textParam(b.code)
+  if (useProductionStore.getState().lines.some((l) => l.code === code && l.id !== exceptId)) throw new MockHttpError(409, 'รหัสไลน์ผลิตนี้มีอยู่แล้ว', 'CONFLICT')
+
+  const productIds = [...new Set((Array.isArray(b.compatibleFinishedGoodIds) ? (b.compatibleFinishedGoodIds as unknown[]) : []).map(textParam))]
+  for (const id of productIds) {
+    if (!findFinishedGood(id)) catalogValidation([{ field: 'compatibleFinishedGoodIds', message: `ไม่พบสินค้าสำเร็จรูป ${id}` }])
+  }
+  return { code, name: textParam(b.name), capacityPerHour, compatibleFinishedGoodIds: productIds }
+}
+
+/** Writes one line back into the mock store. */
+function saveProductionLine(line: ProductionLine) {
+  useProductionStore.setState((state) => ({ lines: state.lines.map((l) => (l.id === line.id ? line : l)) }))
+}
+
 /** "METHOD /path/:param" -> handler */
 export const handlers: Record<string, Handler> = {
   'GET /me': () => toMe(currentUser()),
@@ -1750,6 +1815,51 @@ export const handlers: Record<string, Handler> = {
     requireRouteStop(route, params.stopId)
     saveRouteStops(route.id, route.stops.filter((s) => s.id !== params.stopId))
     return {}
+  },
+
+  'GET /production-lines': ({ query }) => {
+    requireProductionViewer()
+    const status = textParam(query.status)
+    if (status && !PRODUCTION_LINE_STATUSES.includes(status as ProductionLineStatus)) {
+      catalogValidation([{ field: 'status', message: 'status ต้องเป็น available, in_use หรือ maintenance' }])
+    }
+    const rows = useProductionStore
+      .getState()
+      .lines.filter((l) => !status || l.status === status)
+      .sort((a, b) => ordinal(a.code, b.code))
+    return pageOf(rows, query, toProductionLineDto)
+  },
+  'POST /production-lines': ({ body }) => {
+    requireProductionWriter()
+    const line: ProductionLine = { id: newCatalogId(), ...readProductionLineRequest(body), status: 'available' }
+    catalogCreatedAt.set(line.id, new Date().toISOString())
+    useProductionStore.setState((state) => ({ lines: [...state.lines, line] }))
+    return toProductionLineDto(line)
+  },
+  // Replaces code, name, capacity and the compatible products as a whole; the status is kept
+  'PUT /production-lines/:id': ({ params, body }) => {
+    requireProductionWriter()
+    const current = requireProductionLine(params.id)
+    const line: ProductionLine = { id: current.id, ...readProductionLineRequest(body, current.id), status: current.status }
+    saveProductionLine(line)
+    return toProductionLineDto(line)
+  },
+  // Like the API, a line in use may be sent to maintenance (the UI hides that button, จ-2)
+  'POST /production-lines/:id/maintenance': ({ params }) => {
+    requireProductionWriter()
+    const current = requireProductionLine(params.id)
+    if (current.status === 'maintenance') throw new MockHttpError(409, 'ไลน์ผลิตอยู่ในโหมดซ่อมบำรุงอยู่แล้ว', 'CONFLICT')
+    const line: ProductionLine = { ...current, status: 'maintenance' }
+    saveProductionLine(line)
+    return toProductionLineDto(line)
+  },
+  'POST /production-lines/:id/end-maintenance': ({ params }) => {
+    requireProductionWriter()
+    const current = requireProductionLine(params.id)
+    if (current.status !== 'maintenance') throw new MockHttpError(409, 'ไลน์ผลิตไม่ได้อยู่ในโหมดซ่อมบำรุง', 'CONFLICT')
+    const line: ProductionLine = { ...current, status: 'available' }
+    saveProductionLine(line)
+    return toProductionLineDto(line)
   },
 
   'GET /properties': ({ query }): Paged<Property> => {

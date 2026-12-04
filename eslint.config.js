@@ -105,6 +105,25 @@ const NO_LOGISTICS_STORE_PATTERN = {
   message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C5): ไฟล์รถ/เส้นทางรถที่ย้ายแล้วห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
 }
 
+// R4, R5 (ใบงาน C6): the production-line page and form read lines and product names through React Query only.
+// production's store.ts / mockData.ts stay (mock database + production orders / planning / dashboard / sales actions
+// not migrated yet), so the rule covers the migrated files only, not the whole folder.
+const NO_PRODUCTION_STORE_PATTERN = {
+  group: [
+    './store',
+    './mockData',
+    './planStore',
+    '@/features/production/store',
+    '@/features/production/mockData',
+    '@/features/production/planStore',
+    '@/features/*/store',
+    '@/features/*/mockData',
+    '../*/store',
+    '../*/mockData',
+  ],
+  message: 'R4, R5 (docs/api-integration-rules.md, ใบงาน C6): ไฟล์ไลน์ผลิตที่ย้ายแล้วห้าม import store/mockData — ใช้ hooks ใน ./api (React Query)',
+}
+
 const NO_FETCH_AND_XHR_SYNTAX = [
   {
     selector: 'CallExpression[callee.name="fetch"]',
@@ -310,6 +329,26 @@ export default tseslint.config(
         {
           paths: [NO_AXIOS_PATH],
           patterns: [NO_MOCKS_PATTERN, NO_LOGISTICS_STORE_PATTERN],
+        },
+      ],
+    },
+  },
+  // Migrated part (ใบงาน C6): production-line files must not read the mock store/mockData
+  {
+    files: [
+      'src/features/production/api.ts',
+      'src/features/production/mappers.ts',
+      'src/features/production/mappers.test.ts',
+      'src/features/production/lines.test.tsx',
+      'src/features/production/LinesPage.tsx',
+      'src/features/production/LineFormModal.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [NO_AXIOS_PATH],
+          patterns: [NO_MOCKS_PATTERN, NO_PRODUCTION_STORE_PATTERN],
         },
       ],
     },

@@ -30,6 +30,8 @@ type PagedResultOfVehicleDto = components['schemas']['PagedResultOfVehicleDto']
 type VehicleRouteStopDto = components['schemas']['VehicleRouteStopDto']
 type VehicleRouteDto = components['schemas']['VehicleRouteDto']
 type PagedResultOfVehicleRouteDto = components['schemas']['PagedResultOfVehicleRouteDto']
+type ProductionLineDto = components['schemas']['ProductionLineDto']
+type PagedResultOfProductionLineDto = components['schemas']['PagedResultOfProductionLineDto']
 
 /** User DTO schema aligned with src/api/openapi.json (id uses z.string() for mock seed compatibility). */
 export const userDtoSchema = z.object({
@@ -339,6 +341,23 @@ export const vehicleRouteDtoSchema = z.object({
 })
 export const pagedVehicleRoutesSchema = paged(vehicleRouteDtoSchema)
 
+/* ---------- Production lines (API.md §15.1, ใบงาน C6) ---------- */
+
+/** The three statuses the API stores (ProductionLineStatus); anything else fails loudly. `in_use` is set by the API when an order starts. */
+export const productionLineStatusSchema = z.enum(['available', 'in_use', 'maintenance'])
+
+/** id uses z.string() (not uuid): the mock seed keeps `line-a` until the master-data cutover (D-01). */
+export const productionLineDtoSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  capacityPerHour: decimal,
+  status: productionLineStatusSchema,
+  compatibleFinishedGoodIds: z.array(z.string()),
+  createdAt: z.string(),
+})
+export const pagedProductionLinesSchema = paged(productionLineDtoSchema)
+
 // Compile-time checks ensuring schema outputs match generated OpenAPI types
 type AssertAssignable<T, U extends T> = [T, U]
 type _SchemaContractChecks = [
@@ -371,6 +390,8 @@ type _SchemaContractChecks = [
   AssertAssignable<VehicleRouteStopDto, z.output<typeof vehicleRouteStopDtoSchema>>,
   AssertAssignable<VehicleRouteDto, z.output<typeof vehicleRouteDtoSchema>>,
   AssertAssignable<PagedResultOfVehicleRouteDto, z.output<typeof pagedVehicleRoutesSchema>>,
+  AssertAssignable<ProductionLineDto, z.output<typeof productionLineDtoSchema>>,
+  AssertAssignable<PagedResultOfProductionLineDto, z.output<typeof pagedProductionLinesSchema>>,
 ]
 export type SchemaContractChecks = _SchemaContractChecks
 
@@ -384,7 +405,7 @@ export interface ResponseValidatorEntry {
  * Registry mapping (HTTP method + path pattern) to its Zod response schema (R23).
  * Registered endpoints: /auth/login, /me, /users (list), catalog (categories, material families, raw materials, finished goods, BOM versions),
  * suppliers (suppliers, supplier routes, supplier raw materials), sales master data (customers, sku-maps, consignment routes),
- * logistics master data (vehicles, vehicle routes and their stops).
+ * logistics master data (vehicles, vehicle routes and their stops), production lines (incl. maintenance / end-maintenance).
  * The first match wins, so a literal segment (`/stops/reorder`) must come before the `:param` it would also match (`/stops/:stopId`).
  */
 export const responseValidators: readonly ResponseValidatorEntry[] = [
@@ -448,6 +469,13 @@ export const responseValidators: readonly ResponseValidatorEntry[] = [
   // reorder answers the whole list: keep it before `/stops/:stopId` (which answers one stop)
   { method: 'PUT', pattern: '/vehicle-routes/:routeId/stops/reorder', schema: vehicleRouteStopListSchema },
   { method: 'PUT', pattern: '/vehicle-routes/:routeId/stops/:stopId', schema: vehicleRouteStopDtoSchema },
+
+  // There is no GET /production-lines/{id} and no DELETE (API.md §15.1)
+  { method: 'GET', pattern: '/production-lines', schema: pagedProductionLinesSchema },
+  { method: 'POST', pattern: '/production-lines', schema: productionLineDtoSchema },
+  { method: 'PUT', pattern: '/production-lines/:id', schema: productionLineDtoSchema },
+  { method: 'POST', pattern: '/production-lines/:id/maintenance', schema: productionLineDtoSchema },
+  { method: 'POST', pattern: '/production-lines/:id/end-maintenance', schema: productionLineDtoSchema },
 ]
 
 /** Normalizes a request URL to a path like "/users" without origin, query string, or "/api" prefix. */
