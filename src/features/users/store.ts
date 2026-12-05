@@ -55,7 +55,12 @@ export const useUsersStore = create<UsersState>((set, get) => {
   }
 
   return {
-    users: loadSaved(STORAGE_KEY, initialUsers, Array.isArray),
+    // localStorage ที่เคยบันทึกไว้ (รอบก่อนหน้า) อาจยังไม่มี user ใหม่จาก initialUsers → เติมเฉพาะตัวที่ขาด
+    users: (() => {
+      const saved = loadSaved<AppUser[]>(STORAGE_KEY, initialUsers, Array.isArray)
+      const missing = initialUsers.filter((u) => !saved.some((s) => s.id === u.id))
+      return missing.length > 0 ? [...saved, ...missing] : saved
+    })(),
 
     authenticate: (phone, password) => {
       const wrong = { ok: false as const, message: 'เบอร์โทรหรือรหัสผ่านไม่ถูกต้อง' }

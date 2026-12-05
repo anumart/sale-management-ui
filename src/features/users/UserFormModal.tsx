@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { IconUsers } from '@/components/icons'
-import { Alert, Button, focusFirstInvalid, FormStatus, guardDiscard, Modal, Select, TextField } from '@/components/ui'
+import { Alert, Button, focusFirstInvalid, FormStatus, guardDiscard, Select, Sheet, TextField } from '@/components/ui'
 import { toApiError } from '@/lib/http'
 import { toast } from '@/stores/toastStore'
 import { useCreateUser, useUpdateUser, userKeys } from './api'
@@ -103,22 +103,30 @@ export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalP
   }
 
   return (
-    <Modal
+    <Sheet
       open={open}
       onClose={requestClose}
-      title={user ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}
+      side="right"
+      title={
+        <span className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-fg [&>svg]:size-5">
+            <IconUsers />
+          </span>
+          {user ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}
+        </span>
+      }
       description={user ? 'เปลี่ยน role แล้วผู้ใช้ต้องเข้าสู่ระบบใหม่' : 'ระบบจะออกรหัสชั่วคราวให้ และบังคับเปลี่ยนเมื่อเข้าใช้ครั้งแรก'}
-      icon={<IconUsers />}
       footer={
-        <>
-          <FormStatus errorCount={Object.values(errors).filter(Boolean).length} />
+        // Sheet's footer row doesn't wrap; FormStatus lines need their own full-width rows above the buttons
+        <div className="flex w-full flex-wrap items-center justify-end gap-3">
+          <FormStatus errorCount={Object.values(errors).filter(Boolean).length} showRequiredNote={false} />
           <Button variant="soft" onClick={requestClose} disabled={saving}>
             ยกเลิก
           </Button>
           <Button onClick={() => void handleSave()} loading={saving}>
             บันทึก
           </Button>
-        </>
+        </div>
       }
     >
       {failure && <Alert tone="danger" title={failure} className="mb-4" />}
@@ -129,6 +137,6 @@ export function UserFormModal({ open, onClose, user, onCreated }: UserFormModalP
         <TextField label="อีเมล" type="email" value={form.email} onChange={(e) => set('email')(e.target.value)} error={errors.email} />
         <Select label="Role" required placeholder="เลือก role" value={form.role} onChange={set('role')} options={roles.map((r) => ({ value: r, label: roleLabel[r] }))} error={errors.role} containerClassName="sm:col-span-2" />
       </div>
-    </Modal>
+    </Sheet>
   )
 }
