@@ -37,4 +37,6 @@ export const initialUsers: AppUser[] = [
   user('u-7', 'สุนิสา', 'แก้วใส', '0810000007', 'production'),
   user('u-8', 'มานพ', 'ทองดี', '0810000008', 'staff', { isActive: false, lastLoginAt: daysAgo(90) }),
   user('u-9', 'อรทัย', 'ใหม่เสมอ', '0810000009', 'staff', { mustChangePassword: true, lastLoginAt: null, createdAt: daysAgo(1) }),
+  // Default account สำหรับ mode develop: 0810000000 / DevAdmin!2026 (ไว้คนละตัวกับ demo accounts ด้านบน)
+  user('u-dev', 'ผู้ดูแล', 'ระบบ', '0810000000', 'admin', { password: 'DevAdmin!2026' }),
 ]

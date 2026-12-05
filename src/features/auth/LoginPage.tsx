@@ -16,11 +16,16 @@ const safeTarget = (path?: string) => (path && /^\/(?![/\\])/.test(path) && !pat
 const inputClass = 'h-13 pl-12 sm:h-14.5'
 const linkClass = 'min-h-11 cursor-pointer text-control font-medium text-theme-fg hover:underline'
 
+/** mode develop: prefill default account (0810000000 / DevAdmin!2026) ให้ทดสอบได้ทันที — production build ไม่มีค่านี้ */
+const devDefaults = import.meta.env.DEV
+  ? { phone: '0810000000', password: 'DevAdmin!2026' }
+  : { phone: '', password: '' }
+
 export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: string; forcePassword?: boolean }) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const [phone, setPhone] = useState('')
-  const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState(devDefaults.phone)
+  const [password, setPassword] = useState(devDefaults.password)
   const [shown, setShown] = useState(false)
   const [remember, setRemember] = useState(true)
   const [submitted, setSubmitted] = useState(false)
@@ -43,9 +48,12 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
   const phoneError = submitted && !phone.trim() ? 'กรุณากรอกเบอร์โทร' : undefined
   const passwordError = submitted && !password ? 'กรุณากรอกรหัสผ่าน' : undefined
 
+  // ระหว่าง process login ยังไม่จบ → บล็อกทุก control ในฟอร์ม ป้องกันการกดซ้ำ (submit ก็ถูก disable ผ่าน loading)
+  const busy = login.isPending || login.isSuccess
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (login.isPending || login.isSuccess) return
+    if (busy) return
     setSubmitted(true)
     if (phone.trim() && password) login.mutate({ phone: phone.trim(), password })
   }
@@ -105,6 +113,7 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
             className={inputClass}
             value={phone}
             error={phoneError}
+            disabled={busy}
             onChange={(e) => setPhone(e.target.value)}
           />
 
@@ -119,27 +128,39 @@ export function LoginPage({ redirectTo, forcePassword = false }: { redirectTo?: 
               className={inputClass}
               value={password}
               error={passwordError}
+              disabled={busy}
               onChange={(e) => setPassword(e.target.value)}
               suffix={
                 <button
                   type="button"
                   aria-label={shown ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
                   onClick={() => setShown(!shown)}
-                  className="grid size-11 cursor-pointer place-items-center rounded-xl text-muted hover:bg-fill [&>svg]:size-5"
+                  disabled={busy}
+                  className="grid size-11 cursor-pointer place-items-center rounded-xl text-muted hover:bg-fill disabled:cursor-not-allowed disabled:opacity-45 [&>svg]:size-5"
                 >
                   {shown ? <IconEyeOff /> : <IconEye />}
                 </button>
               }
             />
             {/* Side by side, the link sits on the label's line */}
-            <button type="button" onClick={forgot} className={`${linkClass} absolute -top-3 right-0 hidden split:block`}>
+            <button
+              type="button"
+              onClick={forgot}
+              disabled={busy}
+              className={`${linkClass} absolute -top-3 right-0 hidden split:block disabled:cursor-not-allowed disabled:opacity-45`}
+            >
               ลืมรหัสผ่าน?
             </button>
           </div>
 
           <div className="flex min-h-11 items-center justify-between gap-3">
-            <Checkbox label="จดจำการเข้าสู่ระบบ" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            <button type="button" onClick={forgot} className={`${linkClass} split:hidden`}>
+            <Checkbox label="จดจำการเข้าสู่ระบบ" checked={remember} disabled={busy} onChange={(e) => setRemember(e.target.checked)} />
+            <button
+              type="button"
+              onClick={forgot}
+              disabled={busy}
+              className={`${linkClass} split:hidden disabled:cursor-not-allowed disabled:opacity-45`}
+            >
               ลืมรหัสผ่าน?
             </button>
           </div>
